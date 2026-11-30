@@ -10,3 +10,6 @@ web-build/
 # Local reference captures (not game assets)
 assets/*.mp4
 assets/WhatsApp*
+
+# Test coverage
+coverage/
