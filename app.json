@@ -7,12 +7,6 @@
     "icon": "./assets/icon.png",
     "scheme": "littlekeep",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#8ED2EA"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.littlekeep.kids"
@@ -30,6 +24,21 @@
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
     },
-    "plugins": ["expo-router", "expo-font"]
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#8ED2EA",
+          "imageWidth": 341,
+          "android": {
+            "imageWidth": 192
+          }
+        }
+      ]
+    ]
   }
 }
