@@ -75,7 +75,8 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     paddingTop: 8,
   },
-  label: { fontFamily: fonts.bodyBold, fontSize: 12 },
+  // Without flexShrink: 0 the web tab bar squeezes the label and clips the tail of the Q.
+  label: { fontFamily: fonts.bodyBold, fontSize: 12, flexShrink: 0 },
   mark: {
     width: 22,
     height: 10,
