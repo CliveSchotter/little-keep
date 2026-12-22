@@ -6,6 +6,7 @@ import type { BuildingId, HeroId, QuestId, Resources } from '../data/types';
 import { scaleCost } from '../game/economy';
 import { KEEP_EXTRA_LEVEL, keepCanGrow, towerCanGrow } from '../game/keep';
 import { currentLevel } from '../game/progress';
+import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { FORT_NAMES, TOWER_COST } from '../game/world';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
@@ -55,6 +56,10 @@ export function FieldSheet({ target, onClose }: Props) {
   const lookout = buildingLevels.lookout ?? 0;
   const fortLevel = useKidsStore((s) => s.fortLevel ?? 0);
   const towerLevels = useKidsStore((s) => s.towerLevels);
+  const buildingHp = useKidsStore((s) => s.buildingHp);
+  const towerHp = useKidsStore((s) => s.towerHp);
+  const wallHp = useKidsStore((s) => s.wallHp);
+  const repair = useKidsStore((s) => s.repair);
   const keepSnap = { buildingLevels, towerLevels, fortLevel };
   const [error, setError] = useState<string | null>(null);
 
@@ -77,6 +82,21 @@ export function FieldSheet({ target, onClose }: Props) {
   const runRecruit = (id: HeroId) => {
     const result = recruit(id);
     if (result.ok) onClose();
+    else setError(result.message);
+  };
+
+  const canBreak = target === 'wall' || target.startsWith('tower-') || BUILDINGS.some((b) => b.id === target);
+  const repairTarget = canBreak ? (target as RepairTarget) : null;
+  const parts = repairTarget
+    ? repairParts({ buildingLevels, towerLevels, buildingHp, towerHp, wallHp }, repairTarget)
+    : [];
+  const repairCost = repairWood(parts);
+  const health = parts.reduce((n, p) => n + p.hp, 0);
+  const healthMax = parts.reduce((n, p) => n + p.max, 0);
+
+  const runRepair = (id: RepairTarget) => {
+    const result = repair(id);
+    if (result.done) onClose();
     else setError(result.message);
   };
 
@@ -133,6 +153,13 @@ export function FieldSheet({ target, onClose }: Props) {
         },
       };
     }
+  } else if (target === 'wall') {
+    title = 'Palisade';
+    meta = fortLevel > 0 ? `${FORT_NAMES[fortLevel]} · lv ${fortLevel}` : null;
+    sentence =
+      fortLevel > 0
+        ? 'The wall ranks up when all four towers match.'
+        : 'Plant all four towers and a wood wall rises around camp.';
   } else if (target === 'store') {
     title = 'Storehouse';
     sentence = 'Dump wood and coins here. Then tap a building and hit Upgrade — unbought pads never take loot.';
@@ -154,7 +181,6 @@ export function FieldSheet({ target, onClose }: Props) {
     primary = { label: 'Build', tone: 'gold', onPress: () => runUpgrade('workshop') };
   } else if (
     target === 'castle' ||
-    target === 'wall' ||
     target === 'farm' ||
     target === 'hut' ||
     target === 'workshop' ||
@@ -173,8 +199,6 @@ export function FieldSheet({ target, onClose }: Props) {
         : gate.ok
           ? 'Tap Upgrade to spend from the storehouse. After the hut grows, the towers can rank up again.'
           : gate.message;
-    } else if (target === 'wall') {
-      sentence = level === 0 ? 'Raise palisade walls around camp.' : 'Upgrade to grow the walls taller and close the ring.';
     } else if (target === 'farm') {
       sentence = level === 0 ? 'Tap Upgrade to build the farm from the storehouse.' : 'Food is growing. Tap Upgrade to make the barn bigger.';
     } else if (target === 'hut') {
@@ -264,7 +288,11 @@ export function FieldSheet({ target, onClose }: Props) {
           </>
         )}
         <Text style={styles.sentence}>{sentence}</Text>
+        {repairCost ? <Text style={styles.meta}>{`Health ${health} of ${healthMax}`}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {repairTarget && repairCost ? (
+          <BigButton label={`Repair · ${repairCost} wood`} tone="green" onPress={() => runRepair(repairTarget)} />
+        ) : null}
         {primary ? (
           <BigButton label={primary.label} tone={primary.tone} onPress={primary.onPress} />
         ) : null}

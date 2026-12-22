@@ -1,8 +1,8 @@
-# Little Keep
+# Dragonhold
 
 A **simple single-player** castle game: D&D for a mixed-age table (about 6–14). Inspired by Kingshot’s build → gather → recruit → quest loop.
 
-This is separate from **Dragonhold** (the deeper D&D strategy project). Both live side by side.
+Dragonhold was called **Little Keep** until December 2026. The repository, the app's slug, scheme and bundle IDs, and the save key (`little-keep-save-v1`) still use the old name on purpose, so installed copies and saved games keep working.
 
 ## For a mixed-age table
 
@@ -14,18 +14,20 @@ This is separate from **Dragonhold** (the deeper D&D strategy project). Both liv
 ## Play
 
 ```bash
-cd little-keep
 npm install
 npx expo start
 ```
 
 Use Expo Go on a phone, or press `w` for web.
 
+Checks: `npm run lint`, `npm run test`, `npm run typecheck`, `npm run doctor`.
+
 ## Loop
 
-1. **Home** — Collect food & wood on the keep field, clear misty woods for watch towers  
-2. **Build** — Upgrade Castle, Farm, Forest Hut, Workshop, Watch Tower  
-3. **Friends** — Recruit Pip, Mira, Blink, Nana  
-4. **Quests** — Finish adventures when your party is strong enough  
+1. **Camp** — Start on the middle tile of a 3×3 map, ringed by pine forest
+2. **Gather** — Chop wood, find gold mines, and pick up the coins that shooed trolls leave behind
+3. **Build** — Drop your load at the storehouse, then upgrade the hut, plant four towers, and raise the walls
+4. **Defend** — Hold the walls when troll hordes come
+5. **Friends and quests** — Recruit Pip, Mira, Blink, and Nana, and send the party on quests through 16 chapters
 
-See `GAME_DESIGN.md` for the full kid-friendly design notes.
+See `GAME_DESIGN.md` for the full design notes.

@@ -1,5 +1,7 @@
 # Handoff — Little Keep Studio (Sprint 1)
 
+> The game is now called **Dragonhold** (Dec 2026). This Sprint 1 handoff is kept as history; paths and save key below still use the old name.
+
 Paste this to **Grok Build** (or any new chat) and continue. Do not reopen the hiring debate.
 
 ```

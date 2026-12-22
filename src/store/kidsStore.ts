@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { BuildingId, Fund, HeroId, QuestId, Resources } from '../data/types';
-import { maxBuildingHp, maxTowerHp, maxWallEdgeHp } from '../game/combat';
+import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
 import {
   hydrateTowers,
   keepCanGrow,
@@ -12,7 +12,8 @@ import {
   wallRankFrom,
 } from '../game/keep';
 import { CARRY_MAX, FORT_NAMES, MINES, TOWER_COST } from '../game/world';
-import { canAfford, gain, pay, scaleCost } from '../game/economy';
+import { canAfford, collectYield, gain, pay, scaleCost } from '../game/economy';
+import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
 
 export interface KidsState {
   playerName: string;
@@ -22,6 +23,8 @@ export interface KidsState {
   recruited: HeroId[];
   questsDone: QuestId[];
   lastMessage: string | null;
+  /** Bumped by say() so the same message can show twice in a row. */
+  messageAt: number;
   lastCollectAt: number;
   carryingWood: number;
   carryingCoins: number;
@@ -37,6 +40,8 @@ export interface KidsState {
   hordeLevelN: number;
   choppedTrees: string[];
   revealedMines: string[];
+  /** Trolls on the field, saved so a reload doesn't clear a battle. */
+  foes: Foe[];
 
   startGame: (name: string) => void;
   collect: () => { ok: boolean; message: string };
@@ -57,6 +62,9 @@ export interface KidsState {
   hitWall: (i: number, n?: number) => { ok: boolean; message: string; hp: number };
   hitTower: (i: number, n?: number) => { ok: boolean; message: string; hp: number };
   hitBuilding: (id: BuildingId, n?: number) => { ok: boolean; message: string; hp: number };
+  repair: (target: RepairTarget) => { ok: boolean; done: boolean; message: string };
+  say: (message: string) => void;
+  saveFoes: (foes: Foe[]) => void;
   markHordeWave: (n: number, levelN: number) => void;
   revealCells: (keys: string[]) => void;
   reset: () => void;
@@ -83,6 +91,9 @@ const initial = (): Omit<
   | 'hitWall'
   | 'hitTower'
   | 'hitBuilding'
+  | 'repair'
+  | 'say'
+  | 'saveFoes'
   | 'markHordeWave'
   | 'revealCells'
   | 'reset'
@@ -94,6 +105,7 @@ const initial = (): Omit<
   recruited: ['pip'],
   questsDone: [],
   lastMessage: null,
+  messageAt: 0,
   lastCollectAt: 0,
   carryingWood: 0,
   carryingCoins: 0,
@@ -117,6 +129,7 @@ const initial = (): Omit<
   hordeLevelN: 1,
   choppedTrees: [],
   revealedMines: [],
+  foes: [],
 });
 
 function emptyFund(): Fund {
@@ -248,15 +261,7 @@ export const useKidsStore = create<KidsState>()(
           return { ok: false, message: `Wait ${secs}s for more supplies!` };
         }
 
-        let food = 8;
-        let wood = 6;
-        for (const b of BUILDINGS) {
-          const level = state.buildingLevels[b.id];
-          if (!level || !b.produces) continue;
-          food += (b.produces.food ?? 0) * level;
-          wood += (b.produces.wood ?? 0) * level;
-        }
-
+        const { food, wood } = collectYield(state.buildingLevels);
         const resources = gain(state.resources, { food, wood });
         const message = `Collected +${food} food and +${wood} wood!`;
         set({ resources, lastCollectAt: now, lastMessage: message });
@@ -708,7 +713,7 @@ export const useKidsStore = create<KidsState>()(
         const wallHp = [...(state.wallHp.length === 4 ? state.wallHp : fullWallHp(fortLevel))];
         const hp = Math.max(0, (wallHp[i] ?? max) - n);
         wallHp[i] = hp;
-        const message = hp <= 0 ? 'A wall gave way — trolls can pour through!' : state.lastMessage;
+        const message = hp <= 0 ? 'A wall gave way! Tap where it stood to repair it with wood.' : state.lastMessage;
         set({ wallHp, lastMessage: message ?? state.lastMessage });
         return { ok: true, message: message ?? '', hp };
       },
@@ -722,7 +727,7 @@ export const useKidsStore = create<KidsState>()(
         const towerHp = [...(state.towerHp.length === 4 ? state.towerHp : [0, 0, 0, 0])];
         const hp = Math.max(0, (towerHp[i] ?? max) - n);
         towerHp[i] = hp;
-        const message = hp <= 0 ? 'A tower is down! Repair it with wood.' : state.lastMessage;
+        const message = hp <= 0 ? 'A tower is down! Tap it to repair it with wood.' : state.lastMessage;
         set({ towerHp, lastMessage: message ?? state.lastMessage });
         return { ok: true, message: message ?? '', hp };
       },
@@ -733,10 +738,39 @@ export const useKidsStore = create<KidsState>()(
         const max = maxBuildingHp(id, level);
         if (max <= 0) return { ok: false, message: 'Nothing to bash.', hp: 0 };
         const hp = Math.max(0, (state.buildingHp[id] ?? max) - n);
-        const message = hp <= 0 ? `${BUILDINGS.find((b) => b.id === id)?.name ?? 'A building'} is battered! Patch it with wood.` : state.lastMessage;
+        const message = hp <= 0 ? `${BUILDINGS.find((b) => b.id === id)?.name ?? 'A building'} is battered! Tap it to repair it with wood.` : state.lastMessage;
         set({ buildingHp: { ...state.buildingHp, [id]: hp }, lastMessage: message ?? state.lastMessage });
         return { ok: true, message: message ?? '', hp };
       },
+
+      repair: (target) => {
+        const state = get();
+        const parts = repairParts(state, target);
+        const need = repairWood(parts);
+        if (!need) return { ok: false, done: true, message: 'Nothing to repair here.' };
+        const { takeW, takeCarryW, takeBankW } = pullLoot(state, need, 0);
+        if (!takeW) return { ok: false, done: false, message: 'You need wood to repair this.' };
+        const hp = applyRepair(parts, takeW);
+        const left = need - takeW;
+        const message = left ? `Patched with ${takeW} wood. ${left} more to finish.` : 'Good as new!';
+        const tower = /^tower-(\d)$/.exec(target);
+        set({
+          carryingWood: state.carryingWood - takeCarryW,
+          resources: { ...state.resources, wood: state.resources.wood - takeBankW },
+          lastMessage: message,
+          messageAt: Date.now(),
+          ...(target === 'wall'
+            ? { wallHp: hp }
+            : tower
+              ? { towerHp: [0, 1, 2, 3].map((i) => (i === Number(tower[1]) ? hp[0] : state.towerHp[i] ?? 0)) }
+              : { buildingHp: { ...state.buildingHp, [target]: hp[0] } }),
+        });
+        return { ok: true, done: left === 0, message };
+      },
+
+      say: (message) => set({ lastMessage: message, messageAt: Date.now() }),
+
+      saveFoes: (foes) => set({ foes }),
 
       markHordeWave: (n, levelN) => {
         set({ hordeWave: n, hordeLevelN: levelN });
@@ -788,6 +822,7 @@ export const useKidsStore = create<KidsState>()(
       reset: () => set({ ...initial() }),
     }),
     {
+      // Save key keeps the old Little Keep name so existing saved games still load.
       name: 'little-keep-save-v1',
       storage: createJSONStorage(() => AsyncStorage),
       merge: (persisted, current) => {
@@ -847,6 +882,7 @@ export const useKidsStore = create<KidsState>()(
           hordeLevelN: p.hordeLevelN ?? 1,
           choppedTrees: p.choppedTrees ?? current.choppedTrees,
           revealedMines: p.revealedMines ?? current.revealedMines,
+          foes: (p.foes ?? []).filter((f) => f.hp > 0),
         };
       },
     }

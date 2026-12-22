@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { collectYield } from '../../game/economy';
 import { useKidsStore } from '../kidsStore';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -28,5 +29,51 @@ describe('loading a save', () => {
     expect(state.questsDone).toEqual(['baker']);
     expect(state.resources.stars).toBe(2);
     expect(state.lastMessage).toBeNull();
+  });
+});
+
+describe('playing', () => {
+  beforeEach(() => useKidsStore.getState().reset());
+
+  it('repairs a tower with carried wood first, then the store', () => {
+    useKidsStore.setState((s) => ({
+      towerLevels: [4, 4, 4, 4],
+      towerHp: [0, 66, 66, 66],
+      carryingWood: 5,
+      resources: { ...s.resources, wood: 10 },
+    }));
+    expect(useKidsStore.getState().repair('tower-0')).toMatchObject({ ok: true, done: true });
+    const state = useKidsStore.getState();
+    expect(state.towerHp).toEqual([66, 66, 66, 66]);
+    expect(state.carryingWood).toBe(0);
+    expect(state.resources.wood).toBe(8);
+  });
+
+  it('spends what wood there is, and says so when there is none', () => {
+    useKidsStore.setState((s) => ({
+      buildingHp: { ...s.buildingHp, castle: 0 },
+      resources: { ...s.resources, wood: 2 },
+    }));
+    expect(useKidsStore.getState().repair('castle')).toMatchObject({ ok: true, done: false });
+    expect(useKidsStore.getState().buildingHp.castle).toBe(20);
+    expect(useKidsStore.getState().resources.wood).toBe(0);
+    expect(useKidsStore.getState().repair('castle')).toMatchObject({ ok: false, done: false });
+  });
+
+  it('collects exactly what the farm says it will', () => {
+    useKidsStore.setState((s) => ({ buildingLevels: { ...s.buildingLevels, farm: 1 } }));
+    const before = useKidsStore.getState();
+    const promised = collectYield(before.buildingLevels);
+    useKidsStore.getState().collect();
+    const after = useKidsStore.getState();
+    expect(after.resources.food - before.resources.food).toBe(promised.food);
+    expect(after.resources.wood - before.resources.wood).toBe(promised.wood);
+  });
+
+  it('keeps living trolls through a reload', async () => {
+    const troll = { id: 'w1-0', x: 20, y: 20, coins: 8, hp: 2, max: 3, nextBash: 0 };
+    useKidsStore.getState().saveFoes([troll, { ...troll, id: 'w1-1', hp: 0 }]);
+    await useKidsStore.persist.rehydrate();
+    expect(useKidsStore.getState().foes).toEqual([troll]);
   });
 });

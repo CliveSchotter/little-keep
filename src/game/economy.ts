@@ -1,4 +1,5 @@
-import type { Resources } from '../data/types';
+import { BUILDINGS } from '../data/catalog';
+import type { BuildingId, Resources } from '../data/types';
 
 export function canAfford(have: Resources, cost: Partial<Resources>): boolean {
   return (Object.keys(cost) as (keyof Resources)[]).every((k) => have[k] >= (cost[k] ?? 0));
@@ -31,4 +32,17 @@ export function scaleCost(
     out[k] = Math.ceil((base[k] ?? 0) * factor);
   }
   return out;
+}
+
+/** What one tap on the farm brings in. */
+export function collectYield(buildingLevels: Record<BuildingId, number>): { food: number; wood: number } {
+  let food = 8;
+  let wood = 6;
+  for (const b of BUILDINGS) {
+    const level = buildingLevels[b.id];
+    if (!level || !b.produces) continue;
+    food += (b.produces.food ?? 0) * level;
+    wood += (b.produces.wood ?? 0) * level;
+  }
+  return { food, wood };
 }

@@ -1,12 +1,14 @@
-# Little Keep — Kids Game Design
+# Dragonhold — Game Design
 
-A **simple single-player** kingdom game: **Dungeons & Dragons for a mixed-age table**. Same party-and-quest fantasy as Dragonhold, but shorter, kinder, and playable by a younger sibling and an older one in the same session.
+A **simple single-player** kingdom game: **Dungeons & Dragons for a mixed-age table**. Short, kind, and playable by a younger sibling and an older one in the same session.
 
-Inspired by Kingshot’s fun loop (build → gather → recruit → quest) without dark themes, PvP, or complex systems. Dragonhold stays the deeper D&D strategy project.
+This game was called **Little Keep** until December 2026. It is now **Dragonhold**. Saves still use the `little-keep-save-v1` key so nobody loses their keep.
+
+Inspired by Kingshot’s fun loop (build → gather → recruit → quest) without dark themes, PvP, or complex systems.
 
 ## Pitch
 
-You are the young ruler of **Little Keep**. Grow the castle, gather food and wood, recruit a party of elves, a fairy, and a knight, then walk out the gate to shoo trolls and ogres — never slay them — and earn stars.
+You are the young ruler of **Dragonhold**. Grow the castle, gather food and wood, recruit a party of elves, a fairy, and a knight, then walk out the gate to shoo trolls and ogres — never slay them — and earn stars.
 
 ## Who it’s for
 
@@ -18,7 +20,7 @@ You are the young ruler of **Little Keep**. Grow the castle, gather food and woo
 
 ## Simplified Kingshot loop
 
-| Kingshot idea | Little Keep |
+| Kingshot idea | Dragonhold |
 |---------------|-------------|
 | Town building | Castle + a few workshops |
 | Many resources | Food, Wood, Stars |
@@ -38,7 +40,7 @@ A **3×3** overworld (9 tiles). Center tile is **camp**. The eight around it are
 4. **Deposit** — dump wood and coins at the **storehouse**. Then **tap a building → Upgrade** to spend from the store. Unbought pads never take loot. Walking past does not vacuum.  
 5. **Keep rank** — find and plant **all four towers**, then the wood wall comes up, then the hut can grow. After the hut grows, the towers can be upgraded again. After hut 2 the workshop pad opens; after hut 3 a mill pad opens **inside the west wall**. Camp buildings sit inside the ring so hordes must break a wall first.  
 6. **Towers** — each gold square is a security tower. Rank them one at a time up to the hut’s current level. When all four match, the wall ranks wood → stone → brick → cement.  
-7. **Defend** — walls block hordes. Buildings, towers, and each wall side have hit points. Trolls bash until a side gives way. Dump wood to patch. Each campaign chapter sends a set number of hordes.  
+7. **Defend** — walls block hordes. Buildings, towers, and each wall side have hit points. Trolls bash until a side gives way. Tap a damaged wall, tower or building → **Repair** to patch it with wood from your back or the store. Each campaign chapter sends a set number of hordes.  
 8. Swap Pip / Mira / Blink / Nana from the portrait strip.
 
 ## Party (MVP)
@@ -137,7 +139,7 @@ That is the tutorial. Older kids will tap the gate flag or the misty woods next;
 
 ### First level (playable slice)
 
-**Name:** Little Keep Wakes. **Length:** about 90 seconds. **Win:** the baker quest is done and a watch tower stands in the near woods.
+**Name:** Dragonhold Wakes. **Length:** about 90 seconds. **Win:** the baker quest is done and a watch tower stands in the near woods.
 
 | Beat | What the player does | Passes if |
 |------|----------------------|-----------|
@@ -159,7 +161,7 @@ Same portrait field. A **level** is the next 60–90s named tap until a win is v
 
 | n | name | win |
 |---|------|-----|
-| 1 | Little Keep Wakes | Baker + Watch Tower 1 |
+| 1 | Dragonhold Wakes | Baker + Watch Tower 1 |
 | 2 | Ranger at the Gate | Mira recruited (courtyard pad) |
 | 3 | Trolls in the Patch | Garden Trolls |
 | 4 | Stones Go Higher | Castle 2 |

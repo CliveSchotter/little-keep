@@ -15,6 +15,7 @@ export default function QuestsScreen() {
   const recruited = useKidsStore((s) => s.recruited);
   const questsDone = useKidsStore((s) => s.questsDone);
   const doQuest = useKidsStore((s) => s.doQuest);
+  const say = useKidsStore((s) => s.say);
   const reset = useKidsStore((s) => s.reset);
   const lastMessage = useKidsStore((s) => s.lastMessage);
   const power = partyPower(recruited);
@@ -60,7 +61,10 @@ export default function QuestsScreen() {
                 <BigButton
                   label="Go Adventure"
                   tone="green"
-                  onPress={() => doQuest(q.id)}
+                  onPress={() => {
+                    const result = doQuest(q.id);
+                    if (!result.ok) say(result.message);
+                  }}
                   style={{ marginTop: 10 }}
                 />
               )}
