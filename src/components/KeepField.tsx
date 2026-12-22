@@ -11,10 +11,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { BUILDINGS, HEROES } from '../data/catalog';
+import { HEROES } from '../data/catalog';
 import { HERO_ART } from '../data/heroArt';
 import type { BuildingId, HeroId } from '../data/types';
-import { scaleCost } from '../game/economy';
+import { collectYield, scaleCost } from '../game/economy';
 import {
   BASH_MS,
   BASH_REACH,
@@ -23,6 +23,7 @@ import {
   maxBuildingHp,
   maxTowerHp,
   maxWallEdgeHp,
+  type Foe,
 } from '../game/combat';
 import { KEEP_EXTRA_LEVEL, keepCanGrow, towerCanGrow, wallRank } from '../game/keep';
 import { campaignComplete, currentLevel } from '../game/progress';
@@ -133,6 +134,7 @@ const SPEED = 32;
 const STICK_MAX = 48;
 const CHOP_MS = 520;
 const WAVE_MS = 26000;
+const FOE_SAVE_MS = 1000;
 const TOWER_RANGE = 12;
 const WEAPON: Record<HeroId, string> = {
   pip: '⚔️',
@@ -142,7 +144,6 @@ const WEAPON: Record<HeroId, string> = {
 };
 const HIT_MS: Record<HeroId, number> = { pip: 400, mira: 520, blink: 460, nana: 600 };
 
-type Foe = { id: string; x: number; y: number; coins: number; hp: number; max: number; nextBash: number };
 type Drop = { id: string; x: number; y: number; kind: 'coin' | 'wood'; n: number };
 type Fly = { id: string; kind: 'coin' | 'wood'; x0: number; y0: number; x1: number; y1: number; t0: number };
 
@@ -212,18 +213,6 @@ function clampCam(x: number, y: number, viewW: number, viewH: number, worldW: nu
     x: Math.max(minX, Math.min(0, x)),
     y: Math.max(minY, Math.min(0, y)),
   };
-}
-
-function collectYield(buildingLevels: Record<BuildingId, number>) {
-  let food = 6;
-  let wood = 4;
-  for (const b of BUILDINGS) {
-    const level = buildingLevels[b.id];
-    if (!level || !b.produces) continue;
-    food += (b.produces.food ?? 0) * level;
-    wood += (b.produces.wood ?? 0) * level;
-  }
-  return { food, wood };
 }
 
 function hitPct(px: number, py: number, x: number, y: number, size: number, worldW: number, worldH: number) {
@@ -361,6 +350,8 @@ export function KeepField() {
   const lastTower = useRef(0);
   const lastFlush = useRef(0);
   const lastWave = useRef(0);
+  const lastFoeSave = useRef(0);
+  const savedFoes = useRef(0);
   const lastFeed = useRef(0);
   const lastPick = useRef(0);
   const lastDestack = useRef(0);
@@ -474,6 +465,19 @@ export function KeepField() {
   }, [hordeLevelN, hordeWave, chapter.n]);
 
   useEffect(() => {
+    const restore = () => {
+      const saved = useKidsStore.getState();
+      if (!saved.foes.length) return;
+      foesRef.current = saved.foes;
+      savedFoes.current = saved.foes.length;
+      setFoes(saved.foes);
+      setWave(saved.hordeWave);
+    };
+    if (useKidsStore.persist.hasHydrated()) restore();
+    return useKidsStore.persist.onFinishHydration(restore);
+  }, []);
+
+  useEffect(() => {
     let raf = 0;
     let last = Date.now();
     const tick = () => {
@@ -484,7 +488,8 @@ export function KeepField() {
       const reachNow = heroReach(who);
       const chopping = nowTick < chopUntil.current;
       const mining = nowTick < mineUntil.current;
-      const busy = chopping || mining;
+      // A finished swing stays busy until it pays out below, or holding a direction would restart it forever.
+      const busy = chopping || mining || chopTarget.current !== null || mineTarget.current !== null;
       const bagNow = useKidsStore.getState();
       const carryLoad = Math.min(1, (bagNow.carryingWood + bagNow.carryingCoins) / CARRY_MAX);
       const room = Math.max(0, CARRY_MAX - bagNow.carryingWood - bagNow.carryingCoins);
@@ -563,7 +568,7 @@ export function KeepField() {
         if (mine) {
           mineCoolRef.current = { ...mineCoolRef.current, [id]: nowTick + MINE_COOL_MS };
           setMineCool(mineCoolRef.current);
-          dropsRef.current = dropsRef.current.concat(burstDrops(mine.x, mine.y, mine.coins, 'coin', `${id}-m`));
+          dropsRef.current = dropsRef.current.concat(burstDrops(mine.x, mine.y, mine.coins, 'coin', `${id}-m${nowTick}`));
           setLoot({ x: mine.x, y: mine.y, n: mine.coins, key: nowTick });
         }
       }
@@ -738,6 +743,14 @@ export function KeepField() {
 
       const tid = inRange && inRange.hp > 0 ? inRange.id : nearest !== null && nearest.hp > 0 ? nearest.id : null;
       setTargetId((cur) => (cur === tid ? cur : tid));
+
+      const living = foesRef.current.filter((f) => f.hp > 0);
+      const foeSaveDue = living.length > 0 && nowTick - lastFoeSave.current > FOE_SAVE_MS;
+      if (useKidsStore.persist.hasHydrated() && snap.started && (foeSaveDue || living.length !== savedFoes.current)) {
+        lastFoeSave.current = nowTick;
+        savedFoes.current = living.length;
+        useKidsStore.getState().saveFoes(living);
+      }
 
       let dropsMoved = false;
       if (dropsRef.current.length) {
@@ -1016,6 +1029,14 @@ export function KeepField() {
     const wy = locY - camNow.current.y;
     const px = (wx / world.w) * 100;
     const py = (wy / world.h) * 100;
+    // Friends stand in front of the hut, so they get the tap first.
+    for (const pad of COURT_PADS) {
+      if (recruited.includes(pad.id)) continue;
+      if (hitPct(px, py, pad.x, pad.y, 52, world.w, world.h)) {
+        setSelected(pad.id);
+        return;
+      }
+    }
     if (hitPct(px, py, BUILD_SPOTS.store.x, BUILD_SPOTS.store.y, storeSize, world.w, world.h)) {
       if (carryingWood > 0 || carryingCoins > 0) startDump('store');
       else setSelected('store');
@@ -1061,16 +1082,21 @@ export function KeepField() {
       setSelected('flag');
       return;
     }
-    for (const pad of COURT_PADS) {
-      if (recruited.includes(pad.id)) continue;
-      if (hitPct(px, py, pad.x, pad.y, 52, world.w, world.h)) {
-        setSelected(pad.id);
-        return;
-      }
-    }
     for (const slot of TOWER_SLOTS) {
       if (hitPct(px, py, slot.x, slot.y, towerSize, world.w, world.h)) {
         setSelected(`tower-${slot.i}`);
+        return;
+      }
+    }
+    if (ringLevel >= 1) {
+      const onWall = WALL_EDGES.some(([a, b]) => {
+        const A = TOWER_SLOTS[a];
+        const B = TOWER_SLOTS[b];
+        const slop = (24 / world.w) * 100;
+        return px >= A.x - slop && px <= B.x + slop && py >= A.y - slop && py <= B.y + slop;
+      });
+      if (onWall) {
+        setSelected('wall');
         return;
       }
     }

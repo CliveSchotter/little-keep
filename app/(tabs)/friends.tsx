@@ -14,6 +14,7 @@ export default function FriendsScreen() {
   const insets = useSafeAreaInsets();
   const recruited = useKidsStore((s) => s.recruited);
   const recruit = useKidsStore((s) => s.recruit);
+  const say = useKidsStore((s) => s.say);
   const lastMessage = useKidsStore((s) => s.lastMessage);
   const inPartyCount = recruited.length;
 
@@ -59,7 +60,10 @@ export default function FriendsScreen() {
                   <BigButton
                     label={`Recruit ${h.name}`}
                     tone="coral"
-                    onPress={() => recruit(h.id)}
+                    onPress={() => {
+                    const result = recruit(h.id);
+                    if (!result.ok) say(result.message);
+                  }}
                     style={{ marginTop: 10 }}
                   />
                 </>

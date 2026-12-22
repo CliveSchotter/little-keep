@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 
 export function Toast({ message }: { message: string | null }) {
+  const messageAt = useKidsStore((s) => s.messageAt);
   const [shown, setShown] = useState<string | null>(null);
 
   useEffect(() => {
@@ -10,7 +12,7 @@ export function Toast({ message }: { message: string | null }) {
     setShown(message);
     const t = setTimeout(() => setShown(null), 3200);
     return () => clearTimeout(t);
-  }, [message]);
+  }, [message, messageAt]);
 
   if (!shown) return null;
   return (

@@ -24,6 +24,7 @@ export default function BuildScreen() {
   const insets = useSafeAreaInsets();
   const buildingLevels = useKidsStore((s) => s.buildingLevels);
   const upgrade = useKidsStore((s) => s.upgrade);
+  const say = useKidsStore((s) => s.say);
   const lastMessage = useKidsStore((s) => s.lastMessage);
   const castle = buildingLevels.castle;
   const workshop = buildingLevels.workshop;
@@ -87,7 +88,10 @@ export default function BuildScreen() {
                   label={level === 0 ? 'Build' : 'Upgrade'}
                   tone="gold"
                   disabled={level >= b.maxLevel}
-                  onPress={() => upgrade(b.id)}
+                  onPress={() => {
+                    const result = upgrade(b.id);
+                    if (!result.ok) say(result.message);
+                  }}
                   style={{ marginTop: 12 }}
                 />
               )}
