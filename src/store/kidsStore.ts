@@ -813,6 +813,8 @@ export const useKidsStore = create<KidsState>()(
         return {
           ...current,
           ...p,
+          // A toast belongs to the session that raised it, so don't replay it on load.
+          lastMessage: null,
           resources,
           buildingLevels: { ...current.buildingLevels, mill: 0, ...p.buildingLevels },
           revealedCells: p.revealedCells ?? current.revealedCells,
