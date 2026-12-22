@@ -103,7 +103,7 @@ async function withVideo(fileStem, play) {
 
 async function startGame(page, name) {
   await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.getByText('Little Keep').first().waitFor({ timeout: 30000 });
+  await page.getByText('Dragonhold').first().waitFor({ timeout: 30000 });
   await pause(page, 800);
   const box = page.getByPlaceholder('Sam');
   await box.waitFor({ timeout: 15000 });

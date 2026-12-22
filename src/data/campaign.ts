@@ -79,7 +79,7 @@ export const FOG_NODES: FogNodeDef[] = [
 export const LEVELS: LevelDef[] = [
   {
     n: 1,
-    name: 'Little Keep Wakes',
+    name: 'Dragonhold Wakes',
     hordes: 2,
     chip: 'Raise a watch tower and help the baker.',
     winQuests: ['baker'],

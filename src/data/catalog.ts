@@ -77,7 +77,7 @@ export const HEROES: HeroDef[] = [
     race: 'Human',
     role: 'Knight',
     blurb: 'Brave human knight with a shiny shield. Sturdy at the front of any adventure.',
-    presence: 'Pip stands ready on the lawn — your first friend at Little Keep.',
+    presence: 'Pip stands ready on the lawn — your first friend at Dragonhold.',
     emoji: '🛡️',
     power: 12,
     recruitCost: {},

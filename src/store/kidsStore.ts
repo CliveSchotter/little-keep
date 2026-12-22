@@ -788,6 +788,7 @@ export const useKidsStore = create<KidsState>()(
       reset: () => set({ ...initial() }),
     }),
     {
+      // Save key keeps the old Little Keep name so existing saved games still load.
       name: 'little-keep-save-v1',
       storage: createJSONStorage(() => AsyncStorage),
       merge: (persisted, current) => {
