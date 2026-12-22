@@ -11,7 +11,7 @@ export const FORT = {
 export const BASH_MS = 720;
 export const BASH_REACH = 5.4;
 
-export type Foe = { id: string; x: number; y: number; coins: number; hp: number; max: number; nextBash: number };
+export type Foe = { id: string; x: number; y: number; coins: number; hp: number; max: number; nextBash: number; raided?: boolean };
 
 export type BashHit =
   | { kind: 'wall'; i: number }

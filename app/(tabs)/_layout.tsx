@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { LevelComplete } from '../../src/components/LevelComplete';
 import { colors, fonts } from '../../src/theme/theme';
 
 const TINT = {
@@ -25,48 +26,52 @@ function TabMark({ tone, focused }: { tone: keyof typeof TINT; focused: boolean 
 
 export default function TabsLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarStyle: styles.bar,
-        tabBarActiveTintColor: colors.ink,
-        tabBarInactiveTintColor: colors.inkSoft,
-        tabBarLabelStyle: styles.label,
-      }}
-    >
-      <Tabs.Screen
-        name="home"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ focused }) => <TabMark tone="home" focused={focused} />,
+    <View style={styles.root}>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarStyle: styles.bar,
+          tabBarActiveTintColor: colors.ink,
+          tabBarInactiveTintColor: colors.inkSoft,
+          tabBarLabelStyle: styles.label,
         }}
-      />
-      <Tabs.Screen
-        name="build"
-        options={{
-          title: 'Build',
-          tabBarIcon: ({ focused }) => <TabMark tone="build" focused={focused} />,
-        }}
-      />
-      <Tabs.Screen
-        name="friends"
-        options={{
-          title: 'Friends',
-          tabBarIcon: ({ focused }) => <TabMark tone="friends" focused={focused} />,
-        }}
-      />
-      <Tabs.Screen
-        name="quests"
-        options={{
-          title: 'Quests',
-          tabBarIcon: ({ focused }) => <TabMark tone="quests" focused={focused} />,
-        }}
-      />
-    </Tabs>
+      >
+        <Tabs.Screen
+          name="home"
+          options={{
+            title: 'Home',
+            tabBarIcon: ({ focused }) => <TabMark tone="home" focused={focused} />,
+          }}
+        />
+        <Tabs.Screen
+          name="build"
+          options={{
+            title: 'Build',
+            tabBarIcon: ({ focused }) => <TabMark tone="build" focused={focused} />,
+          }}
+        />
+        <Tabs.Screen
+          name="friends"
+          options={{
+            title: 'Friends',
+            tabBarIcon: ({ focused }) => <TabMark tone="friends" focused={focused} />,
+          }}
+        />
+        <Tabs.Screen
+          name="quests"
+          options={{
+            title: 'Quests',
+            tabBarIcon: ({ focused }) => <TabMark tone="quests" focused={focused} />,
+          }}
+        />
+      </Tabs>
+      <LevelComplete />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   bar: {
     backgroundColor: colors.cream,
     borderTopColor: colors.border,

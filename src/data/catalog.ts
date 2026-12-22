@@ -4,7 +4,7 @@ export const BUILDINGS: BuildingDef[] = [
   {
     id: 'castle',
     name: 'Camp Hut',
-    blurb: 'Grows after all four towers are up and the wall matches this hut level. Then the towers can rank again.',
+    blurb: 'The heart of your camp. A bigger hut opens new plots and lets the towers grow.',
     emoji: '🛖',
     maxLevel: 5,
     unlockCastle: 1,
@@ -13,7 +13,7 @@ export const BUILDINGS: BuildingDef[] = [
   {
     id: 'wall',
     name: 'Palisade',
-    blurb: 'Walls rise when all four towers are planted. They rank wood → stone → brick → cement when the towers match.',
+    blurb: 'Goes up by itself when all four corners have a tower, and gets stronger when all four are upgraded.',
     emoji: '🪵',
     maxLevel: 3,
     unlockCastle: 1,
@@ -22,7 +22,7 @@ export const BUILDINGS: BuildingDef[] = [
   {
     id: 'farm',
     name: 'Farm',
-    blurb: 'Tap to upgrade from the storehouse. Dump wood and coins at the store first.',
+    blurb: 'Grows food. Tap it on Home to collect food and wood.',
     emoji: '🌾',
     maxLevel: 5,
     unlockCastle: 1,
@@ -32,7 +32,7 @@ export const BUILDINGS: BuildingDef[] = [
   {
     id: 'hut',
     name: 'Woodshed',
-    blurb: 'Tap to upgrade from the storehouse.',
+    blurb: 'Stacks more wood every time you collect from the farm.',
     emoji: '🌲',
     maxLevel: 5,
     unlockCastle: 1,
@@ -42,7 +42,7 @@ export const BUILDINGS: BuildingDef[] = [
   {
     id: 'workshop',
     name: 'Workshop',
-    blurb: 'Opens after hut 2. Tap to build it into a real workshop. Makes later builds a little cheaper.',
+    blurb: 'Good tools make everything you build a bit cheaper.',
     emoji: '🛠️',
     maxLevel: 3,
     unlockCastle: 2,
@@ -51,7 +51,7 @@ export const BUILDINGS: BuildingDef[] = [
   {
     id: 'mill',
     name: 'Mill',
-    blurb: 'Opens inside the west wall after hut 3. Tap to upgrade from the storehouse.',
+    blurb: 'Grinds grain into more food every time you collect from the farm.',
     emoji: '⚙️',
     maxLevel: 5,
     unlockCastle: 3,
@@ -61,7 +61,7 @@ export const BUILDINGS: BuildingDef[] = [
   {
     id: 'lookout',
     name: 'Security Tower',
-    blurb: 'Tap a gold square to plant or rank that tower. Dump at the storehouse first.',
+    blurb: 'Stands on a corner of camp and shoos trolls. Four of them raise the wall.',
     emoji: '🗼',
     maxLevel: 4,
     unlockCastle: 1,

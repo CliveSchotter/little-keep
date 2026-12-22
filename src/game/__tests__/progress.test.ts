@@ -1,6 +1,6 @@
 import { LEVELS } from '../../data/campaign';
 import type { BuildingId, HeroId, QuestId } from '../../data/types';
-import { campaignComplete, currentLevel, isLevelMet, type ProgressSnap } from '../progress';
+import { campaignComplete, currentLevel, isLevelMet, levelGoals, levelsCleared, type ProgressSnap } from '../progress';
 
 const buildings = (over: Partial<Record<BuildingId, number>> = {}): Record<BuildingId, number> => ({
   castle: 1,
@@ -54,5 +54,32 @@ describe('campaign progress', () => {
     expect(LEVELS.every((level) => isLevelMet(level, done))).toBe(true);
     expect(campaignComplete(done)).toBe(true);
     expect(currentLevel(done)).toBe(LEVELS[LEVELS.length - 1]);
+  });
+});
+
+describe('level goals', () => {
+  it('says what level 1 needs and ticks each part off', () => {
+    const goals = levelGoals(LEVELS[0], snap({ buildingLevels: buildings({ lookout: 1 }) }));
+    expect(goals.map((g) => [g.text, g.done])).toEqual([
+      ['Build a tower', true],
+      ['Finish the quest: Help the Baker', false],
+    ]);
+  });
+
+  it('has a goal for every level, and they are all ticked exactly when the level is met', () => {
+    const some = snap({ questsDone: ['baker'], recruited: ['mira'], buildingLevels: buildings({ castle: 2, lookout: 2 }) });
+    for (const level of LEVELS) {
+      const goals = levelGoals(level, some);
+      expect(goals.length).toBeGreaterThan(0);
+      expect(goals.every((g) => g.done)).toBe(isLevelMet(level, some));
+    }
+  });
+
+  it('counts finished levels only up to the first gap', () => {
+    expect(levelsCleared(snap())).toBe(0);
+    expect(levelsCleared(snap({ recruited: ['mira'] }))).toBe(0);
+    expect(
+      levelsCleared(snap({ questsDone: ['baker'], recruited: ['mira'], buildingLevels: buildings({ lookout: 1 }) }))
+    ).toBe(2);
   });
 });

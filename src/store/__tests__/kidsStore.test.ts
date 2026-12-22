@@ -29,6 +29,33 @@ describe('loading a save', () => {
     expect(state.questsDone).toEqual(['baker']);
     expect(state.resources.stars).toBe(2);
     expect(state.lastMessage).toBeNull();
+    expect(state.levelsSeen).toBe(0);
+  });
+
+  it('does not celebrate levels finished before the screen existed', async () => {
+    const save = (extra: object) =>
+      AsyncStorage.setItem(
+        'little-keep-save-v1',
+        JSON.stringify({
+          state: { started: true, questsDone: ['baker'], buildingLevels: { castle: 1, lookout: 1 }, towerLevels: [1, 0, 0, 0], ...extra },
+          version: 0,
+        })
+      );
+    await save({});
+    await useKidsStore.persist.rehydrate();
+    expect(useKidsStore.getState().levelsSeen).toBe(1);
+
+    // Closed the game before pressing the button: the screen is still due.
+    await save({ levelsSeen: 0 });
+    await useKidsStore.persist.rehydrate();
+    expect(useKidsStore.getState().levelsSeen).toBe(0);
+    useKidsStore.getState().seeLevels();
+    expect(useKidsStore.getState().levelsSeen).toBe(1);
+
+    // A level list that changed under the save.
+    await save({ levelsSeen: 9 });
+    await useKidsStore.persist.rehydrate();
+    expect(useKidsStore.getState().levelsSeen).toBe(1);
   });
 });
 
@@ -58,6 +85,82 @@ describe('playing', () => {
     expect(useKidsStore.getState().buildingHp.castle).toBe(20);
     expect(useKidsStore.getState().resources.wood).toBe(0);
     expect(useKidsStore.getState().repair('castle')).toMatchObject({ ok: false, done: false });
+  });
+
+  it('fills a square from your back first, then the hall, and builds when it is full', () => {
+    useKidsStore.setState((s) => ({
+      carryingWood: 5,
+      carryingCoins: 4,
+      resources: { ...s.resources, wood: 10, coins: 3 },
+    }));
+    const first = useKidsStore.getState().payInto('farm');
+    expect(first).toMatchObject({ ok: true, built: false, back: { wood: 1, coins: 1 }, hall: { wood: 0, coins: 0 } });
+    for (let i = 0; i < 20 && !useKidsStore.getState().buildingLevels.farm; i++) useKidsStore.getState().payInto('farm');
+    const state = useKidsStore.getState();
+    expect(state.buildingLevels.farm).toBe(1);
+    expect(state.buildingHp.farm).toBeGreaterThan(0);
+    expect([state.carryingWood, state.carryingCoins]).toEqual([0, 0]);
+    expect([state.resources.wood, state.resources.coins]).toEqual([7, 3]);
+  });
+
+  it('keeps a part payment in a corner square, and raises the tower once the rest arrives', () => {
+    useKidsStore.setState((s) => ({ carryingWood: 5, resources: { ...s.resources, wood: 4, coins: 6 } }));
+    expect(useKidsStore.getState().payInto('tower-2', true)).toMatchObject({ ok: true, built: false });
+    expect(useKidsStore.getState().buildingFund['tower-2']).toEqual({ wood: 8, coins: 6 });
+    expect(useKidsStore.getState().payInto('tower-2')).toMatchObject({ ok: false, message: 'Need 2 more coins.' });
+    useKidsStore.setState({ carryingCoins: 2 });
+    expect(useKidsStore.getState().payInto('tower-2', true).built).toBe(true);
+    const state = useKidsStore.getState();
+    expect(state.towerLevels).toEqual([0, 0, 1, 0]);
+    expect(state.buildingLevels.lookout).toBe(1);
+    expect(state.buildingFund['tower-2']).toEqual({ wood: 0, coins: 0 });
+    expect([state.resources.wood, state.resources.coins, state.carryingWood]).toEqual([1, 0, 0]);
+  });
+
+  it('raises the wall with the fourth tower', () => {
+    useKidsStore.setState((s) => ({ towerLevels: [1, 1, 1, 0], resources: { ...s.resources, wood: 8, coins: 8 } }));
+    expect(useKidsStore.getState().payInto('tower-3', true).built).toBe(true);
+    const state = useKidsStore.getState();
+    expect(state.fortLevel).toBe(1);
+    expect(state.wallHp.every((hp) => hp > 0)).toBe(true);
+  });
+
+  it('takes nothing into a locked square', () => {
+    useKidsStore.setState((s) => ({ resources: { ...s.resources, wood: 99, coins: 99 } }));
+    expect(useKidsStore.getState().payInto('castle', true).ok).toBe(false);
+    expect(useKidsStore.getState().payInto('mill', true).ok).toBe(false);
+    expect(useKidsStore.getState().resources).toMatchObject({ wood: 99, coins: 99 });
+  });
+
+  it('loads an old save with an overfull square, builds from it and hands back the rest', async () => {
+    await AsyncStorage.setItem(
+      'little-keep-save-v1',
+      JSON.stringify({
+        state: {
+          playerName: 'Old',
+          started: true,
+          resources: { food: 5, wood: 1, stars: 0, coins: 2 },
+          carryingWood: 3,
+          buildingLevels: { castle: 1, farm: 0 },
+          buildingFund: { farm: { wood: 12, coins: 4 } },
+        },
+        version: 0,
+      })
+    );
+    await useKidsStore.persist.rehydrate();
+    expect(useKidsStore.getState().payInto('farm').built).toBe(true);
+    const state = useKidsStore.getState();
+    expect(state.buildingLevels.farm).toBe(1);
+    expect(state.resources).toMatchObject({ wood: 5, coins: 2 });
+    expect(state.carryingWood).toBe(3);
+  });
+
+  it('moves the back into the hall piece by piece', () => {
+    useKidsStore.setState((s) => ({ carryingWood: 2, carryingCoins: 1, resources: { ...s.resources, wood: 0, coins: 0 } }));
+    expect(useKidsStore.getState().storePiece()).toEqual({ wood: 1, coins: 1 });
+    expect(useKidsStore.getState().storePiece()).toEqual({ wood: 1, coins: 0 });
+    expect(useKidsStore.getState().storePiece()).toEqual({ wood: 0, coins: 0 });
+    expect(useKidsStore.getState().resources).toMatchObject({ wood: 2, coins: 1 });
   });
 
   it('collects exactly what the farm says it will', () => {

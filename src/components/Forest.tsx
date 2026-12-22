@@ -1,7 +1,8 @@
-import { memo } from 'react';
-import { Image, type ImageSourcePropType, View } from 'react-native';
-import { TREELINE, type ForestPine } from '../game/forest';
-import { MAP, cellKey } from '../game/world';
+import { memo, useEffect, useState } from 'react';
+import { Animated, Easing, Image, type ImageSourcePropType, View } from 'react-native';
+import { type ForestPine } from '../game/forest';
+import { MAP } from '../game/world';
+import { colors } from '../theme/theme';
 
 const PINE_ART = [
   require('../../assets/game/pine.png'),
@@ -10,9 +11,8 @@ const PINE_ART = [
 ] as ImageSourcePropType[];
 const STUMP_ART = require('../../assets/game/pine-stump.png') as ImageSourcePropType;
 
+/** Shows for a moment while the ground loads. */
 export const FOREST_FLOOR = '#35774A';
-/** FOREST_FLOOR with the unexplored fog already mixed in. */
-const FOREST_FLOOR_FOGGED = '#2E583D';
 
 const PINE_W = 72;
 const PINE_H = 128;
@@ -44,13 +44,20 @@ export function pineHides(pine: ForestPine, x: number, y: number, worldW: number
   return dx < w / 2 + 18 && dy > -24 && dy < h + 12;
 }
 
-type PineProps = { pine: ForestPine; worldW: number; chopped: boolean; faded: boolean; tilt: number };
+type PineProps = {
+  pine: ForestPine;
+  worldW: number;
+  chopped: boolean;
+  faded: boolean;
+  tilt: number;
+  /** The tree the next swing will hit. */
+  aimed: boolean;
+};
 
 /** Memoised: the field re-renders many times a second, a pine almost never changes. */
-export const Pine = memo(function Pine({ pine, worldW, chopped, faded, tilt }: PineProps) {
+export const Pine = memo(function Pine({ pine, worldW, chopped, faded, tilt, aimed }: PineProps) {
   const { w, h } = pineSize(pine, worldW);
   if (chopped) {
-    if (!pine.stump) return null;
     const s = pine.main ? 40 : 28;
     return (
       <Image
@@ -92,6 +99,21 @@ export const Pine = memo(function Pine({ pine, worldW, chopped, faded, tilt }: P
           backgroundColor: 'rgba(14, 44, 26, 0.38)',
         }}
       />
+      {aimed ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: -w * 0.04,
+            bottom: -h * 0.07,
+            width: w * 1.08,
+            height: h * 0.2,
+            borderRadius: '50%',
+            borderWidth: 4,
+            borderColor: colors.gold,
+            backgroundColor: 'rgba(242, 193, 78, 0.35)',
+          }}
+        />
+      ) : null}
       <Image
         source={PINE_ART[pine.look]}
         style={{ width: w, height: h, transform: [{ scaleX: pine.flip ? -1 : 1 }, { rotate: `${tilt}deg` }] }}
@@ -101,28 +123,45 @@ export const Pine = memo(function Pine({ pine, worldW, chopped, faded, tilt }: P
   );
 });
 
-export const Treeline = memo(function Treeline({ worldW, revealed }: { worldW: number; revealed: Set<string> }) {
-  if (worldW <= 0) return null;
-  return TREELINE.map((bush, i) => {
-    const size = (bush.size / 100) * worldW;
-    return (
-      <View
-        key={`edge-${i}`}
-        style={{
-          position: 'absolute',
-          left: `${bush.x}%`,
-          top: `${bush.y}%`,
-          width: size,
-          height: size,
-          marginLeft: -size / 2,
-          marginTop: -size / 2,
-          borderRadius: size / 2,
-          backgroundColor: revealed.has(cellKey(bush.tile.c, bush.tile.r)) ? FOREST_FLOOR : FOREST_FLOOR_FOGGED,
-        }}
+export const FALL_MS = 520;
+
+/** The one tree just chopped, tipping over away from the hero. Its stump is already drawn by `Pine`. */
+export function FallingPine({ pine, worldW, away }: { pine: ForestPine; worldW: number; away: 1 | -1 }) {
+  const { w, h } = pineSize(pine, worldW);
+  const [fall] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const anim = Animated.timing(fall, {
+      toValue: 1,
+      duration: FALL_MS,
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: false,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [fall]);
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        left: `${pine.x}%`,
+        top: `${pine.y}%`,
+        width: w,
+        height: h,
+        marginLeft: -w / 2,
+        marginTop: -h + 12,
+        opacity: fall.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }),
+        transformOrigin: '50% 92%',
+        transform: [{ rotate: fall.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${84 * away}deg`] }) }],
+      }}
+    >
+      <Image
+        source={PINE_ART[pine.look]}
+        style={{ width: w, height: h, transform: [{ scaleX: pine.flip ? -1 : 1 }] }}
+        resizeMode="contain"
       />
-    );
-  });
-});
+    </Animated.View>
+  );
+}
 
 /** Pines whose art touches the screen, with a margin so none pop in while walking. */
 export function pineInView(

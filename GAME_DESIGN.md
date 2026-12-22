@@ -34,14 +34,15 @@ You are the young ruler of **Dragonhold**. Grow the castle, gather food and wood
 
 A **3×3** overworld (9 tiles). Center tile is **camp**. The eight around it are tall **pine forest**. Feel is Command & Conquer / Dune for mixed-age: start tiny, harvest, expand, hold the line.
 
-1. **Camp** — a small hut and four **gold squares** on the grass.  
-2. **Gather** — walk into pines to chop. Wood stays **on you**. Outer tiles hide **gold mines** that pour coins faster than hordes.  
-3. **Horde** — shoo trolls and they **turn into coins on the grass**. Walk over them. Wood and coins **stack on your back** like a chimney; when the pile is full you must dump before picking more.  
-4. **Deposit** — dump wood and coins at the **storehouse**. Then **tap a building → Upgrade** to spend from the store. Unbought pads never take loot. Walking past does not vacuum.  
+1. **Camp** — a small hut and a big Storage Hall, and four **squares** at the corners.  
+2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Wood stays **on you**. Outer tiles hide **gold mines** that pour coins faster than hordes.  
+3. **Horde** — shoo trolls and they **turn into coins on the grass**. Walk over them. Wood and coins **stack on your back** like a chimney; when the pile is full you must empty it before picking more.  
+4. **Store and build** — the **Storage Hall** in the middle of the camp holds your wood and coins. Stand on the square in front of it and your back empties. Every plot and every building that can grow has its own **square showing what it still needs**. Stand on it and it fills, from your back first and then from the hall. Leave early and what went in stays in. When it is full the building goes up. One stop pays for one level: step off and on again for the next. Walking across a square takes nothing.  
 5. **Keep rank** — find and plant **all four towers**, then the wood wall comes up, then the hut can grow. After the hut grows, the towers can be upgraded again. After hut 2 the workshop pad opens; after hut 3 a mill pad opens **inside the west wall**. Camp buildings sit inside the ring so hordes must break a wall first.  
 6. **Towers** — each gold square is a security tower. Rank them one at a time up to the hut’s current level. When all four match, the wall ranks wood → stone → brick → cement.  
-7. **Defend** — walls block hordes. Buildings, towers, and each wall side have hit points. Trolls bash until a side gives way. Tap a damaged wall, tower or building → **Repair** to patch it with wood from your back or the store. Each campaign chapter sends a set number of hordes.  
-8. Swap Pip / Mira / Blink / Nana from the portrait strip.
+7. **Defend** — walls block hordes. Buildings, towers, and each wall side have hit points. Trolls bash until a side gives way. Walk up to a damaged wall, tower or building and press **Repair**, or tap it, to patch it with wood from your back or the store. Each campaign chapter sends a set number of hordes, then small patrols keep coming, about 45 seconds after the last troll is gone. A troll that gets into the camp takes a little wood once and stays until it is shooed. Red markers lead to every troll out of view.  
+8. **Action button** — lights up gold beside anything the hero can use and names what it will do: Fight, Build, Upgrade, Store, Repair, Collect, Meet, Quest, Mine, Chop or Look in. It is dim when nothing is near. The bar under it shows how full the back is.  
+9. Swap Pip / Mira / Blink / Nana from the portrait strip.
 
 ## Party (MVP)
 
@@ -157,7 +158,7 @@ Start bags: 40 food · 30 wood · 0 stars. Baker costs 5 food. First tower costs
 
 ### Campaign (levels 1–16) — Producer lock
 
-Same portrait field. A **level** is the next 60–90s named tap until a win is visible on the grass. Current level is **derived** from `questsDone` / `recruited` / `buildingLevels` — not a save field. After 16 the keep stays yours; no season, no second map.
+Same portrait field. A **level** is the next 60–90s named tap until a win is visible on the grass. Current level is **derived** from `questsDone` / `recruited` / `buildingLevels` — not a save field. Home shows what the level still needs, and a **Level complete** screen covers every tab when it ends, with the game held still behind it. Both read the win rules in `src/data/campaign.ts` through `levelGoals`. The save only keeps `levelsSeen`, how many finished levels the player has seen that screen for. After 16 the keep stays yours; no season, no second map.
 
 | n | name | win |
 |---|------|-----|

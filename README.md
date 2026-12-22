@@ -26,7 +26,7 @@ Checks: `npm run lint`, `npm run test`, `npm run typecheck`, `npm run doctor`.
 
 1. **Camp** — Start on the middle tile of a 3×3 map, ringed by pine forest
 2. **Gather** — Chop wood, find gold mines, and pick up the coins that shooed trolls leave behind
-3. **Build** — Drop your load at the storehouse, then upgrade the hut, plant four towers, and raise the walls
+3. **Build** — Stand on a square and it fills with wood and coins from your back and the Storage Hall. Upgrade the hut, plant four towers, and raise the walls
 4. **Defend** — Hold the walls when troll hordes come
 5. **Friends and quests** — Recruit Pip, Mira, Blink, and Nana, and send the party on quests through 16 chapters
 
