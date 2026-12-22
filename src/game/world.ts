@@ -148,6 +148,17 @@ export const MINE_REACH = 5.4;
 export const MINE_MS = 640;
 export const MINE_COOL_MS = 2800;
 
+/** Hero pace at full push with an empty back, in % of the world per second. */
+export const WALK_SPEED = 18;
+/** How much of that pace a full back takes away. */
+const LOAD_DRAG = 0.42;
+
+/** `push` is how far the stick is pushed and `load` how full the back is, both 0 to 1. */
+export function walkSpeed(push: number, load: number): number {
+  const clamp = (n: number) => Math.max(0, Math.min(1, n));
+  return WALK_SPEED * clamp(push) * (1 - LOAD_DRAG * clamp(load));
+}
+
 export const TROLL_HP = 3;
 export const TROLL_AGGRO = 18;
 export const TROLL_SPEED = 11;

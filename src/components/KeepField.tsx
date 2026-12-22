@@ -59,6 +59,7 @@ import {
   startRevealed,
   tileOf,
   tileOrigin,
+  walkSpeed,
 } from '../game/world';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
@@ -130,7 +131,6 @@ const TROLL_SIZE = 56;
 const TAP_SLOP = 12;
 const REACH = 4.4;
 const BOW_REACH = 7.2;
-const SPEED = 32;
 const STICK_MAX = 48;
 const CHOP_MS = 520;
 const WAVE_MS = 26000;
@@ -448,8 +448,8 @@ export function KeepField() {
     const busy = Boolean(chopId || mineId);
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(bob, { toValue: 1, duration: busy ? 90 : 140, useNativeDriver: false }),
-        Animated.timing(bob, { toValue: 0, duration: busy ? 90 : 140, useNativeDriver: false }),
+        Animated.timing(bob, { toValue: 1, duration: busy ? 90 : 220, useNativeDriver: false }),
+        Animated.timing(bob, { toValue: 0, duration: busy ? 90 : 220, useNativeDriver: false }),
       ])
     );
     loop.start();
@@ -493,11 +493,11 @@ export function KeepField() {
       const bagNow = useKidsStore.getState();
       const carryLoad = Math.min(1, (bagNow.carryingWood + bagNow.carryingCoins) / CARRY_MAX);
       const room = Math.max(0, CARRY_MAX - bagNow.carryingWood - bagNow.carryingCoins);
-      const speed = SPEED * (1 - 0.42 * carryLoad);
 
       let mx = stickRef.current.x + fieldStickRef.current.x + keysRef.current.x;
       let my = stickRef.current.y + fieldStickRef.current.y + keysRef.current.y;
       const mag = Math.hypot(mx, my);
+      const speed = walkSpeed(mag, carryLoad);
       const w = worldRef.current;
 
       if (!busy && mag > 0.15 && w.w > 0) {
