@@ -40,7 +40,7 @@ A **3×3** overworld (9 tiles). Center tile is **camp**. The eight around it are
 4. **Deposit** — dump wood and coins at the **storehouse**. Then **tap a building → Upgrade** to spend from the store. Unbought pads never take loot. Walking past does not vacuum.  
 5. **Keep rank** — find and plant **all four towers**, then the wood wall comes up, then the hut can grow. After the hut grows, the towers can be upgraded again. After hut 2 the workshop pad opens; after hut 3 a mill pad opens **inside the west wall**. Camp buildings sit inside the ring so hordes must break a wall first.  
 6. **Towers** — each gold square is a security tower. Rank them one at a time up to the hut’s current level. When all four match, the wall ranks wood → stone → brick → cement.  
-7. **Defend** — walls block hordes. Buildings, towers, and each wall side have hit points. Trolls bash until a side gives way. Tap a damaged wall, tower or building → **Repair** to patch it with wood from your back or the store. Each campaign chapter sends a set number of hordes.  
+7. **Defend** — walls block hordes. Buildings, towers, and each wall side have hit points. Trolls bash until a side gives way. Tap a damaged wall, tower or building → **Repair** to patch it with wood from your back or the store. Each campaign chapter sends a set number of hordes, then small patrols keep coming, about 45 seconds after the last troll is gone. A troll that gets into the camp takes a little wood once and stays until it is shooed. Red markers lead to every troll out of view.  
 8. Swap Pip / Mira / Blink / Nana from the portrait strip.
 
 ## Party (MVP)

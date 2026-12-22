@@ -75,6 +75,7 @@ export const Sprite = memo(function Sprite({ who, action, size, dir = 1, cycleMs
 
 const SHOO_MS = 950;
 const HURT_MS = 240;
+export const IDLE_MS = 1900;
 const TROLL_STEP_MS = 760;
 /** The fist lands on the fifth of six frames, and the damage at the start of each bash. */
 const BASH_PHASE = 4 / 6;
@@ -123,6 +124,8 @@ export function Troll({ foe, size, targeted }: { foe: Foe; size: number; targete
 
   if (shooed && gone) return null;
   const bashing = !shooed && now < foe.nextBash + 200;
+  // One that has taken its wood waits by the hut, unmoving, until it is shooed.
+  const waiting = !shooed && !bashing && foe.raided;
   const away = foe.x <= CAMP.x ? -1 : 1;
   return (
     <View
@@ -135,6 +138,8 @@ export function Troll({ foe, size, targeted }: { foe: Foe; size: number; targete
         marginLeft: -size / 2,
         marginTop: -size / 2,
         alignItems: 'center',
+        // Above walls, towers and waiting friends, so nothing in the camp can hide a troll.
+        zIndex: 6,
       }}
     >
       {targeted && !shooed ? <View style={[styles.aim, { width: size * 1.1, height: size * 0.42, bottom: -size * 0.08 }]} /> : null}
@@ -169,10 +174,10 @@ export function Troll({ foe, size, targeted }: { foe: Foe; size: number; targete
         <View style={[styles.shadow, { width: size * 0.7, height: size * 0.2, left: size * 0.15 }]} />
         <Sprite
           who="troll"
-          action={bashing ? 'attack' : 'walk'}
+          action={bashing ? 'attack' : waiting ? 'idle' : 'walk'}
           size={size}
           dir={shooed ? away : dir}
-          cycleMs={shooed ? 300 : bashing ? BASH_MS : TROLL_STEP_MS}
+          cycleMs={shooed ? 300 : bashing ? BASH_MS : waiting ? IDLE_MS : TROLL_STEP_MS}
           phase={bashing ? BASH_PHASE : 0}
           take={bashing ? foe.nextBash : 0}
         />
