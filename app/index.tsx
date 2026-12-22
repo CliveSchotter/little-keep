@@ -46,7 +46,7 @@ export default function TitleScreen() {
         style={[styles.content, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]}
       >
         <Animated.Text style={[styles.castle, { transform: [{ translateY: y }] }]}>🏰</Animated.Text>
-        <Text style={styles.brand}>Little Keep</Text>
+        <Text style={styles.brand}>Dragonhold</Text>
         <Text style={styles.tag}>A mixed-age D&D keep</Text>
         <Text style={styles.lead}>
           Gather food and wood, recruit a party, and walk out the gate to shoo trolls — never slay them.
