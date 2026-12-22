@@ -30,7 +30,7 @@ import { FOREST, nearestTree, pineById, treeOnWalk, type ForestPine } from '../g
 import { wallRank } from '../game/keep';
 import { ALL_SITES, HALL_PAD, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../game/pads';
 import { inCamp, nextRaidDelay, raidSize, spreadOut, trollMarks } from '../game/raids';
-import { campaignComplete, currentLevel } from '../game/progress';
+import { campaignComplete, currentLevel, levelsCleared } from '../game/progress';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import {
   COURT_PADS,
@@ -489,6 +489,12 @@ export function KeepField() {
       const nowTick = Date.now();
       const dt = Math.min(0.05, (nowTick - last) / 1000);
       last = nowTick;
+      const progress = useKidsStore.getState();
+      // Hold everything still behind the "Level complete" screen.
+      if (levelsCleared(progress) > progress.levelsSeen) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       const who = avatarRef.current;
       const reachNow = heroReach(who);
       const chopping = nowTick < chopUntil.current;

@@ -23,3 +23,6 @@ export const fonts = {
   bodySemi: 'Nunito_600SemiBold',
   bodyBold: 'Nunito_700Bold',
 } as const;
+
+/** In a window shorter than this the header takes fewer rows, to leave room for the field. Safari on most phones is shorter. */
+export const TALL_PX = 740;

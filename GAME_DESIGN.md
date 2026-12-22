@@ -158,7 +158,7 @@ Start bags: 40 food · 30 wood · 0 stars. Baker costs 5 food. First tower costs
 
 ### Campaign (levels 1–16) — Producer lock
 
-Same portrait field. A **level** is the next 60–90s named tap until a win is visible on the grass. Current level is **derived** from `questsDone` / `recruited` / `buildingLevels` — not a save field. After 16 the keep stays yours; no season, no second map.
+Same portrait field. A **level** is the next 60–90s named tap until a win is visible on the grass. Current level is **derived** from `questsDone` / `recruited` / `buildingLevels` — not a save field. Home shows what the level still needs, and a **Level complete** screen covers every tab when it ends, with the game held still behind it. Both read the win rules in `src/data/campaign.ts` through `levelGoals`. The save only keeps `levelsSeen`, how many finished levels the player has seen that screen for. After 16 the keep stays yours; no season, no second map.
 
 | n | name | win |
 |---|------|-----|

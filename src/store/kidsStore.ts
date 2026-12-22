@@ -7,6 +7,7 @@ import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/comb
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
 import { CARRY_MAX, FORT_NAMES, MINES, PAY_STEPS } from '../game/world';
 import { buildPlan, shortText, towerIndex, type BuildSite } from '../game/build';
+import { levelsCleared } from '../game/progress';
 import { canAfford, collectYield, gain, pay } from '../game/economy';
 import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
 
@@ -47,6 +48,8 @@ export interface KidsState {
   revealedMines: string[];
   /** Trolls on the field, saved so a reload doesn't clear a battle. */
   foes: Foe[];
+  /** How many finished levels the player has seen the "Level complete" screen for. */
+  levelsSeen: number;
 
   startGame: (name: string) => void;
   collect: () => { ok: boolean; message: string };
@@ -70,6 +73,8 @@ export interface KidsState {
   repair: (target: RepairTarget) => { ok: boolean; done: boolean; message: string };
   say: (message: string) => void;
   saveFoes: (foes: Foe[]) => void;
+  /** Closes the "Level complete" screen. */
+  seeLevels: () => void;
   markHordeWave: (n: number, levelN: number) => void;
   revealCells: (keys: string[]) => void;
   reset: () => void;
@@ -97,6 +102,7 @@ const initial = (): Omit<
   | 'repair'
   | 'say'
   | 'saveFoes'
+  | 'seeLevels'
   | 'markHordeWave'
   | 'revealCells'
   | 'reset'
@@ -133,6 +139,7 @@ const initial = (): Omit<
   choppedTrees: [],
   revealedMines: [],
   foes: [],
+  levelsSeen: 0,
 });
 
 function emptyFund(): Fund {
@@ -503,6 +510,8 @@ export const useKidsStore = create<KidsState>()(
 
       saveFoes: (foes) => set({ foes }),
 
+      seeLevels: () => set({ levelsSeen: levelsCleared(get()) }),
+
       markHordeWave: (n, levelN) => {
         set({ hordeWave: n, hordeLevelN: levelN });
       },
@@ -576,13 +585,21 @@ export const useKidsStore = create<KidsState>()(
           resources.coins += dumpC;
         }
         const hydrated = hydrateTowers(p.towerLevels, p.fortLevel);
+        const buildingLevels = { ...current.buildingLevels, mill: 0, ...p.buildingLevels };
+        const cleared = levelsCleared({
+          questsDone: p.questsDone ?? current.questsDone,
+          recruited: p.recruited ?? current.recruited,
+          buildingLevels,
+        });
         return {
           ...current,
           ...p,
           // A toast belongs to the session that raised it, so don't replay it on load.
           lastMessage: null,
           resources,
-          buildingLevels: { ...current.buildingLevels, mill: 0, ...p.buildingLevels },
+          buildingLevels,
+          // Saves from before the screen existed don't celebrate old levels. The cap covers a changed level list.
+          levelsSeen: Math.min(p.levelsSeen ?? cleared, cleared),
           revealedCells: p.revealedCells ?? current.revealedCells,
           towerCharge: p.towerCharge?.length === 4 ? p.towerCharge : current.towerCharge,
           carryingWood,

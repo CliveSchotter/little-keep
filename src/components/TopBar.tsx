@@ -1,10 +1,11 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { campaignComplete, currentLevel } from '../game/progress';
 import { useKidsStore } from '../store/kidsStore';
-import { colors, fonts } from '../theme/theme';
+import { TALL_PX, colors, fonts } from '../theme/theme';
 import { CostIcon } from './CostRow';
 
 export function TopBar() {
+  const short = useWindowDimensions().height < TALL_PX;
   const resources = useKidsStore((s) => s.resources);
   const carryingWood = useKidsStore((s) => s.carryingWood);
   const carryingCoins = useKidsStore((s) => s.carryingCoins);
@@ -18,10 +19,12 @@ export function TopBar() {
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.hello}>Hi, {name}!</Text>
-      <Text style={styles.chapter}>
-        {done ? 'Star Fair is done. The keep is yours.' : `Level ${level.n} · ${level.name}`}
-      </Text>
+      <View style={short && styles.oneRow}>
+        <Text style={styles.hello} numberOfLines={1}>Hi, {name}!</Text>
+        <Text style={[styles.chapter, short && styles.chapterShort]} numberOfLines={1}>
+          {done ? 'Star Fair is done. The keep is yours.' : `Level ${level.n} · ${level.name}`}
+        </Text>
+      </View>
       <View style={styles.row}>
         <Text style={styles.pill}>🍎 {Math.floor(resources.food)}</Text>
         <View style={[styles.pill, styles.iconPill]}>
@@ -49,7 +52,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 8,
   },
+  oneRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   hello: {
+    flexShrink: 1,
     fontFamily: fonts.displaySemi,
     fontSize: 22,
     color: colors.ink,
@@ -61,6 +66,7 @@ const styles = StyleSheet.create({
     color: colors.inkSoft,
     marginBottom: 8,
   },
+  chapterShort: { flexShrink: 0 },
   row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   pill: {
     backgroundColor: colors.panel,

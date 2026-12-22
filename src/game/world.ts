@@ -81,11 +81,11 @@ export const PADS = {
   'tower-3': { x: 67.2, y: 64.4 },
 } as const;
 
-/** Courtyard invite pads for unrecruited friends, clear of the hall and every square. */
+/** Courtyard invite pads for unrecruited friends, clear of the hall, every square, and the joystick and action button on short screens. */
 export const COURT_PADS: { id: 'mira' | 'blink' | 'nana'; x: number; y: number }[] = [
   { id: 'mira', x: 54.2, y: 50.4 },
   { id: 'blink', x: 45, y: 55.4 },
-  { id: 'nana', x: 55, y: 55.4 },
+  { id: 'nana', x: 55.6, y: 46 },
 ];
 
 /** Early / mid / late look. Size stays the plot — art changes, it does not grow out of tile. */

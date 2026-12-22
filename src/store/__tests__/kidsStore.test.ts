@@ -29,6 +29,33 @@ describe('loading a save', () => {
     expect(state.questsDone).toEqual(['baker']);
     expect(state.resources.stars).toBe(2);
     expect(state.lastMessage).toBeNull();
+    expect(state.levelsSeen).toBe(0);
+  });
+
+  it('does not celebrate levels finished before the screen existed', async () => {
+    const save = (extra: object) =>
+      AsyncStorage.setItem(
+        'little-keep-save-v1',
+        JSON.stringify({
+          state: { started: true, questsDone: ['baker'], buildingLevels: { castle: 1, lookout: 1 }, towerLevels: [1, 0, 0, 0], ...extra },
+          version: 0,
+        })
+      );
+    await save({});
+    await useKidsStore.persist.rehydrate();
+    expect(useKidsStore.getState().levelsSeen).toBe(1);
+
+    // Closed the game before pressing the button: the screen is still due.
+    await save({ levelsSeen: 0 });
+    await useKidsStore.persist.rehydrate();
+    expect(useKidsStore.getState().levelsSeen).toBe(0);
+    useKidsStore.getState().seeLevels();
+    expect(useKidsStore.getState().levelsSeen).toBe(1);
+
+    // A level list that changed under the save.
+    await save({ levelsSeen: 9 });
+    await useKidsStore.persist.rehydrate();
+    expect(useKidsStore.getState().levelsSeen).toBe(1);
   });
 });
 
