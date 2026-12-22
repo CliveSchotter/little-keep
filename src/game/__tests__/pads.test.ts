@@ -1,0 +1,87 @@
+import { nextAction, type Around } from '../action';
+import { buildPlan, type BuildSnap } from '../build';
+import { ALL_SITES, HALL_PAD, onPad, padFor, planUnder, siteAt, type Pad } from '../pads';
+import { COURT_PADS, FLAG, HOME, PLOTS } from '../world';
+
+const snap = (over: Partial<BuildSnap> = {}): BuildSnap => ({
+  buildingLevels: { castle: 1, wall: 0, farm: 0, hut: 0, workshop: 0, lookout: 0, mill: 0 },
+  towerLevels: [0, 0, 0, 0],
+  resources: { food: 0, wood: 0, stars: 0, coins: 0 },
+  carryingWood: 0,
+  carryingCoins: 0,
+  buildingFund: {},
+  ...over,
+});
+
+const around = (over: Partial<Around> = {}): Around => ({
+  hero: { x: 20, y: 80 },
+  trollInReach: false,
+  under: undefined,
+  carrying: 0,
+  full: false,
+  damaged: [],
+  farmReady: false,
+  waiting: [],
+  ...over,
+});
+
+describe('squares', () => {
+  const apart = (a: Pad, b: Pad) => {
+    const gap = (a.size + b.size) / 2;
+    return Math.abs(a.x - b.x) >= gap || Math.abs(a.y - b.y) >= gap;
+  };
+
+  it('never overlap each other, empty or built', () => {
+    for (const level of [0, 1]) {
+      const pads = [HALL_PAD, ...ALL_SITES.map((s) => padFor(s, s === 'castle' ? 1 : level))];
+      pads.forEach((a, i) => pads.slice(i + 1).forEach((b) => expect(apart(a, b)).toBe(true)));
+    }
+  });
+
+  it('never lie under a building, so the hero is not standing on the next one when it goes up', () => {
+    for (const site of ALL_SITES) {
+      const at = siteAt(site);
+      expect(onPad({ x: at.x, y: at.y }, padFor(site, 1))).toBe(false);
+    }
+  });
+
+  it('leave the start, the friends and the flag clear', () => {
+    for (const spot of [HOME, FLAG, ...COURT_PADS]) {
+      for (const pad of [HALL_PAD, ...ALL_SITES.map((s) => padFor(s, 1))]) expect(onPad(spot, pad)).toBe(false);
+    }
+  });
+
+  it('are found under the feet only while they are open', () => {
+    const plans = (s: BuildSnap) => ALL_SITES.map((site) => buildPlan(s, site));
+    expect(planUnder(PLOTS.farm, plans(snap()))?.site).toBe('farm');
+    expect(planUnder(PLOTS.mill, plans(snap()))).toBeUndefined();
+  });
+});
+
+describe('the big button', () => {
+  it('fights first, then pays, then stores', () => {
+    const under = buildPlan(snap({ carryingWood: 2 }), 'farm');
+    const hero = { x: HALL_PAD.x, y: HALL_PAD.y };
+    expect(nextAction(around({ hero, trollInReach: true, under, carrying: 2 })).kind).toBe('fight');
+    expect(nextAction(around({ hero, under, carrying: 2 })).kind).toBe('build');
+    expect(nextAction(around({ hero, carrying: 2 })).kind).toBe('store');
+    expect(nextAction(around({ hero })).kind).toBe('open');
+  });
+
+  it('goes on chopping on a square that nothing can be paid into', () => {
+    const under = buildPlan(snap(), 'tower-0');
+    expect(nextAction(around({ hero: siteAt('tower-0'), under, treeId: 'g1-1' }))).toEqual({ kind: 'chop', id: 'g1-1' });
+  });
+
+  it('offers the friend, the farm and repairs beside the hero', () => {
+    expect(nextAction(around({ hero: COURT_PADS[0], waiting: ['mira'] }))).toMatchObject({ kind: 'meet', who: 'mira' });
+    expect(nextAction(around({ hero: PLOTS.farm, farmReady: true })).kind).toBe('collect');
+    expect(nextAction(around({ hero: siteAt('tower-1'), damaged: ['tower-1'] }))).toMatchObject({ kind: 'repair', target: 'tower-1' });
+    expect(nextAction(around({ hero: { x: 45, y: 36 }, damaged: ['wall'] }))).toMatchObject({ kind: 'repair', target: 'wall' });
+  });
+
+  it('says so when the back is full, and rests when nothing is near', () => {
+    expect(nextAction(around({ carrying: 20, full: true, treeId: 'g1-1' })).kind).toBe('full');
+    expect(nextAction(around()).kind).toBe('idle');
+  });
+});

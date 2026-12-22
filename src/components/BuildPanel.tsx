@@ -1,9 +1,8 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { siteArt } from '../data/buildingArt';
-import { findText, shortText, type BuildPlan } from '../game/build';
+import { findText, type BuildPlan } from '../game/build';
 import { FORT_NAMES } from '../game/world';
 import { colors, fonts } from '../theme/theme';
-import { BigButton } from './BigButton';
 import { CostRow } from './CostRow';
 
 function levelName(plan: BuildPlan, level: number) {
@@ -13,9 +12,8 @@ function levelName(plan: BuildPlan, level: number) {
 }
 
 /** What it looks like now, what it turns into, what that gives you, and what it costs. */
-export function BuildPanel({ plan, onBuild }: { plan: BuildPlan; onBuild: () => void }) {
+export function BuildPanel({ plan }: { plan: BuildPlan }) {
   const maxed = plan.status === 'maxed';
-  const missing = shortText(plan);
   const now = siteArt(plan.site, plan.level);
   const then = siteArt(plan.site, plan.level + 1);
   // Some levels keep the same look, so one picture says it better than two alike.
@@ -45,8 +43,11 @@ export function BuildPanel({ plan, onBuild }: { plan: BuildPlan; onBuild: () => 
       {plan.status === 'locked' ? <Text style={styles.reason}>{`🔒 ${plan.reason}`}</Text> : null}
       {plan.status === 'ready' || plan.status === 'short' ? <CostRow cost={plan.cost} /> : null}
       {plan.status === 'short' ? <Text style={styles.find}>{findText(plan)}</Text> : null}
-      {plan.status === 'ready' ? <BigButton label={plan.level === 0 ? 'Build' : 'Upgrade'} tone="gold" onPress={onBuild} /> : null}
-      {plan.status === 'short' ? <BigButton label={`Need ${missing}`} tone="soft" disabled onPress={onBuild} /> : null}
+      {plan.status === 'ready' || plan.status === 'short' ? (
+        <Text style={styles.how}>
+          {plan.level === 0 ? 'Stand on its square in the camp to fill it.' : 'Stand on the square beside it to fill it.'}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -69,5 +70,6 @@ const styles = StyleSheet.create({
   arrow: { fontSize: 26, color: colors.goldDeep, marginBottom: 18 },
   gain: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 21, color: colors.ink, textAlign: 'center' },
   reason: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20, color: colors.ink, textAlign: 'center' },
+  how: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20, color: colors.meadowDeep, textAlign: 'center' },
   find: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft, textAlign: 'center' },
 });

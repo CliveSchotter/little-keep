@@ -16,7 +16,8 @@ export default function HomeScreen() {
         <TopBar />
       </View>
       <KeepField />
-      <Toast message={lastMessage} />
+      {/* Above the joystick and the action button. */}
+      <Toast message={lastMessage} bottom={164} />
     </Shell>
   );
 }

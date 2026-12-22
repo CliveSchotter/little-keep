@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 
-export function Toast({ message }: { message: string | null }) {
+/** `bottom` lifts it clear of whatever sits along the bottom of the screen. */
+export function Toast({ message, bottom = 18 }: { message: string | null; bottom?: number }) {
   const messageAt = useKidsStore((s) => s.messageAt);
   const [shown, setShown] = useState<string | null>(null);
 
@@ -16,7 +17,7 @@ export function Toast({ message }: { message: string | null }) {
 
   if (!shown) return null;
   return (
-    <View style={styles.toast}>
+    <View style={[styles.toast, { bottom }]}>
       <Text style={styles.text}>{shown}</Text>
     </View>
   );
@@ -27,8 +28,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 20,
     right: 20,
-    bottom: 18,
     zIndex: 40,
+    pointerEvents: 'none',
     backgroundColor: colors.ink,
     borderRadius: 16,
     padding: 14,

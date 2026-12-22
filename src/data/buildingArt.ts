@@ -41,7 +41,7 @@ const TOWERS: ImageSourcePropType[] = [
 ];
 
 const SITE = require('../../assets/game/site.png') as ImageSourcePropType;
-export const STORE_ART = require('../../assets/game/store.png') as ImageSourcePropType;
+export const HALL_ART = require('../../assets/game/hall.png') as ImageSourcePropType;
 
 /** What stands on a plot at this level. Level 0 is the empty plot. */
 export function siteArt(site: string, level: number): ImageSourcePropType {

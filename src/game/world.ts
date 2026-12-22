@@ -35,37 +35,57 @@ export type MineDef = { id: string; x: number; y: number; coins: number; tile: s
 
 export const CAMP = { x: 50, y: 50 };
 
+/** Where the hero starts, and where the Camp button brings them: between the hut and the hall, off every square. */
+export const HOME = { x: 46.2, y: 50.4 };
+
 /**
  * Camp plots inside the tower ring (36.5–63.5).
- * `w`/`h` are max footprint as % of the whole 3×3 world — sprites must not exceed this.
+ * `w` is the footprint as % of the whole 3×3 world — sprites must not exceed this.
+ * The square that pays for each upgrade is in `PADS`, on the ground just below its building.
  */
 export const PLOTS = {
-  mill: { x: 41.4, y: 42.6, w: 6.4, h: 6.4 },
-  workshop: { x: 58.6, y: 42.6, w: 6.4, h: 6.4 },
-  farm: { x: 41.4, y: 51.4, w: 6.4, h: 6.4 },
-  hut: { x: 50, y: 49.2, w: 9.2, h: 9.2 },
-  shed: { x: 58.6, y: 51.4, w: 6.4, h: 6.4 },
-  store: { x: 50, y: 57.4, w: 5.6, h: 5.6 },
-  flag: { x: 50, y: 61.2, w: 3.6, h: 3.6 },
-  wall: { x: 46, y: 43.5, w: 4, h: 4 },
+  mill: { x: 40.9, y: 41.6, w: 6.4 },
+  workshop: { x: 59.1, y: 41.6, w: 6.4 },
+  farm: { x: 40.9, y: 53.2, w: 6.4 },
+  castle: { x: 50, y: 43.4, w: 9.2 },
+  hut: { x: 59.1, y: 53.2, w: 6.4 },
+  store: { x: 50, y: 57, w: 9.4 },
 } as const;
 
-export const BUILD_SPOTS = {
-  hut: { x: PLOTS.hut.x, y: PLOTS.hut.y },
-  wall: { x: PLOTS.wall.x, y: PLOTS.wall.y },
-  farm: { x: PLOTS.farm.x, y: PLOTS.farm.y },
-  shed: { x: PLOTS.shed.x, y: PLOTS.shed.y },
-  workshop: { x: PLOTS.workshop.x, y: PLOTS.workshop.y },
-  mill: { x: PLOTS.mill.x, y: PLOTS.mill.y },
-  store: { x: PLOTS.store.x, y: PLOTS.store.y },
-  flag: { x: PLOTS.flag.x, y: PLOTS.flag.y },
+export const FLAG = { x: 54.2, y: 66 };
+
+export const TOWER_SLOTS = [
+  { i: 0, x: 36.5, y: 36.5 },
+  { i: 1, x: 63.5, y: 36.5 },
+  { i: 2, x: 36.5, y: 63.5 },
+  { i: 3, x: 63.5, y: 63.5 },
+];
+
+/** Side of an empty plot, of a corner without a tower, and of the square in front of a building, in % of the world. */
+export const PLOT_SIZE = 5.6;
+export const CORNER_SIZE = 4.4;
+export const PAD_SIZE = 3.8;
+
+/** The squares in front of buildings. The hall's takes what is on your back, the rest pay for the next level. */
+export const PADS = {
+  mill: { x: 40.9, y: 47.3 },
+  workshop: { x: 59.1, y: 47.3 },
+  farm: { x: 40.9, y: 59.2 },
+  castle: { x: 50, y: 50.2 },
+  hut: { x: 59.1, y: 59.2 },
+  store: { x: 50, y: 63.2 },
+  // Outside the ring, so the walls never run through them.
+  'tower-0': { x: 32.8, y: 37.4 },
+  'tower-1': { x: 67.2, y: 37.4 },
+  'tower-2': { x: 32.8, y: 64.4 },
+  'tower-3': { x: 67.2, y: 64.4 },
 } as const;
 
-/** Courtyard invite pads for unrecruited friends (camp tile, south of hut, clear of the storehouse). */
+/** Courtyard invite pads for unrecruited friends, clear of the hall and every square. */
 export const COURT_PADS: { id: 'mira' | 'blink' | 'nana'; x: number; y: number }[] = [
-  { id: 'mira', x: 45.2, y: 54.0 },
-  { id: 'blink', x: 54.8, y: 54.0 },
-  { id: 'nana', x: 45.2, y: 57.9 },
+  { id: 'mira', x: 54.2, y: 50.4 },
+  { id: 'blink', x: 45, y: 55.4 },
+  { id: 'nana', x: 55, y: 55.4 },
 ];
 
 /** Early / mid / late look. Size stays the plot — art changes, it does not grow out of tile. */
@@ -75,16 +95,8 @@ export function buildingPhase(level: number, maxLevel: number): 1 | 2 | 3 {
   return 2;
 }
 
-export const TOWER_SLOTS = [
-  { i: 0, x: 36.5, y: 36.5 },
-  { i: 1, x: 63.5, y: 36.5 },
-  { i: 2, x: 36.5, y: 63.5 },
-  { i: 3, x: 63.5, y: 63.5 },
-];
-
 export const TOWER_COST = { wood: 8, coins: 8 };
 export const FORT_COST = { wood: 16, coins: 16 };
-export const DEPOSIT_REACH = 6.2;
 export const FORT_NAMES = ['', 'wood', 'stone', 'brick', 'cement'] as const;
 
 /** Pairs of tower indexes that share a perimeter line (N, W, E, S). */
@@ -168,12 +180,17 @@ export const CHOP_REACH = 5.2;
 /** A small pine is only cut on the walk when its trunk is this close to the path. */
 export const PATH_REACH = 1.6;
 export const HUT_REACH = 7;
-/** Total wood + coins that can sit on your back before you must dump. */
+/** Total wood + coins that can sit on your back before you must empty it at the Storage Hall. */
 export const CARRY_MAX = 20;
 export const PICK_REACH = 3.4;
 export const MAGNET_REACH = 6.5;
 export const STACK_MS = 140;
-export const DESTACK_MS = 130;
+export const DESTACK_MS = 90;
+/** A square fills in this many steps, `PAY_MS` apart, whatever it costs. */
+export const PAY_STEPS = 16;
+export const PAY_MS = 90;
+/** How long the hero must stand still before a square starts taking anything. */
+export const STAND_MS = 260;
 export const FLY_MS = 420;
 
 export function distPct(ax: number, ay: number, bx: number, by: number) {

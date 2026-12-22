@@ -16,7 +16,7 @@ function snap({ levels, ...over }: Over = {}): BuildSnap {
 }
 
 describe('build plans', () => {
-  it('counts the storehouse, your back and what is already in the plot', () => {
+  it('counts the hall, your back and what is already in the plot', () => {
     const plan = buildPlan(
       snap({
         resources: { food: 0, wood: 3, stars: 0, coins: 4 },
@@ -26,8 +26,8 @@ describe('build plans', () => {
       'tower-1'
     );
     expect(plan.cost).toEqual([
-      { kind: 'wood', have: 8, need: 8 },
-      { kind: 'coins', have: 8, need: 8 },
+      { kind: 'wood', have: 8, need: 8, paid: 3 },
+      { kind: 'coins', have: 8, need: 8, paid: 4 },
     ]);
     expect(plan.status).toBe('ready');
   });
@@ -41,6 +41,7 @@ describe('build plans', () => {
 
   it('locks a plot until the hut is big enough, and says so', () => {
     expect(buildPlan(snap(), 'mill')).toMatchObject({ status: 'locked', lock: 'Hut 3' });
+    expect(buildPlan(snap({ towerLevels: [1, 1, 0, 0] }), 'castle')).toMatchObject({ status: 'locked', lock: '2/4 towers' });
     expect(buildPlan(snap({ levels: { castle: 3 } }), 'mill').status).toBe('short');
   });
 
@@ -50,6 +51,7 @@ describe('build plans', () => {
 
   it('points at corners first, then empty plots, then the hut, then nothing', () => {
     expect(nextBuild(snap({ towerLevels: [1, 0, 0, 0] }))?.site).toBe('tower-1');
+    expect(nextBuild(snap({ buildingFund: { 'tower-2': { wood: 3, coins: 0 } } }))?.site).toBe('tower-2');
     expect(nextBuild(snap({ towerLevels: [1, 1, 1, 1] }))?.site).toBe('farm');
     expect(nextBuild(snap({ towerLevels: [1, 1, 1, 1], levels: { farm: 1, hut: 1 } }))?.site).toBe('castle');
     expect(

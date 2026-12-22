@@ -13,7 +13,8 @@ export type BuildSnap = KeepSnap & {
   buildingFund: Record<string, Fund>;
 };
 
-export type CostLine = { kind: 'wood' | 'coins'; have: number; need: number };
+/** `paid` is already in the square. `have` is that plus everything in the Storage Hall and on your back. */
+export type CostLine = { kind: 'wood' | 'coins'; have: number; need: number; paid: number };
 
 export type BuildPlan = {
   site: BuildSite;
@@ -49,12 +50,15 @@ export function buildDiscount(state: KeepSnap): number {
 }
 
 function costLines(state: BuildSnap, cost: Partial<Resources>, fund?: Fund): CostLine[] {
-  // The storehouse, your back, and anything already put into this plot all count.
-  const lines: CostLine[] = [
-    { kind: 'wood', have: state.resources.wood + state.carryingWood + (fund?.wood ?? 0), need: cost.wood ?? 0 },
-    { kind: 'coins', have: state.resources.coins + state.carryingCoins + (fund?.coins ?? 0), need: cost.coins ?? 0 },
-  ];
-  return lines.filter((l) => l.need > 0);
+  const line = (kind: CostLine['kind'], own: number): CostLine => {
+    const need = cost[kind] ?? 0;
+    const inside = fund?.[kind] ?? 0;
+    return { kind, have: own + inside, need, paid: Math.min(need, inside) };
+  };
+  return [
+    line('wood', state.resources.wood + state.carryingWood),
+    line('coins', state.resources.coins + state.carryingCoins),
+  ].filter((l) => l.need > 0);
 }
 
 function gainText(state: BuildSnap, site: BuildSite, level: number): string {
@@ -104,7 +108,7 @@ export function buildPlan(state: BuildSnap, site: BuildSite): BuildPlan {
   const gate = site === 'castle' ? keepCanGrow(state) : null;
   const closed = hut < def.unlockCastle;
   const locked = closed || (gate !== null && !gate.ok);
-  const cost = maxed ? [] : costLines(state, scaleCost(def.baseCost, level + 1, buildDiscount(state)));
+  const cost = maxed ? [] : costLines(state, scaleCost(def.baseCost, level + 1, buildDiscount(state)), state.buildingFund[site]);
   return {
     site,
     name: def.name,
@@ -113,7 +117,7 @@ export function buildPlan(state: BuildSnap, site: BuildSite): BuildPlan {
     maxLevel: def.maxLevel,
     status: maxed ? 'maxed' : locked ? 'locked' : cost.every((l) => l.have >= l.need) ? 'ready' : 'short',
     reason: closed ? `Grow the Camp Hut to level ${def.unlockCastle} to open this plot.` : gate && !gate.ok ? gate.message : '',
-    lock: closed ? `Hut ${def.unlockCastle}` : '',
+    lock: closed ? `Hut ${def.unlockCastle}` : gate && !gate.ok ? `${gate.have}/${gate.need} towers` : '',
     cost,
     gain: maxed ? '' : gainText(state, site, level),
   };
@@ -135,14 +139,22 @@ export function findText(plan: BuildPlan): string {
   return missing[0] === 'wood' ? 'Chop pines to get wood.' : 'Shoo trolls to get coins.';
 }
 
+/** How full the square is, 0 to 1. */
+export function paidShare(plan: BuildPlan): number {
+  const need = plan.cost.reduce((n, l) => n + l.need, 0);
+  return need ? plan.cost.reduce((n, l) => n + l.paid, 0) / need : 0;
+}
+
 /** The one thing to build next: corner towers, then empty plots, then the hut, then stronger towers. */
 export function nextBuild(state: BuildSnap): BuildPlan | null {
   const open = (p: BuildPlan) => p.status === 'ready' || p.status === 'short';
   const towers = TOWER_SITES.map((s) => buildPlan(state, s)).filter(open);
   const camp = CAMP_SITES.map((s) => buildPlan(state, s)).filter(open);
+  // One you have started comes before one you haven't.
+  const empty = (list: BuildPlan[]) => list.filter((p) => p.level === 0).sort((a, b) => paidShare(b) - paidShare(a))[0];
   return (
-    towers.find((p) => p.level === 0) ??
-    camp.find((p) => p.level === 0) ??
+    empty(towers) ??
+    empty(camp) ??
     camp.find((p) => p.site === 'castle') ??
     towers.sort((a, b) => a.level - b.level)[0] ??
     camp.sort((a, b) => a.level - b.level)[0] ??

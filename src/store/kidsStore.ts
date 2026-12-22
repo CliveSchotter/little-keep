@@ -4,17 +4,21 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { BuildingId, Fund, HeroId, QuestId, Resources } from '../data/types';
 import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
-import {
-  hydrateTowers,
-  keepCanGrow,
-  towerCanGrow,
-  towerRanks,
-  wallRankFrom,
-} from '../game/keep';
-import { CARRY_MAX, FORT_NAMES, MINES, TOWER_COST } from '../game/world';
-import { buildPlan, shortText } from '../game/build';
-import { canAfford, collectYield, gain, pay, scaleCost } from '../game/economy';
+import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
+import { CARRY_MAX, FORT_NAMES, MINES, PAY_STEPS } from '../game/world';
+import { buildPlan, shortText, towerIndex, type BuildSite } from '../game/build';
+import { canAfford, collectYield, gain, pay } from '../game/economy';
 import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
+
+export type Payment = {
+  ok: boolean;
+  /** The square filled up and the building went up a level. */
+  built: boolean;
+  message: string;
+  /** What went in, by where it came from. */
+  back: Fund;
+  hall: Fund;
+};
 
 export interface KidsState {
   playerName: string;
@@ -46,7 +50,6 @@ export interface KidsState {
 
   startGame: (name: string) => void;
   collect: () => { ok: boolean; message: string };
-  upgrade: (id: BuildingId) => { ok: boolean; message: string };
   recruit: (id: HeroId) => { ok: boolean; message: string };
   doQuest: (id: QuestId) => { ok: boolean; message: string };
   pickWood: (n: number, quiet?: boolean) => { ok: boolean; message: string; taken: number; leftover: number };
@@ -54,10 +57,11 @@ export interface KidsState {
   dropWood: () => { ok: boolean; message: string };
   bankCarry: () => { ok: boolean; message: string };
   earnCoins: (n: number, quiet?: boolean) => { ok: boolean; message: string; taken: number; leftover: number };
-  feedBuilding: (id: BuildingId) => { ok: boolean; message: string };
   chopTree: (id: string) => { ok: boolean; message: string; revealedMine: boolean };
-  feedTower: (i: number) => { ok: boolean; message: string };
-  feedPiece: (spot: string, kind: 'wood' | 'coins') => { ok: boolean; message: string };
+  /** Puts wood and coins into a square, one step or all at once, and builds when it is full. */
+  payInto: (site: BuildSite, all?: boolean) => Payment;
+  /** Moves one piece of each kind from your back into the Storage Hall. */
+  storePiece: () => { wood: number; coins: number };
   chargeTower: (i: number) => { ok: boolean; message: string };
   raidCamp: () => { ok: boolean; message: string };
   hitWall: (i: number, n?: number) => { ok: boolean; message: string; hp: number };
@@ -75,7 +79,6 @@ const initial = (): Omit<
   KidsState,
   | 'startGame'
   | 'collect'
-  | 'upgrade'
   | 'recruit'
   | 'doQuest'
   | 'pickWood'
@@ -84,9 +87,8 @@ const initial = (): Omit<
   | 'bankCarry'
   | 'earnCoins'
   | 'chopTree'
-  | 'feedBuilding'
-  | 'feedTower'
-  | 'feedPiece'
+  | 'payInto'
+  | 'storePiece'
   | 'chargeTower'
   | 'raidCamp'
   | 'hitWall'
@@ -167,65 +169,43 @@ function keepGrewMessage(level: number): string {
   return `The hut grew to level ${level}! Now the towers can grow too.`;
 }
 
-function applyTowerFund(
-  state: KidsState,
-  i: number,
-  addW: number,
-  addC: number
-): { ok: boolean; message: string; patch: Partial<KidsState> | null } {
+type Grown = { message: string; patch: Partial<KidsState> };
+
+function raiseTower(state: KidsState, i: number): Grown {
   const towerLevels = towerRanks(state);
-  const grow = towerCanGrow({ ...state, towerLevels }, i);
-  if (!grow.ok) {
-    return { ok: false, message: grow.message, patch: null };
-  }
-  const discount = (state.buildingLevels.workshop ?? 0) * 0.08;
-  const cost = scaleCost(TOWER_COST, grow.next, discount);
-  const needW = cost.wood ?? 0;
-  const needC = cost.coins ?? 0;
-  const key = `tower-${i}`;
-  const fund = { ...(state.buildingFund[key] ?? emptyFund()) };
-  fund.wood += addW;
-  fund.coins += addC;
-  let message = `Corner ${i + 1} 🪵 ${fund.wood}/${needW} · 🪙 ${fund.coins}/${needC}`;
   const prevWalls = wallRankFrom(towerLevels);
+  const next = towerLevels[i] + 1;
+  towerLevels[i] = next;
   const towerHp = [...(state.towerHp.length === 4 ? state.towerHp : [0, 0, 0, 0])];
-  let fortLevel = prevWalls;
-  let wallHp = state.wallHp;
-  if (fund.wood >= needW && fund.coins >= needC) {
-    fund.wood -= needW;
-    fund.coins -= needC;
-    const prevLv = towerLevels[i] ?? 0;
-    towerLevels[i] = grow.next;
-    towerHp[i] = maxTowerHp(true, grow.next);
-    const nowWalls = wallRankFrom(towerLevels);
-    const built = towerLevels.filter((n) => n > 0).length;
-    fortLevel = nowWalls;
-    if (prevLv === 0 && nowWalls < 1) {
-      message = `Tower built! ${4 - built} more to raise the wall.`;
-    } else if (nowWalls > prevWalls) {
-      wallHp = fullWallHp(nowWalls);
-      message =
-        nowWalls === 1
-          ? 'All four towers are up — a wood wall rings the fort!'
-          : `All four towers match, so the wall is ${FORT_NAMES[nowWalls]} now!`;
-    } else {
-      const lag = towerLevels.filter((n) => n < grow.next).length;
-      message = lag
-        ? `This tower is ${FORT_NAMES[grow.next]} now! ${lag} more to upgrade the wall.`
-        : `Tower is ${FORT_NAMES[grow.next]}.`;
-    }
-  }
+  towerHp[i] = maxTowerHp(true, next);
+  const walls = wallRankFrom(towerLevels);
+  const behind = towerLevels.filter((n) => n < next).length;
+  let message = `Tower is ${FORT_NAMES[next]}.`;
+  if (walls > prevWalls) {
+    message =
+      walls === 1
+        ? 'All four towers are up — a wood wall rings the fort!'
+        : `All four towers match, so the wall is ${FORT_NAMES[walls]} now!`;
+  } else if (next === 1) message = `Tower built! ${behind} more to raise the wall.`;
+  else if (behind) message = `This tower is ${FORT_NAMES[next]} now! ${behind} more to upgrade the wall.`;
   return {
-    ok: true,
     message,
     patch: {
-      buildingFund: { ...state.buildingFund, [key]: fund },
       towerLevels,
-      fortLevel,
       towerHp,
-      wallHp: fortLevel >= 1 ? wallHp : state.wallHp,
+      fortLevel: walls,
+      wallHp: walls > prevWalls ? fullWallHp(walls) : state.wallHp,
       buildingLevels: syncFort(towerLevels, state.buildingLevels),
-      lastMessage: message,
+    },
+  };
+}
+
+function raiseBuilding(state: KidsState, id: BuildingId, name: string, next: number): Grown {
+  return {
+    message: id === 'castle' ? keepGrewMessage(next) : next === 1 ? `The ${name} is built!` : `The ${name} is now level ${next}!`,
+    patch: {
+      buildingLevels: { ...state.buildingLevels, [id]: next },
+      buildingHp: { ...state.buildingHp, [id]: maxBuildingHp(id, next) },
     },
   };
 }
@@ -267,56 +247,6 @@ export const useKidsStore = create<KidsState>()(
         const message = `Collected +${food} food and +${wood} wood!`;
         set({ resources, lastCollectAt: now, lastMessage: message });
         return { ok: true, message };
-      },
-
-      upgrade: (id) => {
-        const state = get();
-        const def = BUILDINGS.find((b) => b.id === id);
-        if (!def) return { ok: false, message: 'Hmm, unknown building.' };
-        const level = state.buildingLevels[id] ?? 0;
-        if (level >= def.maxLevel) return { ok: false, message: 'Already maxed!' };
-        if ((state.buildingLevels.castle ?? 1) < def.unlockCastle && id !== 'castle') {
-          return { ok: false, message: `Grow the Camp Hut to level ${def.unlockCastle} first.` };
-        }
-        if (id === 'castle') {
-          const gate = keepCanGrow(state);
-          if (!gate.ok) {
-            set({ lastMessage: gate.message });
-            return { ok: false, message: gate.message };
-          }
-        }
-        const discount = (state.buildingLevels.workshop ?? 0) * 0.08;
-        const cost = scaleCost(def.baseCost, Math.max(1, level + 1), discount);
-        const needW = cost.wood ?? 0;
-        const needC = cost.coins ?? 0;
-        const paid = pullLoot(state, needW, needC);
-        if (paid.takeW < needW || paid.takeC < needC) {
-          return { ok: false, message: 'Need more wood or coins.' };
-        }
-        const nextLevel = level + 1;
-        const lastMessage =
-          id === 'lookout'
-            ? nextLevel === 1
-              ? 'A security tower now watches the camp!'
-              : `Security tower ${nextLevel} is up — taller and covering another corner!`
-            : id === 'wall'
-              ? nextLevel === 1
-                ? 'Palisade walls ring the hut!'
-                : `The palisade grows taller (lv ${nextLevel})!`
-              : id === 'castle'
-                ? keepGrewMessage(nextLevel)
-                : nextLevel === 1
-                  ? `The ${def.name} is built!`
-                  : `The ${def.name} is now level ${nextLevel}!`;
-        set({
-          carryingWood: state.carryingWood - paid.takeCarryW,
-          carryingCoins: state.carryingCoins - paid.takeCarryC,
-          resources: pay(state.resources, { wood: paid.takeBankW, coins: paid.takeBankC }),
-          buildingLevels: { ...state.buildingLevels, [id]: nextLevel },
-          buildingHp: { ...state.buildingHp, [id]: maxBuildingHp(id, nextLevel) },
-          lastMessage,
-        });
-        return { ok: true, message: lastMessage };
       },
 
       recruit: (id) => {
@@ -379,14 +309,14 @@ export const useKidsStore = create<KidsState>()(
         const state = get();
         const { taken, leftover, total } = takeCarry(state, n);
         if (!taken) {
-          const message = 'Back is full. Dump at the storehouse.';
+          const message = 'Back is full. Empty it at the Storage Hall.';
           if (!quiet) set({ lastMessage: message });
           return { ok: false, message, taken: 0, leftover: n };
         }
         const message =
           leftover || total >= CARRY_MAX
-            ? `Back is full (${total}/${CARRY_MAX}). Dump at the storehouse.`
-            : `🪵 stacked ${total}/${CARRY_MAX}. Dump at the storehouse.`;
+            ? `Back is full (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
+            : `🪵 stacked ${total}/${CARRY_MAX}. Empty it at the Storage Hall.`;
         set({ carryingWood: state.carryingWood + taken, lastMessage: quiet ? state.lastMessage : message });
         return { ok: true, message, taken, leftover };
       },
@@ -395,14 +325,14 @@ export const useKidsStore = create<KidsState>()(
         const state = get();
         const { taken, leftover, total } = takeCarry(state, n);
         if (!taken) {
-          const message = 'Back is full. Dump at the storehouse.';
+          const message = 'Back is full. Empty it at the Storage Hall.';
           if (!quiet) set({ lastMessage: message });
           return { ok: false, message, taken: 0, leftover: n };
         }
         const message =
           leftover || total >= CARRY_MAX
-            ? `Back is full (${total}/${CARRY_MAX}). Dump at the storehouse.`
-            : `🪙 stacked ${total}/${CARRY_MAX}. Dump at the storehouse.`;
+            ? `Back is full (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
+            : `🪙 stacked ${total}/${CARRY_MAX}. Empty it at the Storage Hall.`;
         set({ carryingCoins: state.carryingCoins + taken, lastMessage: quiet ? state.lastMessage : message });
         return { ok: true, message, taken, leftover };
       },
@@ -414,7 +344,7 @@ export const useKidsStore = create<KidsState>()(
         const w = state.carryingWood;
         const c = state.carryingCoins;
         if (!w && !c) return { ok: false, message: 'Nothing on your back.' };
-        const message = `Stored ${w} wood and ${c} coins in the storehouse.`;
+        const message = `Stored ${w} wood and ${c} coins in the Storage Hall.`;
         set({
           carryingWood: 0,
           carryingCoins: 0,
@@ -449,266 +379,61 @@ export const useKidsStore = create<KidsState>()(
 
       earnCoins: (n, quiet) => get().pickCoins(n, quiet),
 
-      feedBuilding: (id) => {
+      payInto: (site, all = false) => {
         const state = get();
-        if (id === 'lookout') return { ok: false, message: 'Walk onto a gold square to raise a tower.' };
-        if (id === 'wall') return { ok: false, message: 'Buy all 4 corner squares — they become the wall.' };
-        const def = BUILDINGS.find((b) => b.id === id);
-        if (!def) return { ok: false, message: 'Hmm, unknown building.' };
-        if (id !== 'castle' && (state.buildingLevels.castle ?? 1) < def.unlockCastle) {
-          return { ok: false, message: `Need a bigger hut first.` };
+        const plan = buildPlan(state, site);
+        const none = { ok: false, built: false, back: emptyFund(), hall: emptyFund() };
+        if (plan.status === 'locked' || plan.status === 'maxed') {
+          return { ...none, message: plan.reason || `${plan.name} is as big as it gets.` };
         }
-        const level = state.buildingLevels[id] ?? 0;
-        if (level >= def.maxLevel) {
-          const w = state.carryingWood;
-          const c = state.carryingCoins;
-          if (!w && !c) return { ok: false, message: `${def.name} is as big as it gets.` };
-          set({
-            carryingWood: 0,
-            carryingCoins: 0,
-            resources: gain(state.resources, { wood: w, coins: c }),
-            lastMessage: `Stored ${w} wood and ${c} coins.`,
-          });
-          return { ok: true, message: 'Stored at camp.' };
-        }
-        const cost = scaleCost(def.baseCost, Math.max(1, level + 1), (state.buildingLevels.workshop ?? 0) * 0.08);
-        const needW = cost.wood ?? 0;
-        const needC = cost.coins ?? 0;
-        const fund = { ...(state.buildingFund[id] ?? emptyFund()) };
-        const pulled = pullLoot(
-          state,
-          Math.max(state.carryingWood, Math.max(0, needW - fund.wood)),
-          Math.max(state.carryingCoins, Math.max(0, needC - fund.coins))
-        );
-        if (!pulled.takeW && !pulled.takeC) {
-          if (id === 'castle' && fund.wood >= needW && fund.coins >= needC) {
-            const gate = keepCanGrow(state);
-            if (!gate.ok) {
-              set({ lastMessage: gate.message });
-              return { ok: false, message: gate.message };
-            }
-          }
-          const message = `${def.name} needs 🪵 ${fund.wood}/${needW} · 🪙 ${fund.coins}/${needC}`;
-          set({ lastMessage: message });
-          return { ok: false, message };
-        }
-        fund.wood += pulled.takeW;
-        fund.coins += pulled.takeC;
-        let buildingLevels = { ...state.buildingLevels };
-        let message = `${def.name} 🪵 ${fund.wood}/${needW} · 🪙 ${fund.coins}/${needC}`;
-        if (fund.wood >= needW && fund.coins >= needC) {
-          if (id === 'castle') {
-            const gate = keepCanGrow({ ...state, buildingLevels });
-            if (!gate.ok) {
-              message = gate.message;
-            } else {
-              fund.wood -= needW;
-              fund.coins -= needC;
-              buildingLevels[id] = level + 1;
-              message = keepGrewMessage(level + 1);
-            }
-          } else {
-            fund.wood -= needW;
-            fund.coins -= needC;
-            buildingLevels[id] = level + 1;
-            message = `${def.name} grew to lv ${level + 1}!`;
-          }
-        }
-        const buildingHp = { ...state.buildingHp };
-        if (buildingLevels[id] !== level) buildingHp[id] = maxBuildingHp(id, buildingLevels[id] ?? 0);
+        const step = (kind: 'wood' | 'coins') => {
+          const line = plan.cost.find((l) => l.kind === kind);
+          if (!line) return 0;
+          const left = line.need - line.paid;
+          return all ? left : Math.min(left, Math.ceil(line.need / PAY_STEPS));
+        };
+        const pulled = pullLoot(state, step('wood'), step('coins'));
+        const before = state.buildingFund[site] ?? emptyFund();
+        const fund = { wood: before.wood + pulled.takeW, coins: before.coins + pulled.takeC };
+        const full = plan.cost.every((l) => fund[l.kind] >= l.need);
+        if (!full && !pulled.takeW && !pulled.takeC) return { ...none, message: `Need ${shortText(plan)}.` };
+
+        const need = (kind: 'wood' | 'coins') => plan.cost.find((l) => l.kind === kind)?.need ?? 0;
+        // Tools can make a half-paid square cheaper, and old saves can hold more than it costs. The rest goes to the hall.
+        const spare = full ? { wood: fund.wood - need('wood'), coins: fund.coins - need('coins') } : emptyFund();
+        const i = towerIndex(site);
+        const grown = !full
+          ? null
+          : i >= 0
+            ? raiseTower(state, i)
+            : raiseBuilding(state, site as BuildingId, plan.name, plan.level + 1);
         set({
           carryingWood: state.carryingWood - pulled.takeCarryW,
           carryingCoins: state.carryingCoins - pulled.takeCarryC,
-          resources: {
-            ...state.resources,
-            wood: state.resources.wood - pulled.takeBankW,
-            coins: state.resources.coins - pulled.takeBankC,
-          },
-          buildingFund: { ...state.buildingFund, [id]: fund },
-          buildingLevels,
-          buildingHp,
-          lastMessage: message,
+          resources: gain(pay(state.resources, { wood: pulled.takeBankW, coins: pulled.takeBankC }), spare),
+          buildingFund: { ...state.buildingFund, [site]: full ? emptyFund() : fund },
+          ...(grown ? { ...grown.patch, lastMessage: grown.message, messageAt: Date.now() } : {}),
         });
-        return { ok: true, message };
+        return {
+          ok: true,
+          built: full,
+          message: grown?.message ?? '',
+          back: { wood: pulled.takeCarryW, coins: pulled.takeCarryC },
+          hall: { wood: pulled.takeBankW, coins: pulled.takeBankC },
+        };
       },
 
-      feedTower: (i) => {
+      storePiece: () => {
         const state = get();
-        if (i < 0 || i > 3) return { ok: false, message: 'No square there.' };
-        const grow = towerCanGrow(state, i);
-        if (!grow.ok) {
-          set({ lastMessage: grow.message });
-          return { ok: false, message: grow.message };
-        }
-        const discount = (state.buildingLevels.workshop ?? 0) * 0.08;
-        const cost = scaleCost(TOWER_COST, grow.next, discount);
-        const needW = cost.wood ?? 0;
-        const needC = cost.coins ?? 0;
-        const key = `tower-${i}`;
-        const fund = state.buildingFund[key] ?? emptyFund();
-        const pulled = pullLoot(
-          state,
-          Math.max(0, needW - fund.wood),
-          Math.max(0, needC - fund.coins)
-        );
-        if (fund.wood + pulled.takeW < needW || fund.coins + pulled.takeC < needC) {
-          return { ok: false, message: `Need ${shortText(buildPlan(state, `tower-${i}`))}.` };
-        }
-        const result = applyTowerFund(state, i, pulled.takeW, pulled.takeC);
-        if (!result.ok || !result.patch) {
-          set({ lastMessage: result.message });
-          return { ok: false, message: result.message };
-        }
-        set({
-          ...result.patch,
-          carryingWood: state.carryingWood - pulled.takeCarryW,
-          carryingCoins: state.carryingCoins - pulled.takeCarryC,
-          resources: {
-            ...state.resources,
-            wood: state.resources.wood - pulled.takeBankW,
-            coins: state.resources.coins - pulled.takeBankC,
-          },
-        });
-        return { ok: true, message: result.message };
-      },
-
-      feedPiece: (spot, kind) => {
-        const state = get();
-        const takeW = kind === 'wood' ? 1 : 0;
-        const takeC = kind === 'coins' ? 1 : 0;
-        if (takeW && state.carryingWood < 1) return { ok: false, message: 'No wood on your back.' };
-        if (takeC && state.carryingCoins < 1) return { ok: false, message: 'No coins on your back.' };
-
-        if (spot === 'store') {
+        const piece = { wood: Math.min(1, state.carryingWood), coins: Math.min(1, state.carryingCoins) };
+        if (piece.wood || piece.coins) {
           set({
-            carryingWood: state.carryingWood - takeW,
-            carryingCoins: state.carryingCoins - takeC,
-            resources: gain(state.resources, { wood: takeW, coins: takeC }),
-            lastMessage: 'Stored at the storehouse.',
+            carryingWood: state.carryingWood - piece.wood,
+            carryingCoins: state.carryingCoins - piece.coins,
+            resources: gain(state.resources, piece),
           });
-          return { ok: true, message: 'Stored at the storehouse.' };
         }
-
-        const discount = (state.buildingLevels.workshop ?? 0) * 0.08;
-        const towerMatch = /^tower-(\d)$/.exec(spot);
-
-        if (towerMatch) {
-          const i = Number(towerMatch[1]);
-          const towerLevels = towerRanks(state);
-          const lv = towerLevels[i] ?? 0;
-          const heal = kind === 'wood' ? 10 : 6;
-          if (lv > 0) {
-            const tMax = maxTowerHp(true, lv);
-            const tHp = state.towerHp[i] ?? tMax;
-            if (tHp < tMax) {
-              const towerHp = [...(state.towerHp.length === 4 ? state.towerHp : [0, 0, 0, 0])];
-              towerHp[i] = Math.min(tMax, tHp + heal);
-              set({
-                carryingWood: state.carryingWood - takeW,
-                carryingCoins: state.carryingCoins - takeC,
-                towerHp,
-                lastMessage: 'The tower is patched.',
-              });
-              return { ok: true, message: 'The tower is patched.' };
-            }
-          }
-          const walls = wallRankFrom(towerLevels);
-          if (lv > 0 && walls >= 1) {
-            const wMax = maxWallEdgeHp(walls);
-            const wallHp = [...(state.wallHp.length === 4 ? state.wallHp : fullWallHp(walls))];
-            let weakest = 0;
-            for (let e = 1; e < 4; e++) if ((wallHp[e] ?? 0) < (wallHp[weakest] ?? 0)) weakest = e;
-            if ((wallHp[weakest] ?? 0) < wMax) {
-              wallHp[weakest] = Math.min(wMax, (wallHp[weakest] ?? 0) + heal);
-              set({
-                carryingWood: state.carryingWood - takeW,
-                carryingCoins: state.carryingCoins - takeC,
-                wallHp,
-                lastMessage: 'The wall is patched.',
-              });
-              return { ok: true, message: 'The wall is patched.' };
-            }
-          }
-          const result = applyTowerFund(state, i, takeW, takeC);
-          if (!result.ok || !result.patch) {
-            set({ lastMessage: result.message });
-            return { ok: false, message: result.message };
-          }
-          set({
-            ...result.patch,
-            carryingWood: state.carryingWood - takeW,
-            carryingCoins: state.carryingCoins - takeC,
-          });
-          return { ok: true, message: result.message };
-        }
-
-        const id = spot as BuildingId;
-        if (id === 'lookout' || id === 'wall') {
-          return { ok: false, message: 'Walk onto a gold square to raise a tower.' };
-        }
-        const def = BUILDINGS.find((b) => b.id === id);
-        if (!def) return { ok: false, message: 'Hmm, unknown building.' };
-        if (id !== 'castle' && (state.buildingLevels.castle ?? 1) < def.unlockCastle) {
-          return { ok: false, message: 'Need a bigger hut first.' };
-        }
-        const level = state.buildingLevels[id] ?? 0;
-        const hpMax = maxBuildingHp(id, Math.max(id === 'castle' ? 1 : 0, level));
-        const hpNow = state.buildingHp[id] ?? hpMax;
-        if (hpMax > 0 && hpNow < hpMax) {
-          const heal = kind === 'wood' ? 10 : 6;
-          set({
-            carryingWood: state.carryingWood - takeW,
-            carryingCoins: state.carryingCoins - takeC,
-            buildingHp: { ...state.buildingHp, [id]: Math.min(hpMax, hpNow + heal) },
-            lastMessage: `${def.name} is patched.`,
-          });
-          return { ok: true, message: `${def.name} is patched.` };
-        }
-        if (level >= def.maxLevel) {
-          set({
-            carryingWood: state.carryingWood - takeW,
-            carryingCoins: state.carryingCoins - takeC,
-            resources: gain(state.resources, { wood: takeW, coins: takeC }),
-          });
-          return { ok: true, message: 'Stored at camp.' };
-        }
-        const cost = scaleCost(def.baseCost, Math.max(1, level + 1), discount);
-        const needW = cost.wood ?? 0;
-        const needC = cost.coins ?? 0;
-        const fund = { ...(state.buildingFund[id] ?? emptyFund()) };
-        fund.wood += takeW;
-        fund.coins += takeC;
-        let buildingLevels = { ...state.buildingLevels };
-        let message = `${def.name} 🪵 ${fund.wood}/${needW} · 🪙 ${fund.coins}/${needC}`;
-        if (fund.wood >= needW && fund.coins >= needC) {
-          if (id === 'castle') {
-            const gate = keepCanGrow({ ...state, buildingLevels });
-            if (!gate.ok) {
-              message = gate.message;
-            } else {
-              fund.wood -= needW;
-              fund.coins -= needC;
-              buildingLevels[id] = level + 1;
-              message = keepGrewMessage(level + 1);
-            }
-          } else {
-            fund.wood -= needW;
-            fund.coins -= needC;
-            buildingLevels[id] = level + 1;
-            message = `${def.name} grew to lv ${level + 1}!`;
-          }
-        }
-        const buildingHp = { ...state.buildingHp };
-        if (buildingLevels[id] !== level) buildingHp[id] = maxBuildingHp(id, buildingLevels[id] ?? 0);
-        set({
-          carryingWood: state.carryingWood - takeW,
-          carryingCoins: state.carryingCoins - takeC,
-          buildingFund: { ...state.buildingFund, [id]: fund },
-          buildingLevels,
-          buildingHp,
-          lastMessage: message,
-        });
-        return { ok: true, message };
+        return piece;
       },
 
       hitWall: (i, n = 1) => {

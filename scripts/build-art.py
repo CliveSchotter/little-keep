@@ -805,27 +805,39 @@ def stone_tower(m, roof, trim, big=False):
     tower_top(1.6, 0.98, roof, trim, m)
 
 
-def store():
-    ground(1.45)
-    planks(1.9, 1.0, 1.05, x=-0.05, y=0.55, m="plank")
-    gable(1.9, 1.0, 1.05, 0.6, "teal", 0.16, x=-0.05, y=0.55, rows=5)
-    F = Face("F", 0.05)
-    F.box("dark", -0.05, 0.02, 1.45, 0.8, 0.02, 0.04)
-    n = 9
-    for i in range(n):
-        box("white" if i % 2 else "teal", -0.05 + (i - (n - 1) / 2) * 0.2, -0.22, 0.86, 0.2, 0.62, 0.05, rot=(0.42, 0, 0), line=0.01)
-    log_stack(-0.65, -0.3, 4, 3, 0.55)
-    crate(0.12, -0.15, s=0.42)
-    crate(0.55, -0.12, s=0.36)
-    box("door", 0.42, -0.85, 0, 0.62, 0.4, 0.26)
-    for u in (0.2, 0.64):
-        box("gold", u, -0.85, 0, 0.06, 0.43, 0.27, line=0.006)
-    for i in range(22):
-        cyl("gold", 0.42 + rng.uniform(-0.23, 0.23), -0.85 + rng.uniform(-0.12, 0.12), 0.25 + rng.uniform(0, 0.11), 0.065, 0.025,
+def hall():
+    """The main store of the camp: a long hall with its doors wide open on the wood and gold inside."""
+    ground(1.95)
+    stones(2.9, 1.5, 0.24, x=-0.05, y=0.5, rowh=0.12)
+    planks(2.7, 1.3, 1.05, 0.24, x=-0.05, y=0.5, m="plank")
+    gable(2.7, 1.3, 1.29, 0.85, "teal", 0.2, x=-0.05, y=0.5, rows=6)
+    # A lantern tower on the ridge, so the hall stands out from every other roof.
+    planks(0.5, 0.5, 0.42, 1.95, x=-0.05, y=0.5, m="pale", step=0.13)
+    Face("F", 0.25).round_window(-0.05, 2.18, 0.11)
+    Face("R", 0.2).round_window(0.5, 2.18, 0.11)
+    cone_roof(0.46, 0.5, 2.38, "teal", -0.05, 0.5, 4, 12)
+    flag(-0.05, 0.5, 2.9, 0.62, "gold", 1.15)
+    F = Face("F", -0.15)
+    F.box("black", -0.05, 0.24, 1.75, 0.92, 0.02, 0.03)
+    for u in (-0.98, 0.88):
+        F.box("beam", u, 0.24, 0.13, 1.0, 0.1, 0.04)
+    log_stack(-0.55, -0.42, 5, 4, 0.5, 0.09, 0.02)
+    crate(0.2, -0.36, s=0.44)
+    crate(0.62, -0.38, s=0.4)
+    crate(0.4, -0.34, 0.44, 0.34)
+    box("door", 0.36, -1.02, 0, 0.8, 0.5, 0.32)
+    for u in (0.08, 0.64):
+        box("gold", u, -1.02, 0, 0.07, 0.53, 0.33, line=0.006)
+    for i in range(38):
+        cyl("gold", 0.36 + rng.uniform(-0.31, 0.31), -1.02 + rng.uniform(-0.16, 0.16), 0.31 + rng.uniform(0, 0.16), 0.075, 0.028,
             rot=(rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), 0), seg=14, line=0.008)
-    barrel(1.12, -0.35, s=1.25)
-    sack(1.1, -0.85, s=1.1)
-    Face("R", 0.94).round_window(0.55, 1.2, 0.12)
+    log_stack(-0.85, -1.12, 3, 2, 0.6)
+    barrel(1.6, -0.1, s=1.35)
+    barrel(1.62, 0.36, s=1.2)
+    sack(1.42, -0.55, s=1.25)
+    sack(1.12, -0.86, s=1.05)
+    R = Face("R", 1.3)
+    R.round_window(0.5, 1.42, 0.15)
 
 
 def stakes(r, m="gold"):
@@ -876,7 +888,7 @@ ALL = {
     "tower-stone": lambda: stone_tower("stone", "roofblue", "beam"),
     "tower-brick": lambda: stone_tower("brick", "stonedark", "beam"),
     "tower-cement": lambda: stone_tower("cement", "blue", "stonedark", True),
-    "store": store, "site": site, "tower-site": tower_site,
+    "hall": hall, "site": site, "tower-site": tower_site,
 }
 
 
@@ -912,7 +924,7 @@ def stage():
 
 
 def shoot(sc, name):
-    size = 640 if name.startswith("hut") else 512
+    size = 640 if name.startswith(("hut", "hall")) else 512
     view = Vector((1, -1, 0.92)).normalized()
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cam.data.type = "ORTHO"

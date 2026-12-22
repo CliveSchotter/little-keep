@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { FOG_NODES } from '../data/campaign';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
-import type { BuildingId, HeroId, QuestId, Resources } from '../data/types';
-import { scaleCost } from '../game/economy';
-import { buildPlan, isBuildSite, towerIndex, type BuildSite } from '../game/build';
+import type { HeroId, QuestId, Resources } from '../data/types';
+import { buildPlan, isBuildSite } from '../game/build';
 import { currentLevel } from '../game/progress';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { FORT_NAMES } from '../game/world';
@@ -21,7 +19,6 @@ export type FieldTarget =
   | 'hut'
   | 'workshop'
   | 'mill'
-  | 'lookout'
   | 'mine'
   | 'store'
   | 'pip'
@@ -29,7 +26,6 @@ export type FieldTarget =
   | 'blink'
   | 'nana'
   | 'flag'
-  | `woods-${number}`
   | `tower-${number}`;
 
 type Props = {
@@ -47,14 +43,10 @@ function costText(cost: Partial<Resources>): string {
 export function FieldSheet({ target, onClose }: Props) {
   const buildingLevels = useKidsStore((s) => s.buildingLevels);
   const questsDone = useKidsStore((s) => s.questsDone);
-  const upgrade = useKidsStore((s) => s.upgrade);
-  const feedTower = useKidsStore((s) => s.feedTower);
   const doQuest = useKidsStore((s) => s.doQuest);
   const recruit = useKidsStore((s) => s.recruit);
   const recruited = useKidsStore((s) => s.recruited);
-  const workshop = buildingLevels.workshop ?? 0;
   const castle = buildingLevels.castle ?? 1;
-  const lookout = buildingLevels.lookout ?? 0;
   const fortLevel = useKidsStore((s) => s.fortLevel ?? 0);
   const towerLevels = useKidsStore((s) => s.towerLevels);
   const buildingHp = useKidsStore((s) => s.buildingHp);
@@ -76,23 +68,6 @@ export function FieldSheet({ target, onClose }: Props) {
   useEffect(() => {
     setError(null);
   }, [target]);
-
-  const runUpgrade = (id: BuildingId) => {
-    const result = upgrade(id);
-    if (result.ok) onClose();
-    else setError(result.message);
-  };
-
-  const runBuild = (site: BuildSite) => {
-    const i = towerIndex(site);
-    if (i < 0) {
-      runUpgrade(site as BuildingId);
-      return;
-    }
-    const result = feedTower(i);
-    if (result.ok) onClose();
-    else setError(result.message);
-  };
 
   const runQuest = (id: QuestId) => {
     const result = doQuest(id);
@@ -128,29 +103,8 @@ export function FieldSheet({ target, onClose }: Props) {
   let raceLine: string | null = null;
   let primary: { label: string; tone: 'gold' | 'green' | 'coral'; onPress: () => void } | null = null;
 
-  const woodsMatch = /^woods-(\d+)$/.exec(target);
-
   if (plan) {
     title = plan.name;
-  } else if (woodsMatch) {
-    const node = FOG_NODES[Number(woodsMatch[1])];
-    const def = BUILDINGS.find((b) => b.id === 'lookout')!;
-    if (!node) {
-      title = 'Woods';
-      sentence = 'The trees are quiet.';
-    } else if (lookout < node.i) {
-      title = node.fogTitle;
-      sentence = node.lockedSentence;
-    } else if (lookout >= def.maxLevel) {
-      title = node.cleared === 'well' ? 'Wishing Well' : 'Watch Tower';
-      sentence = 'The woods are clear.';
-    } else {
-      const cost = scaleCost(def.baseCost, Math.max(1, lookout + 1), workshop * 0.08);
-      title = node.fogTitle;
-      sentence = node.fogSentence;
-      meta = `Cost: ${costText(cost)}`;
-      primary = { label: 'Build tower', tone: 'gold', onPress: () => runUpgrade('lookout') };
-    }
   } else if (target === 'wall') {
     title = 'Palisade';
     meta = fortLevel > 0 ? `${FORT_NAMES[fortLevel]} · lv ${fortLevel}` : null;
@@ -159,8 +113,9 @@ export function FieldSheet({ target, onClose }: Props) {
         ? 'The wall gets stronger by itself when all four towers are upgraded.'
         : 'Build a tower on all four corners and the wall goes up by itself.';
   } else if (target === 'store') {
-    title = 'Storehouse';
-    sentence = 'Dump wood and coins here to empty your back. Everything you build is paid from here and from your back.';
+    title = 'Storage Hall';
+    meta = `Inside: ${resources.wood} wood · ${resources.coins} coins`;
+    sentence = 'Stand on the square in front to empty your back. Every square in the camp fills from here and from your back.';
   } else if (target === 'mine') {
     title = 'Gold Mine';
     sentence = 'Chop the pines hiding this vein, then walk in to gather coins.';
@@ -230,7 +185,7 @@ export function FieldSheet({ target, onClose }: Props) {
             {meta ? <Text style={styles.meta}>{meta}</Text> : null}
           </>
         )}
-        {plan ? <BuildPanel plan={plan} onBuild={() => runBuild(plan.site)} /> : <Text style={styles.sentence}>{sentence}</Text>}
+        {plan ? <BuildPanel plan={plan} /> : <Text style={styles.sentence}>{sentence}</Text>}
         {repairCost ? <Text style={styles.meta}>{`Health ${health} of ${healthMax}`}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {repairTarget && repairCost ? (

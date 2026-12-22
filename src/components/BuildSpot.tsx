@@ -3,7 +3,7 @@ import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 import { siteArt } from '../data/buildingArt';
 import type { BuildPlan } from '../game/build';
 import { colors, fonts } from '../theme/theme';
-import { CostIcon } from './CostRow';
+import { FillPad } from './FillPad';
 
 /** A saved game fills the levels in just after the field appears. That isn't building. */
 const SETTLE_MS = 1500;
@@ -15,11 +15,13 @@ type Props = {
   w: number;
   h: number;
   faded?: boolean;
+  /** The hero is standing on the empty plot. */
+  active: boolean;
   children?: React.ReactNode;
 };
 
-/** A plot on the field: the empty site or its building, with a tag saying what it is and what it needs. */
-export function BuildSpot({ plan, x, y, w, h, faded, children }: Props) {
+/** A plot on the field: the building with its name, or the square to stand on while there is none. */
+export function BuildSpot({ plan, x, y, w, h, faded, active, children }: Props) {
   const pop = useRef(new Animated.Value(1)).current;
   const born = useRef(Date.now());
   const seen = useRef(plan.level);
@@ -32,9 +34,7 @@ export function BuildSpot({ plan, x, y, w, h, faded, children }: Props) {
     Animated.spring(pop, { toValue: 1, friction: 4, tension: 60, useNativeDriver: false }).start();
   }, [plan.level, pop]);
 
-  const empty = plan.level === 0;
-  const locked = plan.status === 'locked';
-  const ready = plan.status === 'ready';
+  if (plan.level === 0) return <FillPad plan={plan} x={x} y={y} size={w} active={active} />;
   return (
     <View style={[styles.spot, { left: `${x}%`, top: `${y}%`, width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2 }]}>
       <Animated.View
@@ -44,7 +44,7 @@ export function BuildSpot({ plan, x, y, w, h, faded, children }: Props) {
         style={{
           width: w,
           height: h,
-          opacity: faded ? 0.4 : empty && locked ? 0.55 : 1,
+          opacity: faded ? 0.4 : 1,
           transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) }],
         }}
       >
@@ -52,28 +52,8 @@ export function BuildSpot({ plan, x, y, w, h, faded, children }: Props) {
       </Animated.View>
       <View style={styles.tagHold}>
         <View style={styles.tag}>
-          <Text style={styles.tagText}>{empty ? plan.short : `${plan.short} ${plan.level}`}</Text>
+          <Text style={styles.tagText}>{`${plan.short} ${plan.level}`}</Text>
         </View>
-        {ready ? (
-          <View style={[styles.tag, styles.tagReady]}>
-            <Text style={styles.tagReadyText}>{empty ? 'Build' : 'Upgrade'}</Text>
-          </View>
-        ) : null}
-        {empty && plan.lock ? (
-          <View style={[styles.tag, styles.costTag]}>
-            <Text style={styles.tagText}>{`🔒 ${plan.lock}`}</Text>
-          </View>
-        ) : null}
-        {empty && plan.status === 'short' ? (
-          <View style={[styles.tag, styles.costTag]}>
-            {plan.cost.map((line) => (
-              <View key={line.kind} style={styles.costBit}>
-                <CostIcon kind={line.kind} size={11} />
-                <Text style={styles.tagText}>{`${Math.floor(Math.min(line.have, line.need))}/${line.need}`}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
         {children}
       </View>
     </View>
@@ -101,15 +81,4 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   tagText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink },
-  tagReady: {
-    backgroundColor: colors.gold,
-    borderWidth: 2,
-    borderColor: colors.goldDeep,
-    paddingHorizontal: 9,
-    paddingVertical: 2,
-    borderRadius: 12,
-  },
-  tagReadyText: { fontFamily: fonts.displaySemi, fontSize: 13, color: colors.ink },
-  costTag: { gap: 7 },
-  costBit: { flexDirection: 'row', alignItems: 'center', gap: 3 },
 });

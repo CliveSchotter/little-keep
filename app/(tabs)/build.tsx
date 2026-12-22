@@ -6,27 +6,19 @@ import { Shell } from '../../src/components/Shell';
 import { Toast } from '../../src/components/Toast';
 import { TopBar } from '../../src/components/TopBar';
 import { BUILDINGS } from '../../src/data/catalog';
-import type { BuildingId } from '../../src/data/types';
-import { CAMP_SITES, TOWER_SITES, buildPlan, towerIndex, type BuildSite } from '../../src/game/build';
+import { CAMP_SITES, TOWER_SITES, buildPlan, towerIndex } from '../../src/game/build';
 import { useKidsStore } from '../../src/store/kidsStore';
 import { colors, fonts } from '../../src/theme/theme';
 
 export default function BuildScreen() {
   const insets = useSafeAreaInsets();
   const state = useKidsStore();
-  const { upgrade, feedTower, say, lastMessage } = state;
 
   const towers = TOWER_SITES.map((site) => buildPlan(state, site));
   const built = towers.filter((t) => t.level > 0).length;
   // One card for all four corners: it always offers the one furthest behind.
   const tower = [...towers].sort((a, b) => a.level - b.level)[0];
   const [castle, ...rest] = CAMP_SITES.map((site) => buildPlan(state, site));
-
-  const build = (site: BuildSite) => {
-    const i = towerIndex(site);
-    const result = i >= 0 ? feedTower(i) : upgrade(site as BuildingId);
-    say(result.message);
-  };
 
   return (
     <Shell>
@@ -36,7 +28,7 @@ export default function BuildScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={styles.title}>Build</Text>
         <Text style={styles.sub}>
-          Chop pines for wood and shoo trolls for coins. When a bar turns green you have enough.
+          Chop pines for wood and shoo trolls for coins. Then stand on a square in your camp and it fills up.
         </Text>
         {[castle, tower, ...rest].map((plan) => {
           const corner = towerIndex(plan.site) >= 0;
@@ -45,12 +37,12 @@ export default function BuildScreen() {
             <Bubble key={corner ? 'tower' : plan.site}>
               <Text style={styles.name}>{corner ? `${plan.name}s · ${built} of 4 built` : plan.name}</Text>
               <Text style={styles.blurb}>{def?.blurb}</Text>
-              <BuildPanel plan={plan} onBuild={() => build(plan.site)} />
+              <BuildPanel plan={plan} />
             </Bubble>
           );
         })}
       </ScrollView>
-      <Toast message={lastMessage} />
+      <Toast message={state.lastMessage} />
     </Shell>
   );
 }
