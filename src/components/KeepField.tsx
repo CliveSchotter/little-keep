@@ -14,7 +14,9 @@ import {
 import { HEROES } from '../data/catalog';
 import { HERO_ART } from '../data/heroArt';
 import type { BuildingId, HeroId } from '../data/types';
-import { collectYield, scaleCost } from '../game/economy';
+import { STORE_ART } from '../data/buildingArt';
+import { CAMP_SITES, TOWER_SITES, buildPlan, findText, nextBuild, type BuildPlan, type BuildSite } from '../game/build';
+import { collectYield } from '../game/economy';
 import {
   BASH_MS,
   BASH_REACH,
@@ -26,13 +28,12 @@ import {
   type Foe,
 } from '../game/combat';
 import { FOREST, type ForestPine } from '../game/forest';
-import { KEEP_EXTRA_LEVEL, keepCanGrow, towerCanGrow, wallRank } from '../game/keep';
+import { wallRank } from '../game/keep';
 import { campaignComplete, currentLevel } from '../game/progress';
 import {
   BUILD_SPOTS,
   COURT_PADS,
   PLOTS,
-  buildingPhase,
   CAMP,
   CHOP_REACH,
   HORDE_SPEED,
@@ -49,7 +50,6 @@ import {
   MINE_REACH,
   PICK_REACH,
   STACK_MS,
-  TOWER_COST,
   TOWER_SLOTS,
   TREES,
   TROLL_HP,
@@ -64,39 +64,13 @@ import {
 } from '../game/world';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
+import { BuildGuide } from './BuildGuide';
+import { BuildSpot } from './BuildSpot';
 import { FieldSheet, type FieldTarget } from './FieldSheet';
 import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, Treeline, pineHides, pineInView, pineTapped } from './Forest';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 
-const HUT_ART = [
-  require('../../assets/game/hut.png'),
-  require('../../assets/game/hut-2.png'),
-  require('../../assets/game/hut-3.png'),
-] as ImageSourcePropType[];
-const FARM_ART = [
-  require('../../assets/game/farm.png'),
-  require('../../assets/game/farm-2.png'),
-  require('../../assets/game/farm-3.png'),
-] as ImageSourcePropType[];
-const SHED_ART = [
-  require('../../assets/game/shed.png'),
-  require('../../assets/game/shed-2.png'),
-  require('../../assets/game/shed-3.png'),
-] as ImageSourcePropType[];
-const WORKSHOP_ART = [
-  require('../../assets/game/workshop.png'),
-  require('../../assets/game/workshop-2.png'),
-  require('../../assets/game/workshop-3.png'),
-] as ImageSourcePropType[];
-const MILL_ART = [
-  require('../../assets/game/mill.png'),
-  require('../../assets/game/mill-2.png'),
-  require('../../assets/game/mill-3.png'),
-] as ImageSourcePropType[];
-function phaseArt(arts: ImageSourcePropType[], level: number, maxLevel: number) {
-  return arts[buildingPhase(Math.max(1, level), maxLevel) - 1];
-}
 const POST_WOOD = require('../../assets/game/fence-post-wood.png') as ImageSourcePropType;
 const POST_STONE = require('../../assets/game/fence-post-stone.png') as ImageSourcePropType;
 const POST_BRICK = require('../../assets/game/fence-post-brick.png') as ImageSourcePropType;
@@ -107,16 +81,6 @@ function postArt(lv: number): ImageSourcePropType {
   if (lv >= 2) return POST_STONE;
   return POST_WOOD;
 }
-const TOWER_WOOD = require('../../assets/game/tower.png') as ImageSourcePropType;
-const TOWER_STONE = require('../../assets/game/tower-stone.png') as ImageSourcePropType;
-const TOWER_BRICK = require('../../assets/game/tower-brick.png') as ImageSourcePropType;
-const TOWER_CEMENT = require('../../assets/game/tower-cement.png') as ImageSourcePropType;
-function towerArt(lv: number): ImageSourcePropType {
-  if (lv >= 4) return TOWER_CEMENT;
-  if (lv >= 3) return TOWER_BRICK;
-  if (lv >= 2) return TOWER_STONE;
-  return TOWER_WOOD;
-}
 const MINE_ART = require('../../assets/game/mine.png') as ImageSourcePropType;
 const TROLL_ART = require('../../assets/game/troll.png') as ImageSourcePropType;
 const PIP_CHOP = require('../../assets/game/pip-chop.png') as ImageSourcePropType;
@@ -126,7 +90,20 @@ const COLLECT_WAIT_MS = 4000;
 const HERO_SIZE = 64;
 /** How far below the hero's middle their feet are, in px. Trunks above that line paint behind. */
 const HERO_FEET = 16;
-const TOWER_PLOT = 6.2;
+/** A tower is drawn standing on its corner, so it rises above the slot. */
+const TOWER_W = 78;
+const TOWER_H = 122;
+const TOWER_SITE_SIZE = 92;
+const TOWER_LIFT = 30;
+const CAMP_SPOTS: { site: BuildSite; at: { x: number; y: number; w: number } }[] = [
+  { site: 'mill', at: PLOTS.mill },
+  { site: 'workshop', at: PLOTS.workshop },
+  { site: 'castle', at: PLOTS.hut },
+  { site: 'farm', at: PLOTS.farm },
+  { site: 'hut', at: PLOTS.shed },
+];
+/** How close the hero must stand for the big button to offer building. */
+const BUILD_REACH = 5.6;
 const MINE_SIZE = 72;
 const TROLL_SIZE = 56;
 const TAP_SLOP = 12;
@@ -252,26 +229,30 @@ export function KeepField() {
   const wallHp = useKidsStore((s) => s.wallHp);
   const hordeWave = useKidsStore((s) => s.hordeWave);
   const hordeLevelN = useKidsStore((s) => s.hordeLevelN);
-  const feedBuilding = useKidsStore((s) => s.feedBuilding);
-  const feedTower = useKidsStore((s) => s.feedTower);
   const raidCamp = useKidsStore((s) => s.raidCamp);
   const revealCells = useKidsStore((s) => s.revealCells);
   const carryingWood = useKidsStore((s) => s.carryingWood);
   const carryingCoins = useKidsStore((s) => s.carryingCoins);
   const buildingFund = useKidsStore((s) => s.buildingFund);
+  const resources = useKidsStore((s) => s.resources);
   const towerLevels = useKidsStore((s) => s.towerLevels);
   const fortLevel = useKidsStore((s) => s.fortLevel ?? 0);
   const revealedCells = useKidsStore((s) => s.revealedCells);
   const towerCharge = useKidsStore((s) => s.towerCharge);
-  const castle = buildingLevels.castle ?? 1;
   const farmLv = buildingLevels.farm ?? 0;
-  const hutLv = buildingLevels.hut ?? 0;
-  const workshopLv = buildingLevels.workshop ?? 0;
-  const millLv = buildingLevels.mill ?? 0;
-  const lookout = buildingLevels.lookout ?? 0;
   const towers = towerLevels.length === 4 ? towerLevels : [0, 0, 0, 0];
   const ringLevel = wallRank({ buildingLevels, towerLevels: towers, fortLevel });
-  const keepSnap = { buildingLevels, towerLevels: towers, fortLevel: ringLevel };
+  const buildSnap = {
+    buildingLevels,
+    towerLevels: towers,
+    fortLevel: ringLevel,
+    resources,
+    carryingWood,
+    carryingCoins,
+    buildingFund,
+  };
+  const plans = [...CAMP_SITES, ...TOWER_SITES].map((site) => buildPlan(buildSnap, site));
+  const goal = nextBuild(buildSnap);
   const done = campaignComplete({ questsDone, recruited, buildingLevels });
   const chapter = currentLevel({ questsDone, recruited, buildingLevels });
   const hordeCap = chapter.hordes;
@@ -913,7 +894,6 @@ export function KeepField() {
   const workshopSize = plotPx(world.w, PLOTS.workshop.w);
   const millSize = plotPx(world.w, PLOTS.mill.w);
   const storeSize = plotPx(world.w, PLOTS.store.w);
-  const towerSize = plotPx(world.w, TOWER_PLOT);
   const wallFill =
     ringLevel >= 4 ? '#B0B4B0' : ringLevel === 3 ? '#B04A40' : ringLevel === 2 ? '#8A929C' : '#6B4428';
   const wallInk =
@@ -926,7 +906,7 @@ export function KeepField() {
           const B = TOWER_SLOTS[b];
           const horiz = Math.abs(A.y - B.y) < 1;
           const span = Math.abs(horiz ? A.x - B.x : A.y - B.y);
-          const postH = Math.max(26, Math.round(towerSize * 0.2));
+          const postH = 26;
           const postW = Math.round(postH * 0.38);
           const postN = Math.max(8, Math.round(span / (horiz ? 1.2 : 1.4)));
           const gate = edge === 3;
@@ -968,7 +948,6 @@ export function KeepField() {
             }),
           };
         });
-  const keepGate = keepCanGrow(keepSnap);
   const visWood = Math.min(carryingWood, CARRY_MAX);
   const visCoins = Math.min(carryingCoins, CARRY_MAX);
   const carryTotal = carryingWood + carryingCoins;
@@ -992,8 +971,33 @@ export function KeepField() {
     setFace(tree.x >= posRef.current.x ? 1 : -1);
   };
 
+  /** The plot beside the hero that can be built on now, or once there is enough wood and coins. */
+  const siteBeside = () => {
+    let best: BuildPlan | undefined;
+    let near = BUILD_REACH;
+    for (const plan of plans) {
+      const at = spotPos(plan.site);
+      if (!at || (plan.status !== 'ready' && plan.status !== 'short')) continue;
+      const d = distPct(posRef.current.x, posRef.current.y, at.x, at.y);
+      if (d <= near) {
+        near = d;
+        best = plan;
+      }
+    }
+    return best;
+  };
+
   const doAction = () => {
     const p = posRef.current;
+    if (carryTotal > 0 && nearStore(p)) {
+      startDump('store');
+      return;
+    }
+    const beside = siteBeside();
+    if (beside) {
+      setSelected(beside.site);
+      return;
+    }
     const nowTick = Date.now();
     const bag = useKidsStore.getState();
     const roomNow = Math.max(0, CARRY_MAX - bag.carryingWood - bag.carryingCoins);
@@ -1018,12 +1022,7 @@ export function KeepField() {
       return;
     }
     if (bag.carryingWood > 0 || bag.carryingCoins > 0) {
-      if (nearStore(p)) {
-        dumpSpotRef.current = 'store';
-        lastDestack.current = 0;
-      } else {
-        useKidsStore.setState({ lastMessage: 'Dump at the storehouse. Then tap a building to Upgrade.' });
-      }
+      useKidsStore.getState().say('Walk to the Storehouse to empty your back.');
     }
   };
 
@@ -1060,19 +1059,20 @@ export function KeepField() {
       return;
     }
     if (hitPct(px, py, BUILD_SPOTS.farm.x, BUILD_SPOTS.farm.y, farmSize, world.w, world.h)) {
-      if (farmLv && collectReady) onSparkleCollect();
-      else setSelected('farm');
+      const collecting = farmLv > 0 && collectReady;
+      if (collecting) onSparkleCollect();
+      if (!collecting || plans.some((q) => q.site === 'farm' && q.status === 'ready')) setSelected('farm');
       return;
     }
-    if (hitPct(px, py, BUILD_SPOTS.shed.x, BUILD_SPOTS.shed.y, hutLv > 0 ? shedSize : 56, world.w, world.h)) {
+    if (hitPct(px, py, BUILD_SPOTS.shed.x, BUILD_SPOTS.shed.y, shedSize, world.w, world.h)) {
       setSelected('hut');
       return;
     }
-    if (hitPct(px, py, BUILD_SPOTS.workshop.x, BUILD_SPOTS.workshop.y, workshopLv > 0 ? workshopSize : 64, world.w, world.h)) {
+    if (hitPct(px, py, BUILD_SPOTS.workshop.x, BUILD_SPOTS.workshop.y, workshopSize, world.w, world.h)) {
       setSelected('workshop');
       return;
     }
-    if (castle >= KEEP_EXTRA_LEVEL && hitPct(px, py, BUILD_SPOTS.mill.x, BUILD_SPOTS.mill.y, millLv > 0 ? millSize : 64, world.w, world.h)) {
+    if (hitPct(px, py, BUILD_SPOTS.mill.x, BUILD_SPOTS.mill.y, millSize, world.w, world.h)) {
       setSelected('mill');
       return;
     }
@@ -1092,7 +1092,8 @@ export function KeepField() {
       return;
     }
     for (const slot of TOWER_SLOTS) {
-      if (hitPct(px, py, slot.x, slot.y, towerSize, world.w, world.h)) {
+      const lift = (((towers[slot.i] ?? 0) > 0 ? TOWER_LIFT : 0) / world.h) * 100;
+      if (hitPct(px, py, slot.x, slot.y - lift, TOWER_SITE_SIZE, world.w, world.h)) {
         setSelected(`tower-${slot.i}`);
         return;
       }
@@ -1144,6 +1145,8 @@ export function KeepField() {
         onPanResponderRelease: (e) => {
           fieldStickRef.current = { x: 0, y: 0 };
           if (dragged.current) return;
+          // A phone browser follows a tap with a click, which would land on the sheet this opens and close it.
+          e.preventDefault();
           tapRef.current(e.nativeEvent.locationX, e.nativeEvent.locationY);
         },
         onPanResponderTerminate: () => {
@@ -1168,6 +1171,30 @@ export function KeepField() {
   const aimId =
     chopId ??
     (carryTotal < CARRY_MAX ? nearestTree(posRef.current.x, posRef.current.y, CHOP_REACH + 2, chopped)?.id : undefined);
+  const beside = siteBeside();
+  const full = carryTotal >= CARRY_MAX;
+  const canDump = carryTotal > 0 && nearStore(hero);
+
+  let hint = 'Everything is built!';
+  if (full) hint = 'Your back is full. Follow the arrow to the Storehouse.';
+  else if (alive.length) hint = `Trolls! Group ${Math.min(wave, hordeCap)} of ${hordeCap}. Walk up to shoo them.`;
+  else if (goal?.status === 'ready') hint = 'You have enough! Tap here or follow the arrow to build.';
+  else if (goal) hint = findText(goal);
+  else if (done) hint = 'The keep is yours.';
+
+  // Points the way when there is somewhere to go: down onto it, or from the edge when it is out of view.
+  const pointAt = full ? spotPos('store') : goal?.status === 'ready' ? spotPos(goal.site) : null;
+  let pointer: { x: number; y: number; deg: number } | null = null;
+  if (pointAt && world.w > 0 && !selected) {
+    const tx = (pointAt.x / 100) * world.w + camXY.x;
+    const ty = (pointAt.y / 100) * world.h + camXY.y;
+    const x = Math.max(30, Math.min(box.width - 30, tx));
+    const y = Math.max(150, Math.min(box.height - 170, ty));
+    const away = Math.hypot(tx - x, ty - y) > 24;
+    pointer = away
+      ? { x, y, deg: (Math.atan2(ty - y, tx - x) * 180) / Math.PI }
+      : { x: tx, y: ty - 70 + (now % 700 < 350 ? 0 : 6), deg: 90 };
+  }
   const felledPine = felled ? FOREST.find((p) => p.id === felled.id) : undefined;
 
   const renderPine = (p: ForestPine) => {
@@ -1307,109 +1334,38 @@ export function KeepField() {
               })
             : null}
 
+          {CAMP_SPOTS.map(({ site, at }) => {
+            const plan = plans.find((q) => q.site === site)!;
+            const id = site as BuildingId;
+            const size = plotPx(world.w, at.w);
+            return (
+              <BuildSpot key={site} plan={plan} x={at.x} y={at.y} w={size} h={size}>
+                {plan.level > 0 ? (
+                  <HpMark hp={buildingHp[id] ?? maxBuildingHp(id, plan.level)} max={maxBuildingHp(id, plan.level)} />
+                ) : null}
+                {site === 'farm' && plan.level > 0 && collectReady ? (
+                  <Text style={styles.collectTag}>Tap to collect</Text>
+                ) : null}
+              </BuildSpot>
+            );
+          })}
+
           <View
-            style={{
-              position: 'absolute',
-              left: `${BUILD_SPOTS.hut.x}%`,
-              top: `${BUILD_SPOTS.hut.y}%`,
-              width: hutSize,
-              height: hutSize,
-              marginLeft: -hutSize / 2,
-              marginTop: -hutSize / 2,
-              alignItems: 'center',
-            }}
+            style={[
+              styles.store,
+              {
+                left: `${BUILD_SPOTS.store.x}%`,
+                top: `${BUILD_SPOTS.store.y}%`,
+                width: storeSize,
+                height: storeSize,
+                marginLeft: -storeSize / 2,
+                marginTop: -storeSize / 2,
+              },
+            ]}
           >
-            <Image source={phaseArt(HUT_ART, castle, 5)} style={{ width: hutSize, height: hutSize }} resizeMode="contain" />
-            <HpMark hp={buildingHp.castle ?? maxBuildingHp('castle', castle)} max={maxBuildingHp('castle', castle)} />
+            <Image source={STORE_ART} style={{ width: storeSize, height: storeSize }} resizeMode="contain" />
+            <Text style={styles.storeTag}>Storehouse</Text>
           </View>
-
-          {farmLv > 0 ? (
-            <View
-              style={{
-                position: 'absolute',
-                left: `${BUILD_SPOTS.farm.x}%`,
-                top: `${BUILD_SPOTS.farm.y}%`,
-                width: farmSize,
-                height: farmSize,
-                marginLeft: -farmSize / 2,
-                marginTop: -farmSize / 2,
-                alignItems: 'center',
-              }}
-            >
-              <Image source={phaseArt(FARM_ART, farmLv, 5)} style={{ width: farmSize, height: farmSize }} resizeMode="contain" />
-              {collectReady ? <Text style={styles.sparkle}>✨</Text> : null}
-              <HpMark hp={buildingHp.farm ?? maxBuildingHp('farm', farmLv)} max={maxBuildingHp('farm', farmLv)} />
-            </View>
-          ) : (
-            <View style={[styles.pad, { left: `${BUILD_SPOTS.farm.x}%`, top: `${BUILD_SPOTS.farm.y}%` }]} />
-          )}
-
-          {hutLv > 0 ? (
-            <View
-              style={{
-                position: 'absolute',
-                left: `${BUILD_SPOTS.shed.x}%`,
-                top: `${BUILD_SPOTS.shed.y}%`,
-                width: shedSize,
-                height: shedSize,
-                marginLeft: -shedSize / 2,
-                marginTop: -shedSize / 2,
-                alignItems: 'center',
-              }}
-            >
-              <Image source={phaseArt(SHED_ART, hutLv, 5)} style={{ width: shedSize, height: shedSize }} resizeMode="contain" />
-              <HpMark hp={buildingHp.hut ?? maxBuildingHp('hut', hutLv)} max={maxBuildingHp('hut', hutLv)} />
-            </View>
-          ) : (
-            <View style={[styles.pad, { left: `${BUILD_SPOTS.shed.x}%`, top: `${BUILD_SPOTS.shed.y}%` }]} />
-          )}
-
-          {workshopLv > 0 ? (
-            <View
-              style={{
-                position: 'absolute',
-                left: `${BUILD_SPOTS.workshop.x}%`,
-                top: `${BUILD_SPOTS.workshop.y}%`,
-                width: workshopSize,
-                height: workshopSize,
-                marginLeft: -workshopSize / 2,
-                marginTop: -workshopSize / 2,
-                alignItems: 'center',
-              }}
-            >
-              <Image source={phaseArt(WORKSHOP_ART, workshopLv, 3)} style={{ width: workshopSize, height: workshopSize }} resizeMode="contain" />
-              <HpMark
-                hp={buildingHp.workshop ?? maxBuildingHp('workshop', workshopLv)}
-                max={maxBuildingHp('workshop', workshopLv)}
-              />
-            </View>
-          ) : castle >= 2 ? (
-            <View style={[styles.pad, { left: `${BUILD_SPOTS.workshop.x}%`, top: `${BUILD_SPOTS.workshop.y}%` }]} />
-          ) : null}
-
-          <View style={[styles.pad, { left: `${BUILD_SPOTS.store.x}%`, top: `${BUILD_SPOTS.store.y}%` }]} />
-
-          {castle >= KEEP_EXTRA_LEVEL ? (
-            millLv > 0 ? (
-              <View
-                style={{
-                  position: 'absolute',
-                  left: `${BUILD_SPOTS.mill.x}%`,
-                  top: `${BUILD_SPOTS.mill.y}%`,
-                  width: millSize,
-                  height: millSize,
-                  marginLeft: -millSize / 2,
-                  marginTop: -millSize / 2,
-                  alignItems: 'center',
-                }}
-              >
-                <Image source={phaseArt(MILL_ART, millLv, 5)} style={{ width: millSize, height: millSize }} resizeMode="contain" />
-                <HpMark hp={buildingHp.mill ?? maxBuildingHp('mill', millLv)} max={maxBuildingHp('mill', millLv)} />
-              </View>
-            ) : (
-              <View style={[styles.pad, { left: `${BUILD_SPOTS.mill.x}%`, top: `${BUILD_SPOTS.mill.y}%` }]} />
-            )
-          ) : null}
 
           {MINES.filter((mine) => canMine(mine, chopped, revealedMines) && revealedSet.has(mine.tile)).map((mine) => {
             const cooling = now < (mineCool[mine.id] ?? 0);
@@ -1444,52 +1400,25 @@ export function KeepField() {
           })}
 
           {TOWER_SLOTS.map((slot) => {
-            const lv = towers[slot.i] ?? 0;
-            const size = towerSize;
-            const grow = towerCanGrow(keepSnap, slot.i);
-            const nextCost = scaleCost(TOWER_COST, Math.max(1, grow.next), (workshopLv ?? 0) * 0.08);
-            const fund = buildingFund[`tower-${slot.i}`] ?? { wood: 0, coins: 0 };
-            const funding = fund.wood > 0 || fund.coins > 0;
+            const plan = plans.find((q) => q.site === `tower-${slot.i}`)!;
+            const lv = plan.level;
+            const max = maxTowerHp(true, lv);
+            const hp = towerHp[slot.i] ?? max;
             return (
               <View
                 key={`tw-${slot.i}`}
-                style={{
-                  position: 'absolute',
-                  left: `${slot.x}%`,
-                  top: `${slot.y}%`,
-                  width: 88,
-                  height: 88,
-                  marginLeft: -44,
-                  marginTop: -44,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  zIndex: 4,
-                }}
+                style={[styles.towerHold, { left: `${slot.x}%`, top: `${slot.y}%`, marginTop: lv > 0 ? -TOWER_LIFT : 0 }]}
               >
-                {lv === 0 ? <View style={styles.plot} /> : null}
-                {lv > 0 ? (
-                  <Image
-                    source={towerArt(lv)}
-                    style={{
-                      width: size,
-                      height: size,
-                      marginTop: -size / 2,
-                      opacity: (towerHp[slot.i] ?? 1) <= 0 ? 0.4 : 1,
-                    }}
-                    resizeMode="contain"
-                  />
-                ) : (
-                  <Text style={styles.plotCost}>{`🪵${nextCost.wood}`}</Text>
-                )}
-                {funding ? (
-                  <Text style={styles.fundTag}>{`${fund.wood}/${nextCost.wood ?? 0}`}</Text>
-                ) : null}
-                {lv > 0 ? (
-                  <HpMark
-                    hp={towerHp[slot.i] ?? maxTowerHp(true, lv)}
-                    max={maxTowerHp(true, lv)}
-                  />
-                ) : null}
+                <BuildSpot
+                  plan={plan}
+                  x={0}
+                  y={0}
+                  w={lv > 0 ? TOWER_W : TOWER_SITE_SIZE}
+                  h={lv > 0 ? TOWER_H : TOWER_SITE_SIZE}
+                  faded={lv > 0 && hp <= 0}
+                >
+                  {lv > 0 ? <HpMark hp={hp} max={max} /> : null}
+                </BuildSpot>
               </View>
             );
           })}
@@ -1701,33 +1630,11 @@ export function KeepField() {
 
       <LinearGradient colors={['rgba(180, 214, 224, 0)', 'rgba(180, 214, 224, 0.5)']} style={styles.mist} />
 
-      <View style={styles.chip}>
-        <Text style={styles.chipText}>
-          {done
-            ? 'The keep is yours.'
-            : carryTotal >= CARRY_MAX
-              ? `Back is full — dump at the storehouse.`
-              : mineId
-                ? 'Mining gold!'
-                : carryingWood || carryingCoins
-                  ? `Carrying ${carryTotal}/${CARRY_MAX} — dump at the storehouse.`
-                  : chopId
-                    ? 'Chop! Chop!'
-                    : drops.length
-                      ? 'Walk over the coins to pick them up.'
-                      : wave
-                        ? `Horde ${Math.min(wave, hordeCap)}/${hordeCap} — shoo the trolls.`
-                        : !keepGate.ok
-                          ? keepGate.message
-                          : ringLevel
-                            ? keepGate.message
-                            : 'Tap a gold square to plant a tower.'}
-        </Text>
-      </View>
+      <BuildGuide plan={goal} hint={hint} onPress={() => goal && setSelected(goal.site)} />
 
-      {wave ? (
-        <View style={styles.hunt}>
-          <Text style={styles.huntText}>{`${Math.min(wave, hordeCap)}/${hordeCap}`}</Text>
+      {pointer ? (
+        <View style={[styles.pointer, { left: pointer.x - 22, top: pointer.y - 22 }]}>
+          <Text style={[styles.pointerGlyph, { transform: [{ rotate: `${pointer.deg}deg` }] }]}>➜</Text>
         </View>
       ) : null}
 
@@ -1754,11 +1661,8 @@ export function KeepField() {
               }}
               style={[styles.avatarBtn, active && styles.avatarOn]}
             >
-              <HeroPortrait id={h.id} size={56} selected={active} dimmed={false} />
+              <HeroPortrait id={h.id} size={42} selected={active} dimmed={false} />
               {locked ? <View style={styles.avatarLockBadge} pointerEvents="none" /> : null}
-              <Text style={[styles.avatarTag, locked && styles.avatarTagLock]} numberOfLines={1}>
-                {h.race === 'Fairy' ? 'Fairy' : h.role}
-              </Text>
             </Pressable>
           );
         })}
@@ -1783,9 +1687,9 @@ export function KeepField() {
       </View>
 
       <Pressable style={styles.action} onPress={doAction}>
-        <Text style={styles.actionGlyph}>{mineId ? '🪙' : chopId ? '🪓' : WEAPON[avatar]}</Text>
+        <Text style={styles.actionGlyph}>{mineId ? '🪙' : chopId ? '🪓' : canDump ? '📦' : beside ? '🔨' : WEAPON[avatar]}</Text>
         <Text style={styles.actionLabel}>
-          {mineId ? 'Mine' : chopId ? 'Chop' : carryingWood || carryingCoins ? 'Dump' : 'Action'}
+          {mineId ? 'Mine' : chopId ? 'Chop' : canDump ? 'Dump' : beside ? (beside.level ? 'Upgrade' : 'Build') : 'Action'}
         </Text>
       </Pressable>
 
@@ -1802,35 +1706,20 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(40, 70, 50, 0.55)',
   },
-  chip: {
+  pointer: {
     position: 'absolute',
-    left: 12,
-    right: 96,
-    top: 8,
-    backgroundColor: colors.panel,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    zIndex: 8,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.gold,
+    borderWidth: 3,
+    borderColor: colors.cream,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 11,
     pointerEvents: 'none',
   },
-  chipText: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 14,
-    color: colors.ink,
-    textAlign: 'center',
-  },
-  hunt: {
-    position: 'absolute',
-    right: 12,
-    top: 8,
-    backgroundColor: colors.panel,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    zIndex: 8,
-  },
-  huntText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
+  pointerGlyph: { fontSize: 22, lineHeight: 26, color: colors.ink },
   mist: {
     position: 'absolute',
     left: 0,
@@ -1853,48 +1742,30 @@ const styles = StyleSheet.create({
   flag: { fontSize: 28 },
   charge: { position: 'absolute', top: -10, fontSize: 12 },
   needStar: { position: 'absolute', top: -8, fontSize: 14, opacity: 0.7 },
-  plot: {
+  towerHold: { position: 'absolute', width: 0, height: 0, zIndex: 4 },
+  store: { position: 'absolute', alignItems: 'center' },
+  storeTag: {
     position: 'absolute',
-    width: 72,
-    height: 72,
-    borderWidth: 2,
-    borderColor: colors.gold,
-    backgroundColor: 'rgba(242, 193, 78, 0.16)',
-    borderRadius: 10,
-  },
-  plotCost: {
+    top: '88%',
     fontFamily: fonts.bodyBold,
     fontSize: 11,
     color: colors.ink,
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  fundTag: {
-    position: 'absolute',
-    bottom: -14,
-    fontFamily: fonts.bodyBold,
-    fontSize: 10,
-    color: colors.inkSoft,
     backgroundColor: colors.cream,
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 1,
-    borderRadius: 8,
+    borderRadius: 9,
     overflow: 'hidden',
   },
-  pad: {
-    position: 'absolute',
-    width: 48,
-    height: 36,
-    marginLeft: -24,
-    marginTop: -18,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(255, 248, 232, 0.55)',
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 248, 232, 0.12)',
+  collectTag: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 11,
+    color: colors.white,
+    backgroundColor: colors.meadowDeep,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    borderRadius: 9,
+    overflow: 'hidden',
   },
-  padLabel: { fontSize: 16 },
-  spotTag: { position: 'absolute', bottom: -6, fontSize: 14 },
   courtPad: {
     position: 'absolute',
     bottom: 4,
@@ -2011,9 +1882,9 @@ const styles = StyleSheet.create({
     color: colors.ink,
     marginLeft: -28,
   },
-  avatars: { position: 'absolute', right: 10, top: 86, gap: 10, zIndex: 12, alignItems: 'center' },
+  avatars: { position: 'absolute', right: 12, top: 74, flexDirection: 'row', gap: 6, zIndex: 12 },
   avatarBtn: {
-    width: 56,
+    width: 42,
     alignItems: 'center',
     gap: 2,
     position: 'relative',
@@ -2024,33 +1895,20 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 56,
-    borderRadius: 16,
+    height: 42,
+    borderRadius: 12,
     backgroundColor: 'rgba(43, 58, 66, 0.28)',
     borderWidth: 2,
     borderColor: 'rgba(255, 248, 232, 0.55)',
     borderStyle: 'dashed',
   },
-  avatarTag: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 10,
-    color: colors.ink,
-    backgroundColor: colors.cream,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
-    overflow: 'hidden',
-    maxWidth: 64,
-    textAlign: 'center',
-  },
-  avatarTagLock: { opacity: 0.55 },
   homeBtn: {
     position: 'absolute',
     left: 12,
-    top: 86,
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+    top: 74,
+    width: 56,
+    height: 42,
+    borderRadius: 14,
     backgroundColor: colors.cream,
     borderWidth: 2,
     borderColor: colors.border,

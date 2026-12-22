@@ -12,6 +12,7 @@ import {
   wallRankFrom,
 } from '../game/keep';
 import { CARRY_MAX, FORT_NAMES, MINES, TOWER_COST } from '../game/world';
+import { buildPlan, shortText } from '../game/build';
 import { canAfford, collectYield, gain, pay, scaleCost } from '../game/economy';
 import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
 
@@ -163,7 +164,7 @@ function syncFort(towerLevels: number[], buildingLevels: Record<BuildingId, numb
 }
 
 function keepGrewMessage(level: number): string {
-  return `The hut grew to lv ${level}! Tap the towers to rank them again.`;
+  return `The hut grew to level ${level}! Now the towers can grow too.`;
 }
 
 function applyTowerFund(
@@ -200,17 +201,17 @@ function applyTowerFund(
     const built = towerLevels.filter((n) => n > 0).length;
     fortLevel = nowWalls;
     if (prevLv === 0 && nowWalls < 1) {
-      message = `Tower planted. ${4 - built} more corners for the wood wall.`;
+      message = `Tower built! ${4 - built} more to raise the wall.`;
     } else if (nowWalls > prevWalls) {
       wallHp = fullWallHp(nowWalls);
       message =
         nowWalls === 1
           ? 'All four towers are up — a wood wall rings the fort!'
-          : `All four towers match — the wall is ${FORT_NAMES[nowWalls]} now. Tap the hut to grow it.`;
+          : `All four towers match, so the wall is ${FORT_NAMES[nowWalls]} now!`;
     } else {
       const lag = towerLevels.filter((n) => n < grow.next).length;
       message = lag
-        ? `Tower is ${FORT_NAMES[grow.next]}. Rank the other ${lag} so the wall can rise.`
+        ? `This tower is ${FORT_NAMES[grow.next]} now! ${lag} more to upgrade the wall.`
         : `Tower is ${FORT_NAMES[grow.next]}.`;
     }
   }
@@ -275,7 +276,7 @@ export const useKidsStore = create<KidsState>()(
         const level = state.buildingLevels[id] ?? 0;
         if (level >= def.maxLevel) return { ok: false, message: 'Already maxed!' };
         if ((state.buildingLevels.castle ?? 1) < def.unlockCastle && id !== 'castle') {
-          return { ok: false, message: `Need Castle ${def.unlockCastle} first.` };
+          return { ok: false, message: `Grow the Camp Hut to level ${def.unlockCastle} first.` };
         }
         if (id === 'castle') {
           const gate = keepCanGrow(state);
@@ -286,7 +287,10 @@ export const useKidsStore = create<KidsState>()(
         }
         const discount = (state.buildingLevels.workshop ?? 0) * 0.08;
         const cost = scaleCost(def.baseCost, Math.max(1, level + 1), discount);
-        if (!canAfford(state.resources, cost)) {
+        const needW = cost.wood ?? 0;
+        const needC = cost.coins ?? 0;
+        const paid = pullLoot(state, needW, needC);
+        if (paid.takeW < needW || paid.takeC < needC) {
           return { ok: false, message: 'Need more wood or coins.' };
         }
         const nextLevel = level + 1;
@@ -301,9 +305,13 @@ export const useKidsStore = create<KidsState>()(
                 : `The palisade grows taller (lv ${nextLevel})!`
               : id === 'castle'
                 ? keepGrewMessage(nextLevel)
-                : `${def.name} is now level ${nextLevel} — it grew!`;
+                : nextLevel === 1
+                  ? `The ${def.name} is built!`
+                  : `The ${def.name} is now level ${nextLevel}!`;
         set({
-          resources: pay(state.resources, cost),
+          carryingWood: state.carryingWood - paid.takeCarryW,
+          carryingCoins: state.carryingCoins - paid.takeCarryC,
+          resources: pay(state.resources, { wood: paid.takeBankW, coins: paid.takeBankC }),
           buildingLevels: { ...state.buildingLevels, [id]: nextLevel },
           buildingHp: { ...state.buildingHp, [id]: maxBuildingHp(id, nextLevel) },
           lastMessage,
@@ -543,10 +551,8 @@ export const useKidsStore = create<KidsState>()(
           Math.max(0, needW - fund.wood),
           Math.max(0, needC - fund.coins)
         );
-        if (!pulled.takeW && !pulled.takeC) {
-          const message = `Corner ${i + 1} needs 🪵 ${fund.wood}/${needW} · 🪙 ${fund.coins}/${needC}`;
-          set({ lastMessage: message });
-          return { ok: false, message };
+        if (fund.wood + pulled.takeW < needW || fund.coins + pulled.takeC < needC) {
+          return { ok: false, message: `Need ${shortText(buildPlan(state, `tower-${i}`))}.` };
         }
         const result = applyTowerFund(state, i, pulled.takeW, pulled.takeC);
         if (!result.ok || !result.patch) {

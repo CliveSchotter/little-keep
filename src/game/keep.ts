@@ -56,8 +56,8 @@ export function towerCanGrow(
       cap,
       message:
         lv === 0
-          ? 'Tap a gold square to plant this tower.'
-          : `Upgrade the keep first. Then this tower can grow past ${FORT_NAMES[lv]}.`,
+          ? 'Tap an empty corner to build a tower.'
+          : `Upgrade the Camp Hut first. Then this tower can grow past ${FORT_NAMES[lv]}.`,
     };
   }
   return { ok: true, next: lv + 1, cap, message: '' };
@@ -80,7 +80,7 @@ export function keepCanGrow(state: KeepSnap): {
       have: built,
       need: 4,
       rank,
-      message: `Find all four towers first (${built}/4). Walls go up when every corner is planted.`,
+      message: `Build a tower on all four corners first (${built} of 4 done).`,
     };
   }
   if (walls < rank) {
@@ -90,7 +90,7 @@ export function keepCanGrow(state: KeepSnap): {
       have,
       need: 4,
       rank,
-      message: `Upgrade the towers again (${have}/4 at hut ${rank}). Then the hut can grow.`,
+      message: `Upgrade all four towers to ${FORT_NAMES[Math.min(rank, TOWER_MAX_RANK)]} first (${have} of 4 done).`,
     };
   }
   return {
@@ -98,7 +98,7 @@ export function keepCanGrow(state: KeepSnap): {
     have: 4,
     need: 4,
     rank,
-    message: 'Walls are up. Tap the hut to grow it.',
+    message: 'The hut is ready to grow.',
   };
 }
 

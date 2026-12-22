@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { campaignComplete, currentLevel } from '../game/progress';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
+import { CostIcon } from './CostRow';
 
 export function TopBar() {
   const resources = useKidsStore((s) => s.resources);
@@ -23,14 +24,20 @@ export function TopBar() {
       </Text>
       <View style={styles.row}>
         <Text style={styles.pill}>🍎 {Math.floor(resources.food)}</Text>
-        <Text style={styles.pill}>
-          🪵 {Math.floor(resources.wood)}
-          {carryingWood ? `+${carryingWood}` : ''}
-        </Text>
-        <Text style={styles.pill}>
-          🪙 {Math.floor(resources.coins ?? 0)}
-          {carryingCoins ? `+${carryingCoins}` : ''}
-        </Text>
+        <View style={[styles.pill, styles.iconPill]}>
+          <CostIcon kind="wood" />
+          <Text style={styles.pillText}>
+            {Math.floor(resources.wood)}
+            {carryingWood ? `+${carryingWood}` : ''}
+          </Text>
+        </View>
+        <View style={[styles.pill, styles.iconPill]}>
+          <CostIcon kind="coins" />
+          <Text style={styles.pillText}>
+            {Math.floor(resources.coins ?? 0)}
+            {carryingCoins ? `+${carryingCoins}` : ''}
+          </Text>
+        </View>
         <Text style={styles.pill}>⭐ {Math.floor(resources.stars)}</Text>
       </View>
     </View>
@@ -65,4 +72,6 @@ const styles = StyleSheet.create({
     color: colors.ink,
     overflow: 'hidden',
   },
+  iconPill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pillText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
 });

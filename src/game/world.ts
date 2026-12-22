@@ -45,7 +45,7 @@ export const PLOTS = {
   farm: { x: 41.4, y: 51.4, w: 6.4, h: 6.4 },
   hut: { x: 50, y: 49.2, w: 9.2, h: 9.2 },
   shed: { x: 58.6, y: 51.4, w: 6.4, h: 6.4 },
-  store: { x: 50, y: 57.4, w: 4.2, h: 4.2 },
+  store: { x: 50, y: 57.4, w: 5.6, h: 5.6 },
   flag: { x: 50, y: 61.2, w: 3.6, h: 3.6 },
   wall: { x: 46, y: 43.5, w: 4, h: 4 },
 } as const;

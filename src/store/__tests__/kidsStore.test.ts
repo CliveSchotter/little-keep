@@ -60,6 +60,30 @@ describe('playing', () => {
     expect(useKidsStore.getState().repair('castle')).toMatchObject({ ok: false, done: false });
   });
 
+  it('pays for a building from your back first, then the storehouse', () => {
+    useKidsStore.setState((s) => ({
+      carryingWood: 5,
+      carryingCoins: 4,
+      resources: { ...s.resources, wood: 10, coins: 3 },
+    }));
+    expect(useKidsStore.getState().upgrade('farm').ok).toBe(true);
+    const state = useKidsStore.getState();
+    expect(state.buildingLevels.farm).toBe(1);
+    expect([state.carryingWood, state.carryingCoins]).toEqual([0, 0]);
+    expect([state.resources.wood, state.resources.coins]).toEqual([7, 3]);
+  });
+
+  it('builds a tower only when there is enough, and takes nothing before that', () => {
+    useKidsStore.setState((s) => ({ carryingWood: 5, resources: { ...s.resources, wood: 4, coins: 6 } }));
+    expect(useKidsStore.getState().feedTower(2)).toEqual({ ok: false, message: 'Need 2 more coins.' });
+    expect(useKidsStore.getState().carryingWood).toBe(5);
+    useKidsStore.setState({ carryingCoins: 2 });
+    expect(useKidsStore.getState().feedTower(2).ok).toBe(true);
+    const state = useKidsStore.getState();
+    expect(state.towerLevels).toEqual([0, 0, 1, 0]);
+    expect([state.resources.wood, state.resources.coins]).toEqual([1, 0]);
+  });
+
   it('collects exactly what the farm says it will', () => {
     useKidsStore.setState((s) => ({ buildingLevels: { ...s.buildingLevels, farm: 1 } }));
     const before = useKidsStore.getState();
