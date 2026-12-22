@@ -126,6 +126,7 @@ const MINE_COVER: TreeDef[] = [
   { id: 'cover-n2', ...localToWorld(1, 0, 0.45, 0.47), wood: 4, tile: cellKey(1, 0) },
 ].map((t) => ({ id: t.id, x: t.x, y: t.y, wood: t.wood, tile: t.tile }));
 
+/** The big pines. `FOREST` adds the smaller ones around them; every pine there can be chopped. */
 export const TREES: TreeDef[] = [...FOREST_TREES, ...MINE_COVER];
 
 /** One gold vein, hidden under the north-woods cluster. */
@@ -164,6 +165,8 @@ export const TROLL_AGGRO = 18;
 export const TROLL_SPEED = 11;
 export const HORDE_SPEED = 4.5;
 export const CHOP_REACH = 5.2;
+/** A small pine is only cut on the walk when its trunk is this close to the path. */
+export const PATH_REACH = 1.6;
 export const HUT_REACH = 7;
 /** Total wood + coins that can sit on your back before you must dump. */
 export const CARRY_MAX = 20;
@@ -175,21 +178,6 @@ export const FLY_MS = 420;
 
 export function distPct(ax: number, ay: number, bx: number, by: number) {
   return Math.hypot(ax - bx, ay - by);
-}
-
-/** The closest tree still standing within reach, so the hero always chops the one beside them. */
-export function nearestTree(x: number, y: number, reach: number, chopped: Record<string, boolean>): TreeDef | undefined {
-  let best: TreeDef | undefined;
-  let near = reach;
-  for (const t of TREES) {
-    if (chopped[t.id]) continue;
-    const d = distPct(x, y, t.x, t.y);
-    if (d <= near) {
-      near = d;
-      best = t;
-    }
-  }
-  return best;
 }
 
 export function spawnEdge(wave: number): { x: number; y: number } {
