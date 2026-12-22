@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from 'react';
-import { Animated, Easing, Image, type ImageSourcePropType, Text, View } from 'react-native';
-import { TREELINE, type ForestPine } from '../game/forest';
-import { MAP, cellKey } from '../game/world';
+import { Animated, Easing, Image, type ImageSourcePropType, View } from 'react-native';
+import { type ForestPine } from '../game/forest';
+import { MAP } from '../game/world';
 import { colors } from '../theme/theme';
 
 const PINE_ART = [
@@ -11,9 +11,8 @@ const PINE_ART = [
 ] as ImageSourcePropType[];
 const STUMP_ART = require('../../assets/game/pine-stump.png') as ImageSourcePropType;
 
+/** Shows for a moment while the ground loads. */
 export const FOREST_FLOOR = '#35774A';
-/** FOREST_FLOOR with the unexplored fog already mixed in. */
-const FOREST_FLOOR_FOGGED = '#2E583D';
 
 const PINE_W = 72;
 const PINE_H = 128;
@@ -120,7 +119,6 @@ export const Pine = memo(function Pine({ pine, worldW, chopped, faded, tilt, aim
         style={{ width: w, height: h, transform: [{ scaleX: pine.flip ? -1 : 1 }, { rotate: `${tilt}deg` }] }}
         resizeMode="contain"
       />
-      {tilt ? <Text style={{ position: 'absolute', left: w / 2 - 14, bottom: h * 0.1, fontSize: 28 }}>🪓</Text> : null}
     </View>
   );
 });
@@ -164,29 +162,6 @@ export function FallingPine({ pine, worldW, away }: { pine: ForestPine; worldW: 
     </Animated.View>
   );
 }
-
-export const Treeline = memo(function Treeline({ worldW, revealed }: { worldW: number; revealed: Set<string> }) {
-  if (worldW <= 0) return null;
-  return TREELINE.map((bush, i) => {
-    const size = (bush.size / 100) * worldW;
-    return (
-      <View
-        key={`edge-${i}`}
-        style={{
-          position: 'absolute',
-          left: `${bush.x}%`,
-          top: `${bush.y}%`,
-          width: size,
-          height: size,
-          marginLeft: -size / 2,
-          marginTop: -size / 2,
-          borderRadius: size / 2,
-          backgroundColor: revealed.has(cellKey(bush.tile.c, bush.tile.r)) ? FOREST_FLOOR : FOREST_FLOOR_FOGGED,
-        }}
-      />
-    );
-  });
-});
 
 /** Pines whose art touches the screen, with a margin so none pop in while walking. */
 export function pineInView(

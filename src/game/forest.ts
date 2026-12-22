@@ -1,4 +1,4 @@
-import { CAMP_COL, CAMP_ROW, CHOP_REACH, MAP, MINES, PATH_REACH, TREES, distPct, tileOrigin } from './world';
+import { CAMP_COL, CAMP_ROW, CHOP_REACH, MINES, PATH_REACH, TREES, distPct, tileOrigin } from './world';
 
 /**
  * Every pine in the forest. All of them can be chopped, one tree per chop.
@@ -126,19 +126,3 @@ export function treeOnWalk(x: number, y: number, dx: number, dy: number, chopped
     return (p.x - x) * dx + (p.y - y) * dy > 0 ? PATH_REACH : -1;
   });
 }
-
-export type TreelineBush = { x: number; y: number; size: number; tile: { c: number; r: number } };
-
-/** Round bushes over the camp's straight tile edge, so the woods end in a ragged line. */
-export const TREELINE: TreelineBush[] = Array.from({ length: 4 }, (_, side) => {
-  const n = 13;
-  const span = 100 / MAP;
-  return Array.from({ length: n }, (__, i): TreelineBush => {
-    const along = ((i + (noise(i, side, 7) - 0.5) * 0.5) / (n - 1)) * span;
-    const size = 3 + noise(i, side, 8) * 2.2;
-    if (side === 0) return { x: camp.x + along, y: camp.y, size, tile: { c: CAMP_COL, r: CAMP_ROW - 1 } };
-    if (side === 1) return { x: camp.x + along, y: campEnd.y, size, tile: { c: CAMP_COL, r: CAMP_ROW + 1 } };
-    if (side === 2) return { x: camp.x, y: camp.y + along, size, tile: { c: CAMP_COL - 1, r: CAMP_ROW } };
-    return { x: campEnd.x, y: camp.y + along, size, tile: { c: CAMP_COL + 1, r: CAMP_ROW } };
-  });
-}).flat();

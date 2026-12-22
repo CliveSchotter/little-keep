@@ -12,7 +12,6 @@ import {
   View,
 } from 'react-native';
 import { HEROES } from '../data/catalog';
-import { HERO_ART } from '../data/heroArt';
 import type { BuildingId, HeroId } from '../data/types';
 import { STORE_ART } from '../data/buildingArt';
 import { CAMP_SITES, TOWER_SITES, buildPlan, findText, nextBuild, type BuildPlan, type BuildSite } from '../game/build';
@@ -57,15 +56,16 @@ import {
   spawnEdge,
   startRevealed,
   tileOf,
-  tileOrigin,
   walkSpeed,
 } from '../game/world';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
+import { Arrow, Sprite, Troll } from './Actor';
 import { BuildGuide } from './BuildGuide';
 import { BuildSpot } from './BuildSpot';
 import { FieldSheet, type FieldTarget } from './FieldSheet';
-import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, Treeline, pineHides, pineInView, pineTapped } from './Forest';
+import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTapped } from './Forest';
+import { Ground } from './Ground';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 
@@ -80,8 +80,6 @@ function postArt(lv: number): ImageSourcePropType {
   return POST_WOOD;
 }
 const MINE_ART = require('../../assets/game/mine.png') as ImageSourcePropType;
-const TROLL_ART = require('../../assets/game/troll.png') as ImageSourcePropType;
-const PIP_CHOP = require('../../assets/game/pip-chop.png') as ImageSourcePropType;
 
 const TILE_SCALE = 1.12;
 const COLLECT_WAIT_MS = 4000;
@@ -121,6 +119,9 @@ const WEAPON: Record<HeroId, string> = {
   blink: '✨',
   nana: '💖',
 };
+const STRIKE_MS = 360;
+/** One step cycle with an empty back. A load slows the feet as well as the pace. */
+const STEP_MS = 440;
 const HIT_MS: Record<HeroId, number> = { pip: 400, mira: 520, blink: 460, nana: 600 };
 
 type Drop = { id: string; x: number; y: number; kind: 'coin' | 'wood'; n: number };
@@ -265,6 +266,7 @@ export function KeepField() {
   const [avatar, setAvatar] = useState<HeroId>('pip');
   const [walking, setWalking] = useState(false);
   const [face, setFace] = useState(1);
+  const [struckAt, setStruckAt] = useState(0);
   const [chopped, setChopped] = useState<Record<string, boolean>>(() =>
     Object.fromEntries((useKidsStore.getState().choppedTrees ?? []).map((id) => [id, true]))
   );
@@ -295,7 +297,6 @@ export function KeepField() {
   const [camXY, setCamXY] = useState({ x: 0, y: 0 });
   const camNow = useRef({ x: 0, y: 0 });
   const dragged = useRef(false);
-  const bob = useRef(new Animated.Value(0)).current;
   const partyAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const posRef = useRef({ x: CAMP.x, y: CAMP.y });
   const stickRef = useRef({ x: 0, y: 0 });
@@ -429,22 +430,6 @@ export function KeepField() {
     const t = setTimeout(() => setShot(null), 320);
     return () => clearTimeout(t);
   }, [shot]);
-
-  useEffect(() => {
-    if (!walking && !chopId && !mineId) {
-      bob.setValue(0);
-      return;
-    }
-    const busy = Boolean(chopId || mineId);
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(bob, { toValue: 1, duration: busy ? 90 : 220, useNativeDriver: false }),
-        Animated.timing(bob, { toValue: 0, duration: busy ? 90 : 220, useNativeDriver: false }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [bob, walking, chopId, mineId]);
 
   useEffect(() => {
     syncAvatar(world, box);
@@ -727,7 +712,10 @@ export function KeepField() {
           }
           return { ...f, hp };
         });
-        setShot({ x0: p.x, y0: p.y, x1: inRange.x, y1: inRange.y, key: nowTick });
+        setStruckAt(nowTick);
+        if (mag <= 0.15) setFace(inRange.x >= p.x ? 1 : -1);
+        // The knight's sword does its own reaching; the others send something across.
+        if (who !== 'pip') setShot({ x0: p.x, y0: p.y, x1: inRange.x, y1: inRange.y, key: nowTick, arrow: who === 'mira' });
       }
 
       const tid = inRange && inRange.hp > 0 ? inRange.id : nearest !== null && nearest.hp > 0 ? nearest.id : null;
@@ -1165,12 +1153,14 @@ export function KeepField() {
     []
   );
 
-  const bobY = bob.interpolate({ inputRange: [0, 1], outputRange: [0, chopId || mineId ? -10 : -7] });
-  const bobR = bob.interpolate({ inputRange: [0, 1], outputRange: ['-12deg', '12deg'] });
   const shotU = shot ? Math.min(1, (now - shot.key) / 280) : 0;
   const shotX = shot ? shot.x0 + (shot.x1 - shot.x0) * shotU : 0;
   const shotY = shot ? shot.y0 + (shot.y1 - shot.y0) * shotU : 0;
   const shotDeg = shot ? (Math.atan2(shot.y1 - shot.y0, shot.x1 - shot.x0) * 180) / Math.PI : 0;
+  const working = Boolean(chopId || mineId);
+  const striking = !working && now - struckAt < STRIKE_MS;
+  const heroAction = working ? 'chop' : striking ? 'attack' : walking ? 'walk' : 'idle';
+  const heroCycle = { chop: SMALL_CHOP_MS, attack: STRIKE_MS, walk: STEP_MS * (1 + 0.5 * Math.min(1, carryTotal / CARRY_MAX)), idle: 1900 }[heroAction];
   const hero = posRef.current;
   const feetY = hero.y + (world.h > 0 ? (HERO_FEET / world.h) * 100 : 0);
   const pinesShown = world.w > 0 ? FOREST.filter((p) => pineInView(p, camXY, box, world)) : [];
@@ -1236,40 +1226,7 @@ export function KeepField() {
     >
       <View style={styles.viewport} {...panResponder.panHandlers}>
         <View style={[styles.world, { width: world.w, height: world.h, left: camXY.x, top: camXY.y }]}>
-          {Array.from({ length: MAP }, (_, r) =>
-            Array.from({ length: MAP }, (_, c) => {
-              const origin = tileOrigin(c, r);
-              const isCamp = c === 1 && r === 1;
-              const seen = revealedSet.has(cellKey(c, r));
-              return (
-                <View
-                  key={cellKey(c, r)}
-                  style={{
-                    position: 'absolute',
-                    left: `${origin.x}%`,
-                    top: `${origin.y}%`,
-                    width: `${100 / MAP}%`,
-                    height: `${100 / MAP}%`,
-                    overflow: 'hidden',
-                  }}
-                >
-                  {isCamp ? (
-                    <LinearGradient
-                      colors={['#8FCB7A', '#6FBF73', '#5AAA62']}
-                      start={{ x: 0.5, y: 0 }}
-                      end={{ x: 0.5, y: 1 }}
-                      style={StyleSheet.absoluteFill}
-                    />
-                  ) : (
-                    <View style={[StyleSheet.absoluteFill, { backgroundColor: FOREST_FLOOR }]} />
-                  )}
-                  {!seen ? <View style={styles.tileFog} /> : null}
-                </View>
-              );
-            })
-          )}
-
-          <Treeline worldW={world.w} revealed={revealedSet} />
+          <Ground worldW={world.w} revealed={revealedSet} />
 
           {wallRuns
             .filter((run) => (wallHp[run.edge] ?? 1) > 0)
@@ -1450,7 +1407,7 @@ export function KeepField() {
                 }}
               >
                 <View style={styles.courtPad} />
-                <Image source={HERO_ART[pad.id]} style={styles.courtArt} resizeMode="contain" />
+                <Sprite who={pad.id} action="idle" size={48} cycleMs={1900} />
                 <Text style={styles.courtTag} numberOfLines={1}>
                   {hero?.name ?? pad.id}
                 </Text>
@@ -1483,36 +1440,8 @@ export function KeepField() {
             </View>
           ))}
 
-          {alive.map((e) => (
-            <View
-              key={e.id}
-              style={{
-                position: 'absolute',
-                left: `${e.x}%`,
-                top: `${e.y}%`,
-                width: TROLL_SIZE,
-                height: TROLL_SIZE,
-                marginLeft: -TROLL_SIZE / 2,
-                marginTop: -TROLL_SIZE / 2,
-                alignItems: 'center',
-              }}
-            >
-              {targetId === e.id ? <View style={styles.agro} /> : null}
-              <Image source={TROLL_ART} style={{ width: TROLL_SIZE, height: TROLL_SIZE }} resizeMode="contain" />
-              {e.hp < e.max ? (
-                <View style={styles.hpTrack}>
-                  <View
-                    style={[
-                      styles.hpFill,
-                      {
-                        width: `${(e.hp / e.max) * 100}%`,
-                        backgroundColor: e.hp / e.max < 0.35 ? colors.coral : colors.gold,
-                      },
-                    ]}
-                  />
-                </View>
-              ) : null}
-            </View>
+          {foes.map((e) => (
+            <Troll key={e.id} foe={e} size={TROLL_SIZE} targeted={targetId === e.id} />
           ))}
 
           <Animated.View
@@ -1542,8 +1471,7 @@ export function KeepField() {
               {
                 transform: [
                   { translateX: Animated.add(partyAnim.x, -HERO_SIZE / 2) },
-                  { translateY: Animated.add(Animated.add(partyAnim.y, -HERO_SIZE / 2), bobY) },
-                  ...(chopId ? [{ rotate: bobR }] : []),
+                  { translateY: Animated.add(partyAnim.y, -HERO_SIZE / 2) },
                 ],
               },
             ]}
@@ -1568,7 +1496,7 @@ export function KeepField() {
                 style={[
                   styles.stack,
                   {
-                    left: face > 0 ? 42 : -14,
+                    left: visWood > 0 ? (face > 0 ? -32 : 64) : face > 0 ? -12 : 44,
                     transform: [{ translateX: walking || chopId || mineId ? (now % 180 < 90 ? -2 : 2) : 0 }],
                   },
                 ]}
@@ -1578,12 +1506,17 @@ export function KeepField() {
                 ))}
               </View>
             ) : null}
-            <Image
-              source={chopId && avatar === 'pip' ? PIP_CHOP : HERO_ART[avatar]}
-              style={[styles.heroArt, { transform: [{ scaleX: face }] }]}
-              resizeMode="contain"
-            />
-            {chopId ? <Text style={styles.chopFx}>🪓</Text> : mineId ? <Text style={styles.chopFx}>🪙</Text> : null}
+            <View style={styles.heroArt}>
+              <Sprite
+                who={avatar}
+                action={heroAction}
+                size={HERO_SIZE}
+                dir={face}
+                cycleMs={heroCycle}
+                take={striking ? struckAt : 0}
+              />
+            </View>
+            {mineId ? <Text style={styles.chopFx}>🪙</Text> : null}
           </Animated.View>
 
           {pinesFront.map(renderPine)}
@@ -1592,18 +1525,11 @@ export function KeepField() {
           ) : null}
 
           {shot ? (
-            <Text
-              style={[
-                styles.shot,
-                {
-                  left: `${shotX}%`,
-                  top: `${shotY}%`,
-                  transform: [{ rotate: `${shotDeg}deg` }],
-                },
-              ]}
+            <View
+              style={[styles.shot, { left: `${shotX}%`, top: `${shotY}%`, transform: [{ rotate: `${shot.arrow ? shotDeg : 0}deg` }] }]}
             >
-              {shot.arrow ? '🏹' : WEAPON[avatar]}
-            </Text>
+              {shot.arrow ? <Arrow /> : <Text style={styles.shotGlyph}>{WEAPON[avatar]}</Text>}
+            </View>
           ) : null}
           {flies.map((f) => {
             const u = Math.min(1, (now - f.t0) / FLY_MS);
@@ -1710,11 +1636,7 @@ export function KeepField() {
 const styles = StyleSheet.create({
   fieldBox: { flex: 1, backgroundColor: colors.meadowDeep },
   viewport: { flex: 1, overflow: 'hidden' },
-  world: { position: 'absolute', pointerEvents: 'none' },
-  tileFog: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(40, 70, 50, 0.55)',
-  },
+  world: { position: 'absolute', pointerEvents: 'none', backgroundColor: FOREST_FLOOR },
   pointer: {
     position: 'absolute',
     width: 44,
@@ -1786,7 +1708,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 248, 232, 0.7)',
     backgroundColor: 'rgba(255, 248, 232, 0.2)',
   },
-  courtArt: { width: 48, height: 48, opacity: 0.92 },
   courtTag: {
     marginTop: -2,
     fontFamily: fonts.bodyBold,
@@ -1798,25 +1719,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     overflow: 'hidden',
   },
-  agro: {
-    position: 'absolute',
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: 'rgba(242, 193, 78, 0.22)',
-    borderWidth: 2,
-    borderColor: colors.gold,
-    top: -6,
-  },
-  hpTrack: {
-    width: 28,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(43, 58, 66, 0.28)',
-    overflow: 'hidden',
-    marginTop: -4,
-  },
-  hpFill: { height: 5, borderRadius: 3 },
   bHpTrack: {
     width: 36,
     height: 5,
@@ -1882,7 +1784,8 @@ const styles = StyleSheet.create({
     borderColor: '#4A2E16',
   },
   chopFx: { position: 'absolute', right: -8, top: -6, fontSize: 20 },
-  shot: { position: 'absolute', fontSize: 28, marginLeft: -14, marginTop: -20 },
+  shot: { position: 'absolute', width: 40, height: 40, marginLeft: -20, marginTop: -26, alignItems: 'center', justifyContent: 'center' },
+  shotGlyph: { fontSize: 26 },
   float: {
     position: 'absolute',
     zIndex: 6,
