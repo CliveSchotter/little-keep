@@ -1,14 +1,15 @@
-import { CAMP_COL, CAMP_ROW, MAP, MINES, TREES, distPct, tileOrigin } from './world';
+import { CAMP_COL, CAMP_ROW, CHOP_REACH, MAP, MINES, PATH_REACH, TREES, distPct, tileOrigin } from './world';
 
 /**
- * The look of the forest. `TREES` stays the only list you can chop, one tree per chop.
- * The extra pines are backdrop: smaller, darker, and they never fall.
+ * Every pine in the forest. All of them can be chopped, one tree per chop.
+ * The big bright ones are `TREES`; the smaller ones between them fall faster and give less wood.
  */
 export type PineLook = 0 | 1 | 2;
 export type ForestPine = {
   id: string;
-  /** One of `TREES`: it can be chopped and leaves a stump. */
+  /** One of `TREES`: a big pine. */
   main: boolean;
+  wood: number;
   x: number;
   y: number;
   scale: number;
@@ -16,10 +17,11 @@ export type ForestPine = {
   look: PineLook;
 };
 
+const SMALL_WOOD = 1;
 const STEP_X = 3.5;
 const STEP_Y = 2.7;
 const TRUNK_GAP = 2.3;
-/** No backdrop pine stands right in front of a tree you can chop, or it would hide it. */
+/** No small pine stands right in front of a big one, or it would hide it. */
 const FRONT_X = 2;
 const FRONT_Y = 4.6;
 
@@ -56,6 +58,7 @@ function buildForest(): ForestPine[] {
   const pines: ForestPine[] = TREES.map((t, i) => ({
     id: t.id,
     main: true,
+    wood: t.wood,
     x: t.x,
     y: t.y,
     scale: 1.14,
@@ -73,6 +76,7 @@ function buildForest(): ForestPine[] {
       pines.push({
         id: `g${r}-${c}`,
         main: false,
+        wood: SMALL_WOOD,
         x,
         y,
         scale: 0.66 + noise(c, r, 3) * 0.3,
@@ -86,6 +90,42 @@ function buildForest(): ForestPine[] {
 
 /** Back to front, ready to paint in order. */
 export const FOREST: ForestPine[] = buildForest();
+
+const BY_ID = new Map(FOREST.map((p) => [p.id, p]));
+
+export function pineById(id: string): ForestPine | undefined {
+  return BY_ID.get(id);
+}
+
+function nearest(x: number, y: number, chopped: Record<string, boolean>, reachOf: (p: ForestPine) => number) {
+  let best: ForestPine | undefined;
+  let near = Infinity;
+  for (const p of FOREST) {
+    if (chopped[p.id]) continue;
+    const d = distPct(x, y, p.x, p.y);
+    if (d <= reachOf(p) && d < near) {
+      near = d;
+      best = p;
+    }
+  }
+  return best;
+}
+
+/** The closest pine still standing within reach, big or small. */
+export function nearestTree(x: number, y: number, reach: number, chopped: Record<string, boolean>) {
+  return nearest(x, y, chopped, () => reach);
+}
+
+/**
+ * What the hero cuts without being asked while walking along `dx`/`dy`: big pines beside the path,
+ * and small ones standing in it. Cutting every small pine in reach would stop them at each step.
+ */
+export function treeOnWalk(x: number, y: number, dx: number, dy: number, chopped: Record<string, boolean>) {
+  return nearest(x, y, chopped, (p) => {
+    if (p.main) return CHOP_REACH;
+    return (p.x - x) * dx + (p.y - y) * dy > 0 ? PATH_REACH : -1;
+  });
+}
 
 export type TreelineBush = { x: number; y: number; size: number; tile: { c: number; r: number } };
 

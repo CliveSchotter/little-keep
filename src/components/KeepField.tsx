@@ -27,7 +27,7 @@ import {
   maxWallEdgeHp,
   type Foe,
 } from '../game/combat';
-import { FOREST, type ForestPine } from '../game/forest';
+import { FOREST, nearestTree, pineById, treeOnWalk, type ForestPine } from '../game/forest';
 import { wallRank } from '../game/keep';
 import { campaignComplete, currentLevel } from '../game/progress';
 import {
@@ -44,14 +44,12 @@ import {
   MAGNET_REACH,
   MINES,
   mineIsOpen,
-  nearestTree,
   MINE_COOL_MS,
   MINE_MS,
   MINE_REACH,
   PICK_REACH,
   STACK_MS,
   TOWER_SLOTS,
-  TREES,
   TROLL_HP,
   WALL_EDGES,
   cellKey,
@@ -111,6 +109,9 @@ const REACH = 4.4;
 const BOW_REACH = 7.2;
 const STICK_MAX = 48;
 const CHOP_MS = 520;
+/** A small pine gives less wood, so it falls faster. */
+const SMALL_CHOP_MS = 260;
+const chopMs = (pine: ForestPine) => (pine.main ? CHOP_MS : SMALL_CHOP_MS);
 const WAVE_MS = 26000;
 const FOE_SAVE_MS = 1000;
 const TOWER_RANGE = 12;
@@ -507,14 +508,14 @@ export function KeepField() {
                   nowTick >= (mineCoolRef.current[m.id] ?? 0)
               )
             : undefined;
-        const tree = room > 0 ? nearestTree(next.x, next.y, CHOP_REACH, choppedRef.current) : undefined;
+        const tree = room > 0 ? treeOnWalk(next.x, next.y, mx, my, choppedRef.current) : undefined;
         if (readyMine) {
           mineUntil.current = nowTick + MINE_MS;
           mineTarget.current = readyMine.id;
           setMineId(readyMine.id);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
         } else if (tree) {
-          chopUntil.current = nowTick + CHOP_MS;
+          chopUntil.current = nowTick + chopMs(tree);
           chopTarget.current = tree.id;
           setChopId(tree.id);
           setFace(tree.x >= posRef.current.x ? 1 : -1);
@@ -535,7 +536,7 @@ export function KeepField() {
 
       if (chopTarget.current && nowTick >= chopUntil.current) {
         const id = chopTarget.current;
-        const tree = TREES.find((t) => t.id === id);
+        const tree = pineById(id);
         chopTarget.current = null;
         setChopId(null);
         if (tree && !choppedRef.current[id]) {
@@ -964,8 +965,8 @@ export function KeepField() {
     setFloats({ key: Date.now(), food: amounts.food, wood: amounts.wood });
   };
 
-  const startChop = (tree: { id: string; x: number }) => {
-    chopUntil.current = Date.now() + CHOP_MS;
+  const startChop = (tree: ForestPine) => {
+    chopUntil.current = Date.now() + chopMs(tree);
     chopTarget.current = tree.id;
     setChopId(tree.id);
     setFace(tree.x >= posRef.current.x ? 1 : -1);
@@ -983,6 +984,14 @@ export function KeepField() {
         near = d;
         best = plan;
       }
+    }
+    // Corners stand by the forest: while you're still short, the button goes on chopping there.
+    if (
+      best?.status === 'short' &&
+      carryTotal < CARRY_MAX &&
+      nearestTree(posRef.current.x, posRef.current.y, CHOP_REACH + 2, choppedRef.current)
+    ) {
+      return undefined;
     }
     return best;
   };
@@ -1112,12 +1121,12 @@ export function KeepField() {
     }
     // Only a pine you could chop from here: `doAction` would otherwise dump or nag about the storehouse.
     const reachable = new Set(
-      TREES.filter((t) => distPct(posRef.current.x, posRef.current.y, t.x, t.y) <= CHOP_REACH + 2).map((t) => t.id)
+      FOREST.filter((t) => distPct(posRef.current.x, posRef.current.y, t.x, t.y) <= CHOP_REACH + 2).map((t) => t.id)
     );
     // Front to back, so the tree you see under your finger is the one that falls.
     const pine = [...FOREST]
       .reverse()
-      .find((p) => p.main && !chopped[p.id] && reachable.has(p.id) && pineTapped(p, px, py, world.w, world.h));
+      .find((p) => !chopped[p.id] && reachable.has(p.id) && pineTapped(p, px, py, world.w, world.h));
     if (!pine) return;
     if (carryTotal < CARRY_MAX && !chopTarget.current && !mineTarget.current) startChop(pine);
     else doAction();
@@ -1195,7 +1204,7 @@ export function KeepField() {
       ? { x, y, deg: (Math.atan2(ty - y, tx - x) * 180) / Math.PI }
       : { x: tx, y: ty - 70 + (now % 700 < 350 ? 0 : 6), deg: 90 };
   }
-  const felledPine = felled ? FOREST.find((p) => p.id === felled.id) : undefined;
+  const felledPine = felled ? pineById(felled.id) : undefined;
 
   const renderPine = (p: ForestPine) => {
     const inFront = p.y > feetY;
@@ -1687,9 +1696,9 @@ export function KeepField() {
       </View>
 
       <Pressable style={styles.action} onPress={doAction}>
-        <Text style={styles.actionGlyph}>{mineId ? '🪙' : chopId ? '🪓' : canDump ? '📦' : beside ? '🔨' : WEAPON[avatar]}</Text>
+        <Text style={styles.actionGlyph}>{mineId ? '🪙' : chopId ? '🪓' : canDump ? '📦' : beside ? '🔨' : aimId ? '🪓' : WEAPON[avatar]}</Text>
         <Text style={styles.actionLabel}>
-          {mineId ? 'Mine' : chopId ? 'Chop' : canDump ? 'Dump' : beside ? (beside.level ? 'Upgrade' : 'Build') : 'Action'}
+          {mineId ? 'Mine' : chopId ? 'Chop' : canDump ? 'Dump' : beside ? (beside.level ? 'Upgrade' : 'Build') : aimId ? 'Chop' : 'Action'}
         </Text>
       </Pressable>
 

@@ -1,9 +1,9 @@
 import { pineSize } from '../../components/Forest';
-import { FOREST, inCampClearing } from '../forest';
-import { MINES, TREES } from '../world';
+import { FOREST, inCampClearing, nearestTree, pineById, treeOnWalk } from '../forest';
+import { CHOP_REACH, MINES, TREES } from '../world';
 
 describe('forest', () => {
-  it('draws every choppable tree exactly once, where it is chopped', () => {
+  it('draws every big pine exactly once, where it is chopped', () => {
     const mains = FOREST.filter((p) => p.main);
     expect(mains).toHaveLength(TREES.length);
     for (const t of TREES) {
@@ -11,12 +11,12 @@ describe('forest', () => {
     }
   });
 
-  it('stays a full forest around the trees you can chop', () => {
+  it('stays a full forest around the big pines', () => {
     expect(FOREST.length).toBeGreaterThan(TREES.length * 5);
     expect(new Set(FOREST.map((p) => p.id)).size).toBe(FOREST.length);
   });
 
-  it('never stands a backdrop pine right in front of a tree you can chop', () => {
+  it('never stands a small pine right in front of a big one', () => {
     const extras = FOREST.filter((p) => !p.main);
     for (const t of TREES) {
       expect(extras.filter((p) => Math.abs(p.x - t.x) < 1.5 && p.y > t.y && p.y < t.y + 4)).toEqual([]);
@@ -41,6 +41,31 @@ describe('forest', () => {
       });
       expect(over).toEqual([]);
     }
+  });
+
+  it('lets you chop every pine you can see, each for some wood', () => {
+    for (const p of FOREST) {
+      expect(p.wood).toBeGreaterThan(0);
+      expect(pineById(p.id)).toBe(p);
+      expect(nearestTree(p.x, p.y, CHOP_REACH, {})?.id).toBe(p.id);
+    }
+  });
+
+  it('fells one tree per chop: the next closest is still standing', () => {
+    const p = FOREST[0];
+    const next = nearestTree(p.x, p.y, 100, { [p.id]: true });
+    expect(next).toBeDefined();
+    expect(next?.id).not.toBe(p.id);
+  });
+
+  it('cuts a small pine on the walk only when it stands in the path', () => {
+    const p = FOREST.find((q) => !q.main && TREES.every((t) => Math.hypot(t.x - q.x, t.y - q.y) > CHOP_REACH + 1))!;
+    expect(p).toBeDefined();
+    const others = Object.fromEntries(FOREST.filter((q) => q !== p).map((q) => [q.id, true]));
+    expect(treeOnWalk(p.x, p.y + 1, 0, -1, others)?.id).toBe(p.id);
+    expect(treeOnWalk(p.x, p.y + 1, 0, 1, others)).toBeUndefined();
+    expect(treeOnWalk(p.x + 3, p.y, -1, 0, others)).toBeUndefined();
+    expect(nearestTree(p.x + 3, p.y, CHOP_REACH, others)?.id).toBe(p.id);
   });
 
   it('is sorted back to front', () => {

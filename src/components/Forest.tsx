@@ -59,7 +59,7 @@ type PineProps = {
 export const Pine = memo(function Pine({ pine, worldW, chopped, faded, tilt, aimed }: PineProps) {
   const { w, h } = pineSize(pine, worldW);
   if (chopped) {
-    const s = 40;
+    const s = pine.main ? 40 : 28;
     return (
       <Image
         source={STUMP_ART}
@@ -100,19 +100,18 @@ export const Pine = memo(function Pine({ pine, worldW, chopped, faded, tilt, aim
           backgroundColor: 'rgba(14, 44, 26, 0.38)',
         }}
       />
-      {pine.main ? (
+      {aimed ? (
         <View
           style={{
             position: 'absolute',
-            left: aimed ? -w * 0.04 : w * 0.1,
-            bottom: aimed ? -h * 0.07 : -h * 0.045,
-            width: aimed ? w * 1.08 : w * 0.8,
-            height: aimed ? h * 0.2 : h * 0.15,
+            left: -w * 0.04,
+            bottom: -h * 0.07,
+            width: w * 1.08,
+            height: h * 0.2,
             borderRadius: '50%',
-            borderWidth: aimed ? 4 : 2,
+            borderWidth: 4,
             borderColor: colors.gold,
-            opacity: aimed ? 1 : 0.55,
-            backgroundColor: aimed ? 'rgba(242, 193, 78, 0.35)' : 'transparent',
+            backgroundColor: 'rgba(242, 193, 78, 0.35)',
           }}
         />
       ) : null}

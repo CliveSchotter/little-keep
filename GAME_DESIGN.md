@@ -35,7 +35,7 @@ You are the young ruler of **Dragonhold**. Grow the castle, gather food and wood
 A **3×3** overworld (9 tiles). Center tile is **camp**. The eight around it are tall **pine forest**. Feel is Command & Conquer / Dune for mixed-age: start tiny, harvest, expand, hold the line.
 
 1. **Camp** — a small hut and four **gold squares** on the grass.  
-2. **Gather** — walk up to a gold-ringed pine to chop it; one chop fells one tree. Wood stays **on you**. Outer tiles hide **gold mines** that pour coins faster than hordes.  
+2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Wood stays **on you**. Outer tiles hide **gold mines** that pour coins faster than hordes.  
 3. **Horde** — shoo trolls and they **turn into coins on the grass**. Walk over them. Wood and coins **stack on your back** like a chimney; when the pile is full you must dump before picking more.  
 4. **Deposit** — dump wood and coins at the **storehouse**. Then **tap a building → Upgrade** to spend from the store. Unbought pads never take loot. Walking past does not vacuum.  
 5. **Keep rank** — find and plant **all four towers**, then the wood wall comes up, then the hut can grow. After the hut grows, the towers can be upgraded again. After hut 2 the workshop pad opens; after hut 3 a mill pad opens **inside the west wall**. Camp buildings sit inside the ring so hordes must break a wall first.  

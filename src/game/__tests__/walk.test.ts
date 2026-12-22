@@ -1,4 +1,5 @@
-import { TREES, WALK_SPEED, nearestTree, walkSpeed } from '../world';
+import { nearestTree } from '../forest';
+import { TREES, WALK_SPEED, walkSpeed } from '../world';
 
 describe('walkSpeed', () => {
   it('follows how far the stick is pushed', () => {
