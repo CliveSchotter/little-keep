@@ -7,15 +7,20 @@ describe('forest', () => {
     const mains = FOREST.filter((p) => p.main);
     expect(mains).toHaveLength(TREES.length);
     for (const t of TREES) {
-      expect(mains.find((p) => p.id === t.id)).toMatchObject({ owner: t.id, x: t.x, y: t.y });
+      expect(mains.find((p) => p.id === t.id)).toMatchObject({ x: t.x, y: t.y });
     }
   });
 
-  it('gives every extra pine a real tree to fall with', () => {
-    const ids = new Set(TREES.map((t) => t.id));
+  it('stays a full forest around the trees you can chop', () => {
     expect(FOREST.length).toBeGreaterThan(TREES.length * 5);
-    expect(FOREST.every((p) => ids.has(p.owner))).toBe(true);
     expect(new Set(FOREST.map((p) => p.id)).size).toBe(FOREST.length);
+  });
+
+  it('never stands a backdrop pine right in front of a tree you can chop', () => {
+    const extras = FOREST.filter((p) => !p.main);
+    for (const t of TREES) {
+      expect(extras.filter((p) => Math.abs(p.x - t.x) < 1.5 && p.y > t.y && p.y < t.y + 4)).toEqual([]);
+    }
   });
 
   it('keeps extra pines out of the camp', () => {
@@ -24,7 +29,7 @@ describe('forest', () => {
 
   it('leaves no pine over the gold vein once its cover is chopped', () => {
     const mine = MINES[0];
-    const left = FOREST.filter((p) => !p.main && !mine.cover.includes(p.owner));
+    const left = FOREST.filter((p) => !p.main);
     // Map widths of a small phone, a large phone and a desktop window. The mine is drawn 72px wide.
     for (const world of [1300, 2010, 4300]) {
       const half = (36 / world) * 100;

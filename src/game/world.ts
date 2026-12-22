@@ -177,6 +177,21 @@ export function distPct(ax: number, ay: number, bx: number, by: number) {
   return Math.hypot(ax - bx, ay - by);
 }
 
+/** The closest tree still standing within reach, so the hero always chops the one beside them. */
+export function nearestTree(x: number, y: number, reach: number, chopped: Record<string, boolean>): TreeDef | undefined {
+  let best: TreeDef | undefined;
+  let near = reach;
+  for (const t of TREES) {
+    if (chopped[t.id]) continue;
+    const d = distPct(x, y, t.x, t.y);
+    if (d <= near) {
+      near = d;
+      best = t;
+    }
+  }
+  return best;
+}
+
 export function spawnEdge(wave: number): { x: number; y: number } {
   const side = wave % 4;
   if (side === 0) return { x: 8 + (wave % 5) * 4, y: 8 };

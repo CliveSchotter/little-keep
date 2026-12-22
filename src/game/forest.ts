@@ -1,29 +1,27 @@
 import { CAMP_COL, CAMP_ROW, MAP, MINES, TREES, distPct, tileOrigin } from './world';
 
 /**
- * The look of the forest. `TREES` stays the only list you can chop: every extra
- * pine here belongs to its nearest chop tree and falls with it.
+ * The look of the forest. `TREES` stays the only list you can chop, one tree per chop.
+ * The extra pines are backdrop: smaller, darker, and they never fall.
  */
 export type PineLook = 0 | 1 | 2;
 export type ForestPine = {
   id: string;
-  /** The `TREES` id that has to be chopped for this pine to fall. */
-  owner: string;
+  /** One of `TREES`: it can be chopped and leaves a stump. */
   main: boolean;
   x: number;
   y: number;
   scale: number;
   flip: boolean;
   look: PineLook;
-  /** Leaves a stump behind. Only some extras do, so clearings stay readable. */
-  stump: boolean;
 };
 
 const STEP_X = 3.5;
 const STEP_Y = 2.7;
-/** Extras stay this close to their chop tree, so chopping always clears what is around you. */
-const GROVE_REACH = 12.5;
 const TRUNK_GAP = 2.3;
+/** No backdrop pine stands right in front of a tree you can chop, or it would hide it. */
+const FRONT_X = 2;
+const FRONT_Y = 4.6;
 
 /** Same answer on every device and every launch. */
 function noise(a: number, b: number, salt: number) {
@@ -40,21 +38,29 @@ export function inCampClearing(x: number, y: number) {
 }
 
 function lookOf(roll: number): PineLook {
-  if (roll < 0.38) return 1;
-  return roll < 0.58 ? 2 : 0;
+  return roll < 0.65 ? 1 : 0;
+}
+
+/** Room around the gold for its art, with the most to the south, where a tall pine would cover it. */
+function hidesMine(x: number, y: number) {
+  return MINES.some((m) => distPct(x, y, m.x, m.y) < 2.6 || (Math.abs(x - m.x) < 4.6 && y > m.y && y < m.y + 9));
+}
+
+function crowdsTree(x: number, y: number) {
+  return TREES.some(
+    (t) => distPct(x, y, t.x, t.y) < TRUNK_GAP || (Math.abs(x - t.x) < FRONT_X && y > t.y && y < t.y + FRONT_Y)
+  );
 }
 
 function buildForest(): ForestPine[] {
   const pines: ForestPine[] = TREES.map((t, i) => ({
     id: t.id,
-    owner: t.id,
     main: true,
     x: t.x,
     y: t.y,
-    scale: 1.08,
+    scale: 1.14,
     flip: i % 2 === 1,
-    look: 0,
-    stump: true,
+    look: 2,
   }));
   const rows = Math.ceil(100 / STEP_Y);
   const cols = Math.ceil(100 / STEP_X);
@@ -63,29 +69,15 @@ function buildForest(): ForestPine[] {
       const x = (c + (r % 2) * 0.5 + (noise(c, r, 1) - 0.5) * 0.7) * STEP_X;
       const y = (r + (noise(c, r, 2) - 0.5) * 0.7) * STEP_Y;
       if (inCampClearing(x, y)) continue;
-      if (MINES.some((m) => distPct(x, y, m.x, m.y) < 2.6)) continue;
-      let owner = TREES[0];
-      let near = Infinity;
-      for (const t of TREES) {
-        const d = distPct(x, y, t.x, t.y);
-        if (d < near) {
-          near = d;
-          owner = t;
-        }
-      }
-      if (near < TRUNK_GAP || near > GROVE_REACH) continue;
-      // A tall pine just south of the gold would still hide it after its cover falls.
-      if (MINES.some((m) => !m.cover.includes(owner.id) && Math.abs(x - m.x) < 4.6 && y > m.y && y < m.y + 9)) continue;
+      if (hidesMine(x, y) || crowdsTree(x, y)) continue;
       pines.push({
         id: `g${r}-${c}`,
-        owner: owner.id,
         main: false,
         x,
         y,
-        scale: 0.72 + noise(c, r, 3) * 0.42,
+        scale: 0.66 + noise(c, r, 3) * 0.3,
         flip: noise(c, r, 4) > 0.5,
         look: lookOf(noise(c, r, 5)),
-        stump: noise(c, r, 6) < 0.3,
       });
     }
   }

@@ -43,6 +43,7 @@ import {
   MAGNET_REACH,
   MINES,
   mineIsOpen,
+  nearestTree,
   MINE_COOL_MS,
   MINE_MS,
   MINE_REACH,
@@ -64,7 +65,7 @@ import {
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { FieldSheet, type FieldTarget } from './FieldSheet';
-import { FOREST_FLOOR, Pine, Treeline, pineHides, pineInView, pineTapped } from './Forest';
+import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, Treeline, pineHides, pineInView, pineTapped } from './Forest';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 
@@ -286,6 +287,7 @@ export function KeepField() {
     Object.fromEntries((useKidsStore.getState().choppedTrees ?? []).map((id) => [id, true]))
   );
   const [chopId, setChopId] = useState<string | null>(null);
+  const [felled, setFelled] = useState<{ id: string; away: 1 | -1 } | null>(null);
   const [mineId, setMineId] = useState<string | null>(null);
   const [mineCool, setMineCool] = useState<Record<string, number>>({});
   const [foes, setFoes] = useState<Foe[]>([]);
@@ -435,6 +437,12 @@ export function KeepField() {
   }, [loot]);
 
   useEffect(() => {
+    if (!felled) return;
+    const t = setTimeout(() => setFelled(null), FALL_MS);
+    return () => clearTimeout(t);
+  }, [felled]);
+
+  useEffect(() => {
     if (!shot) return;
     const t = setTimeout(() => setShot(null), 320);
     return () => clearTimeout(t);
@@ -518,10 +526,7 @@ export function KeepField() {
                   nowTick >= (mineCoolRef.current[m.id] ?? 0)
               )
             : undefined;
-        const tree =
-          room > 0
-            ? TREES.find((t) => !choppedRef.current[t.id] && distPct(next.x, next.y, t.x, t.y) <= CHOP_REACH)
-            : undefined;
+        const tree = room > 0 ? nearestTree(next.x, next.y, CHOP_REACH, choppedRef.current) : undefined;
         if (readyMine) {
           mineUntil.current = nowTick + MINE_MS;
           mineTarget.current = readyMine.id;
@@ -531,6 +536,7 @@ export function KeepField() {
           chopUntil.current = nowTick + CHOP_MS;
           chopTarget.current = tree.id;
           setChopId(tree.id);
+          setFace(tree.x >= posRef.current.x ? 1 : -1);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
         } else {
           posRef.current = next;
@@ -555,6 +561,7 @@ export function KeepField() {
           choppedRef.current = { ...choppedRef.current, [id]: true };
           setChopped((s) => ({ ...s, [id]: true }));
           chopTreeRef.current(id);
+          setFelled({ id, away: tree.x >= posRef.current.x ? 1 : -1 });
           minesOpenRef.current = useKidsStore.getState().revealedMines;
           dropsRef.current = dropsRef.current.concat(burstDrops(tree.x, tree.y, tree.wood, 'wood', `${id}-w`));
         }
@@ -978,6 +985,13 @@ export function KeepField() {
     setFloats({ key: Date.now(), food: amounts.food, wood: amounts.wood });
   };
 
+  const startChop = (tree: { id: string; x: number }) => {
+    chopUntil.current = Date.now() + CHOP_MS;
+    chopTarget.current = tree.id;
+    setChopId(tree.id);
+    setFace(tree.x >= posRef.current.x ? 1 : -1);
+  };
+
   const doAction = () => {
     const p = posRef.current;
     const nowTick = Date.now();
@@ -998,14 +1012,9 @@ export function KeepField() {
       setMineId(readyMine.id);
       return;
     }
-    const tree =
-      roomNow > 0
-        ? TREES.find((t) => !choppedRef.current[t.id] && distPct(p.x, p.y, t.x, t.y) <= CHOP_REACH + 2)
-        : undefined;
+    const tree = roomNow > 0 ? nearestTree(p.x, p.y, CHOP_REACH + 2, choppedRef.current) : undefined;
     if (tree && !chopTarget.current) {
-      chopUntil.current = Date.now() + CHOP_MS;
-      chopTarget.current = tree.id;
-      setChopId(tree.id);
+      startChop(tree);
       return;
     }
     if (bag.carryingWood > 0 || bag.carryingCoins > 0) {
@@ -1104,10 +1113,13 @@ export function KeepField() {
     const reachable = new Set(
       TREES.filter((t) => distPct(posRef.current.x, posRef.current.y, t.x, t.y) <= CHOP_REACH + 2).map((t) => t.id)
     );
-    const pine = FOREST.find(
-      (p) => !chopped[p.owner] && reachable.has(p.owner) && pineTapped(p, px, py, world.w, world.h)
-    );
-    if (pine) doAction();
+    // Front to back, so the tree you see under your finger is the one that falls.
+    const pine = [...FOREST]
+      .reverse()
+      .find((p) => p.main && !chopped[p.id] && reachable.has(p.id) && pineTapped(p, px, py, world.w, world.h));
+    if (!pine) return;
+    if (carryTotal < CARRY_MAX && !chopTarget.current && !mineTarget.current) startChop(pine);
+    else doAction();
   };
 
   const tapRef = useRef(handleTap);
@@ -1153,6 +1165,11 @@ export function KeepField() {
   const pinesBack = pinesShown.filter((p) => p.y <= feetY);
   const pinesFront = pinesShown.filter((p) => p.y > feetY);
 
+  const aimId =
+    chopId ??
+    (carryTotal < CARRY_MAX ? nearestTree(posRef.current.x, posRef.current.y, CHOP_REACH + 2, chopped)?.id : undefined);
+  const felledPine = felled ? FOREST.find((p) => p.id === felled.id) : undefined;
+
   const renderPine = (p: ForestPine) => {
     const inFront = p.y > feetY;
     const faded =
@@ -1165,9 +1182,10 @@ export function KeepField() {
         key={p.id}
         pine={p}
         worldW={world.w}
-        chopped={!!chopped[p.owner]}
+        chopped={!!chopped[p.id]}
         faded={faded}
-        tilt={chopId === p.owner ? (now % 160 < 80 ? -6 : 6) : 0}
+        tilt={chopId === p.id ? (now % 160 < 80 ? -6 : 6) : 0}
+        aimed={aimId === p.id}
       />
     );
   };
@@ -1631,6 +1649,9 @@ export function KeepField() {
           </Animated.View>
 
           {pinesFront.map(renderPine)}
+          {felled && felledPine ? (
+            <FallingPine key={felled.id} pine={felledPine} worldW={world.w} away={felled.away} />
+          ) : null}
 
           {shot ? (
             <Text
