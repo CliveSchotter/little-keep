@@ -25,6 +25,7 @@ import {
   maxWallEdgeHp,
   type Foe,
 } from '../game/combat';
+import { FOREST, type ForestPine } from '../game/forest';
 import { KEEP_EXTRA_LEVEL, keepCanGrow, towerCanGrow, wallRank } from '../game/keep';
 import { campaignComplete, currentLevel } from '../game/progress';
 import {
@@ -62,11 +63,10 @@ import {
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { FieldSheet, type FieldTarget } from './FieldSheet';
+import { FOREST_FLOOR, Pine, Treeline, pineHides, pineInView, pineTapped } from './Forest';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 
-const PINE_ART = require('../../assets/game/pine.png') as ImageSourcePropType;
-const STUMP_ART = require('../../assets/game/pine-stump.png') as ImageSourcePropType;
 const HUT_ART = [
   require('../../assets/game/hut.png'),
   require('../../assets/game/hut-2.png'),
@@ -122,8 +122,8 @@ const PIP_CHOP = require('../../assets/game/pip-chop.png') as ImageSourcePropTyp
 const TILE_SCALE = 1.12;
 const COLLECT_WAIT_MS = 4000;
 const HERO_SIZE = 64;
-const PINE_W = 72;
-const PINE_H = 128;
+/** How far below the hero's middle their feet are, in px. Trunks above that line paint behind. */
+const HERO_FEET = 16;
 const TOWER_PLOT = 6.2;
 const MINE_SIZE = 72;
 const TROLL_SIZE = 56;
@@ -1100,8 +1100,14 @@ export function KeepField() {
         return;
       }
     }
-    const tree = TREES.find((t) => !chopped[t.id] && hitPct(px, py, t.x, t.y, PINE_W, world.w, world.h));
-    if (tree) doAction();
+    // Only a pine you could chop from here: `doAction` would otherwise dump or nag about the storehouse.
+    const reachable = new Set(
+      TREES.filter((t) => distPct(posRef.current.x, posRef.current.y, t.x, t.y) <= CHOP_REACH + 2).map((t) => t.id)
+    );
+    const pine = FOREST.find(
+      (p) => !chopped[p.owner] && reachable.has(p.owner) && pineTapped(p, px, py, world.w, world.h)
+    );
+    if (pine) doAction();
   };
 
   const tapRef = useRef(handleTap);
@@ -1141,27 +1147,27 @@ export function KeepField() {
   const shotX = shot ? shot.x0 + (shot.x1 - shot.x0) * shotU : 0;
   const shotY = shot ? shot.y0 + (shot.y1 - shot.y0) * shotU : 0;
   const shotDeg = shot ? (Math.atan2(shot.y1 - shot.y0, shot.x1 - shot.x0) * 180) / Math.PI : 0;
-  const heroY = posRef.current.y;
-  const pinesBack = TREES.filter((t) => t.y <= heroY);
-  const pinesFront = TREES.filter((t) => t.y > heroY);
+  const hero = posRef.current;
+  const feetY = hero.y + (world.h > 0 ? (HERO_FEET / world.h) * 100 : 0);
+  const pinesShown = world.w > 0 ? FOREST.filter((p) => pineInView(p, camXY, box, world)) : [];
+  const pinesBack = pinesShown.filter((p) => p.y <= feetY);
+  const pinesFront = pinesShown.filter((p) => p.y > feetY);
 
-  const renderPine = (t: (typeof TREES)[number]) => {
-    const shaking = chopId === t.id;
+  const renderPine = (p: ForestPine) => {
+    const inFront = p.y > feetY;
+    const faded =
+      inFront &&
+      (pineHides(p, hero.x, hero.y, world.w, world.h) ||
+        alive.some((f) => pineHides(p, f.x, f.y, world.w, world.h)) ||
+        drops.some((d) => pineHides(p, d.x, d.y, world.w, world.h)));
     return (
-      <Image
-        key={t.id}
-        source={chopped[t.id] ? STUMP_ART : PINE_ART}
-        style={{
-          position: 'absolute',
-          left: `${t.x}%`,
-          top: `${t.y}%`,
-          width: chopped[t.id] ? 40 : PINE_W,
-          height: chopped[t.id] ? 36 : PINE_H,
-          marginLeft: chopped[t.id] ? -20 : -PINE_W / 2,
-          marginTop: chopped[t.id] ? -18 : -PINE_H + 12,
-          transform: shaking ? [{ rotate: now % 160 < 80 ? '-6deg' : '6deg' }] : undefined,
-        }}
-        resizeMode="contain"
+      <Pine
+        key={p.id}
+        pine={p}
+        worldW={world.w}
+        chopped={!!chopped[p.owner]}
+        faded={faded}
+        tilt={chopId === p.owner ? (now % 160 < 80 ? -6 : 6) : 0}
       />
     );
   };
@@ -1193,17 +1199,23 @@ export function KeepField() {
                     overflow: 'hidden',
                   }}
                 >
-                  <LinearGradient
-                    colors={isCamp ? ['#8FCB7A', '#6FBF73', '#5AAA62'] : ['#4F9A5C', '#3E8A4E', '#2F6F3C']}
-                    start={{ x: 0.5, y: 0 }}
-                    end={{ x: 0.5, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
+                  {isCamp ? (
+                    <LinearGradient
+                      colors={['#8FCB7A', '#6FBF73', '#5AAA62']}
+                      start={{ x: 0.5, y: 0 }}
+                      end={{ x: 0.5, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  ) : (
+                    <View style={[StyleSheet.absoluteFill, { backgroundColor: FOREST_FLOOR }]} />
+                  )}
                   {!seen ? <View style={styles.tileFog} /> : null}
                 </View>
               );
             })
           )}
+
+          <Treeline worldW={world.w} revealed={revealedSet} />
 
           {wallRuns
             .filter((run) => (wallHp[run.edge] ?? 1) > 0)

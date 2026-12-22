@@ -1,0 +1,139 @@
+import { memo } from 'react';
+import { Image, type ImageSourcePropType, View } from 'react-native';
+import { TREELINE, type ForestPine } from '../game/forest';
+import { MAP, cellKey } from '../game/world';
+
+const PINE_ART = [
+  require('../../assets/game/pine.png'),
+  require('../../assets/game/pine-deep.png'),
+  require('../../assets/game/pine-light.png'),
+] as ImageSourcePropType[];
+const STUMP_ART = require('../../assets/game/pine-stump.png') as ImageSourcePropType;
+
+export const FOREST_FLOOR = '#35774A';
+/** FOREST_FLOOR with the unexplored fog already mixed in. */
+const FOREST_FLOOR_FOGGED = '#2E583D';
+
+const PINE_W = 72;
+const PINE_H = 128;
+/** World width the pine art was sized for. Pines follow the map, so the clearings hold on small phones too. */
+const PHONE_WORLD = 2010;
+
+export function pineScale(worldW: number) {
+  return Math.max(0.6, Math.min(1.7, worldW / PHONE_WORLD));
+}
+
+export function pineSize(pine: ForestPine, worldW: number) {
+  const k = pineScale(worldW) * pine.scale;
+  return { w: PINE_W * k, h: PINE_H * k };
+}
+
+/** True when x/y (world %) lands on the pine as drawn, from its top to its roots. */
+export function pineTapped(pine: ForestPine, x: number, y: number, worldW: number, worldH: number) {
+  const { w, h } = pineSize(pine, worldW);
+  const dx = Math.abs(((pine.x - x) / 100) * worldW);
+  const up = ((pine.y - y) / 100) * worldH;
+  return dx <= Math.max(w / 2, 24) && up >= -24 && up <= h;
+}
+
+/** True when a pine painted at `pine` would hide something standing at x/y (world %). */
+export function pineHides(pine: ForestPine, x: number, y: number, worldW: number, worldH: number) {
+  const { w, h } = pineSize(pine, worldW);
+  const dx = Math.abs(((pine.x - x) / 100) * worldW);
+  const dy = ((pine.y - y) / 100) * worldH;
+  return dx < w / 2 + 18 && dy > -24 && dy < h + 12;
+}
+
+type PineProps = { pine: ForestPine; worldW: number; chopped: boolean; faded: boolean; tilt: number };
+
+/** Memoised: the field re-renders many times a second, a pine almost never changes. */
+export const Pine = memo(function Pine({ pine, worldW, chopped, faded, tilt }: PineProps) {
+  const { w, h } = pineSize(pine, worldW);
+  if (chopped) {
+    if (!pine.stump) return null;
+    const s = pine.main ? 40 : 28;
+    return (
+      <Image
+        source={STUMP_ART}
+        style={{
+          position: 'absolute',
+          left: `${pine.x}%`,
+          top: `${pine.y}%`,
+          width: s,
+          height: s * 0.9,
+          marginLeft: -s / 2,
+          marginTop: -s * 0.45,
+        }}
+        resizeMode="contain"
+      />
+    );
+  }
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        left: `${pine.x}%`,
+        top: `${pine.y}%`,
+        width: w,
+        height: h,
+        marginLeft: -w / 2,
+        marginTop: -h + 12,
+        opacity: faded ? 0.3 : 1,
+      }}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          left: w * 0.16,
+          bottom: -h * 0.03,
+          width: w * 0.68,
+          height: h * 0.12,
+          borderRadius: '50%',
+          backgroundColor: 'rgba(14, 44, 26, 0.38)',
+        }}
+      />
+      <Image
+        source={PINE_ART[pine.look]}
+        style={{ width: w, height: h, transform: [{ scaleX: pine.flip ? -1 : 1 }, { rotate: `${tilt}deg` }] }}
+        resizeMode="contain"
+      />
+    </View>
+  );
+});
+
+export const Treeline = memo(function Treeline({ worldW, revealed }: { worldW: number; revealed: Set<string> }) {
+  if (worldW <= 0) return null;
+  return TREELINE.map((bush, i) => {
+    const size = (bush.size / 100) * worldW;
+    return (
+      <View
+        key={`edge-${i}`}
+        style={{
+          position: 'absolute',
+          left: `${bush.x}%`,
+          top: `${bush.y}%`,
+          width: size,
+          height: size,
+          marginLeft: -size / 2,
+          marginTop: -size / 2,
+          borderRadius: size / 2,
+          backgroundColor: revealed.has(cellKey(bush.tile.c, bush.tile.r)) ? FOREST_FLOOR : FOREST_FLOOR_FOGGED,
+        }}
+      />
+    );
+  });
+});
+
+/** Pines whose art touches the screen, with a margin so none pop in while walking. */
+export function pineInView(
+  pine: ForestPine,
+  cam: { x: number; y: number },
+  view: { width: number; height: number },
+  world: { w: number; h: number }
+) {
+  const px = (pine.x / 100) * world.w + cam.x;
+  const py = (pine.y / 100) * world.h + cam.y;
+  const pad = world.w / MAP / 12;
+  const { w, h } = pineSize(pine, world.w);
+  return px > -w / 2 - pad && px < view.width + w / 2 + pad && py > -pad - 20 && py < view.height + h + pad;
+}
