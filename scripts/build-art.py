@@ -1,0 +1,949 @@
+"""Draws every camp building for Dragonhold.
+
+  blender -b --factory-startup -P scripts/build-art.py -- [--out assets/game] [name ...]
+
+Each building is modelled from a small kit of parts (logs, shingles, stones), inked with
+a dark outline, and rendered on a transparent background. No names renders all of them.
+"""
+import math
+import random
+import sys
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+ROOT = Path(__file__).resolve().parent.parent
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+OUT = ROOT / "assets/game"
+if "--out" in args:
+    at = args.index("--out")
+    OUT = Path(args[at + 1]).resolve()
+    del args[at:at + 2]
+
+INK = 0.016
+rng = random.Random(7)
+MATS = {}
+
+C = dict(
+    log="#A8642F", logend="#E9BE84", plank="#B9773A", dark="#6B3F20", beam="#7A4722", pale="#E3B271",
+    thatch="#F0B93C", red="#D2432F", white="#FFF3DC", plaster="#F8E3B8", blue="#2F7FD0", roofblue="#3B82C4",
+    orange="#EE8434", teal="#2FA79B", stone="#A3AEBB", stonedark="#7D8895", brick="#D0603F", cement="#E6E4DA",
+    dirt="#C99A5B", soil="#8A5A34", grass="#63B04F", leaf="#4FA83D", wheat="#F6C83F", pumpkin="#F28A25",
+    iron="#4B5665", steel="#C3CEDA", gold="#FFC93A", rope="#EBD3A0", sack="#DDB77A", glass="#FFD76A", door="#8A4E25",
+    black="#2A1D18", smoke="#FFFFFF",
+)
+
+
+def rgb(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c] + [1]
+
+
+def mat(name):
+    """A painted colour: a little different on every part, with soft brush blotches."""
+    if name in MATS:
+        return MATS[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = 0.35 if name in ("gold", "steel", "iron") else 0.75
+    if name in ("glass", "fire"):
+        col = rgb("#FF9A2E" if name == "fire" else C["glass"])
+        b.inputs["Base Color"].default_value = col
+        b.inputs["Emission Color"].default_value = col
+        b.inputs["Emission Strength"].default_value = 1.1
+    else:
+        info = nt.nodes.new("ShaderNodeObjectInfo")
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 5
+        add = nt.nodes.new("ShaderNodeMath")
+        add.operation = "ADD"
+        ramp = nt.nodes.new("ShaderNodeMapRange")
+        ramp.inputs["From Min"].default_value, ramp.inputs["From Max"].default_value = 0.3, 1.7
+        ramp.inputs["To Min"].default_value, ramp.inputs["To Max"].default_value = 0.78, 1.16
+        hsv = nt.nodes.new("ShaderNodeHueSaturation")
+        hsv.inputs["Color"].default_value = rgb(C[name])
+        hsv.inputs["Saturation"].default_value = 1.08
+        nt.links.new(info.outputs["Random"], add.inputs[0])
+        nt.links.new(noise.outputs[0], add.inputs[1])
+        nt.links.new(add.outputs[0], ramp.inputs["Value"])
+        nt.links.new(ramp.outputs[0], hsv.inputs["Value"])
+        nt.links.new(hsv.outputs[0], b.inputs["Base Color"])
+    MATS[name] = m
+    return m
+
+
+def ink():
+    """Dark outline, seen only by the camera and only on the far side of the shell."""
+    if "_ink" in MATS:
+        return MATS["_ink"]
+    m = bpy.data.materials.new("_ink")
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+    dark = nt.nodes.new("ShaderNodeEmission")
+    dark.inputs[0].default_value = rgb("#33190F")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    path = nt.nodes.new("ShaderNodeLightPath")
+    inv = nt.nodes.new("ShaderNodeMath")
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 1
+    both = nt.nodes.new("ShaderNodeMath")
+    both.operation = "MULTIPLY"
+    nt.links.new(geo.outputs["Backfacing"], inv.inputs[1])
+    nt.links.new(inv.outputs[0], both.inputs[0])
+    nt.links.new(path.outputs["Is Camera Ray"], both.inputs[1])
+    nt.links.new(both.outputs[0], mix.inputs[0])
+    nt.links.new(clear.outputs[0], mix.inputs[1])
+    nt.links.new(dark.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+    MATS["_ink"] = m
+    return m
+
+
+def add(bm, m, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.02, smooth=False, line=INK):
+    me = bpy.data.meshes.new("part")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if smooth:
+        for f in bm.faces:
+            f.smooth = len(f.verts) == 4
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("part", me)
+    bpy.context.collection.objects.link(ob)
+    ob.location, ob.rotation_euler = loc, rot
+    me.materials.append(mat(m))
+    me.materials.append(ink())
+    if bevel:
+        mod = ob.modifiers.new("bevel", "BEVEL")
+        mod.width, mod.segments, mod.limit_method = bevel, 2, "ANGLE"
+    if line:
+        mod = ob.modifiers.new("ink", "SOLIDIFY")
+        mod.thickness, mod.offset, mod.use_flip_normals = line, 1, True
+        mod.material_offset = 1
+        mod.use_rim = False
+    return ob
+
+
+def box(m, x, y, z, w, d, h, rot=(0, 0, 0), bevel=0.025, line=INK):
+    """Box of size w,d,h whose base centre sits at x,y,z."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    bmesh.ops.scale(bm, vec=(w, d, h), verts=bm.verts)
+    return add(bm, m, (x, y, z + h / 2), rot, min(bevel, min(w, d, h) * 0.35), line=line)
+
+
+def cyl(m, x, y, z, r, h, r2=None, rot=(0, 0, 0), seg=20, bevel=0.015, line=INK):
+    """Cylinder or cone, centred on x,y with its base at z (its middle when rotated)."""
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=h)
+    mid = z if any(rot) else z + h / 2
+    return add(bm, m, (x, y, mid), rot, bevel, seg > 8, line)
+
+
+def ball(m, x, y, z, r, sq=1.0, line=INK):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=18, v_segments=12, radius=r)
+    bmesh.ops.scale(bm, vec=(1, 1, sq), verts=bm.verts)
+    ob = add(bm, m, (x, y, z), bevel=0, line=line)
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    return ob
+
+
+def prism(m, pts, depth, loc, rot=(0, 0, 0), bevel=0.015):
+    """Flat outline in x,z pushed back along y."""
+    bm = bmesh.new()
+    a = [bm.verts.new((px, 0, pz)) for px, pz in pts]
+    b = [bm.verts.new((px, depth, pz)) for px, pz in pts]
+    bm.faces.new(a)
+    bm.faces.new(b[::-1])
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts)
+        bm.faces.new((a[i], a[j], b[j], b[i]))
+    return add(bm, m, loc, rot, bevel)
+
+
+XROT = (0, math.pi / 2, 0)
+YROT = (math.pi / 2, 0, 0)
+
+
+class Face:
+    """Places parts on a wall: `F` faces front-left of the picture, `R` faces front-right."""
+
+    def __init__(self, side, at):
+        self.side, self.at = side, at
+
+    def box(self, m, u, z, w, h, d=0.06, out=0.0, **k):
+        if self.side == "F":
+            return box(m, u, self.at - out - d / 2, z, w, d, h, **k)
+        return box(m, self.at + out + d / 2, u, z, d, w, h, **k)
+
+    def disc(self, m, u, z, r, d=0.06, out=0.0, seg=20):
+        if self.side == "F":
+            return cyl(m, u, self.at - out - d / 2, z, r, d, rot=YROT, seg=seg)
+        return cyl(m, self.at + out + d / 2, u, z, r, d, rot=XROT, seg=seg)
+
+    def shape(self, m, u, z, pts, d=0.06, out=0.0):
+        if self.side == "F":
+            return prism(m, pts, d, (u, self.at - out - d, z))
+        return prism(m, pts, d, (self.at + out + d, u, z), (0, 0, math.pi / 2))
+
+    def door(self, u, z, w=0.42, h=0.7, m="door", trim="dark"):
+        def arch(w, h):
+            r = w / 2
+            return [(-r, 0), (r, 0)] + [(r * math.cos(a), h - r + r * math.sin(a)) for a in [i * math.pi / 8 for i in range(9)]]
+        self.shape(trim, u, z, arch(w + 0.14, h + 0.08), 0.06)
+        self.shape(m, u, z, arch(w, h), 0.05, 0.05)
+        for i in (-1, 1):
+            self.box("black", u + i * w / 6, z + 0.04, 0.012, h * 0.75, 0.01, 0.1, line=0)
+        self.disc("gold", u + w * 0.28, z + h * 0.45, 0.04, 0.05, 0.09)
+
+    def window(self, u, z, w=0.3, h=0.32, trim="dark"):
+        self.box(trim, u, z - 0.05, w + 0.12, h + 0.1, 0.05)
+        self.box("glass", u, z, w, h, 0.03, 0.04, line=0)
+        self.box(trim, u, z, 0.04, h, 0.03, 0.06, line=0)
+        self.box(trim, u, z + h / 2 - 0.02, w, 0.04, 0.03, 0.06, line=0)
+
+    def round_window(self, u, z, r=0.15, trim="dark"):
+        self.disc(trim, u, z, r + 0.05, 0.05)
+        self.disc("glass", u, z, r, 0.03, 0.04)
+        self.box(trim, u, z - r, 0.035, r * 2, 0.02, 0.07, line=0)
+        self.box(trim, u, z - 0.018, r * 2, 0.035, 0.02, 0.07, line=0)
+
+
+def ground(r=1.45, sq=0.0, m="dirt"):
+    """The worn patch each building stands on, the same one its empty plot shows."""
+    bm = bmesh.new()
+    n = 40
+    for mm, k, z, h in (("grass", 1.0, -0.12, 0.1), (m, 0.9, -0.04, 0.05)):
+        pts = []
+        for i in range(n):
+            a = i / n * math.tau
+            c, s = math.cos(a), math.sin(a)
+            p = 3.4
+            rad = 1 / ((abs(c) ** p + abs(s) ** p) ** (1 / p))
+            rad *= r * k * (1 + 0.025 * math.sin(5 * a + 1) + 0.02 * math.sin(9 * a))
+            pts.append((rad * c, rad * s))
+        bm = bmesh.new()
+        lo = [bm.verts.new((x, y, z)) for x, y in pts]
+        hi = [bm.verts.new((x, y, z + h)) for x, y in pts]
+        bm.faces.new(hi)
+        bm.faces.new(lo[::-1])
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+        add(bm, mm, bevel=0.02, line=INK if mm == "grass" else 0)
+    for _ in range(9):
+        a = rng.uniform(0, math.tau)
+        ball("stone", math.cos(a) * r * 0.93, math.sin(a) * r * 0.93, 0.02, rng.uniform(0.03, 0.06), 0.7)
+    for _ in range(10):
+        a = rng.uniform(math.pi * 1.0, math.tau * 1.02)
+        tuft(math.cos(a) * r * 1.0, math.sin(a) * r * 1.0)
+
+
+def tuft(x, y, m="leaf", s=1.0):
+    for i in (-1, 0, 1):
+        cyl(m, x + i * 0.04 * s, y, -0.02, 0.028 * s, (0.17 - abs(i) * 0.04) * s, 0, seg=6, bevel=0, line=0.009)
+
+
+def logs(w, d, h, z=0.0, m="log", r=0.1, x=0.0, y=0.0):
+    n = max(1, round(h / (r * 1.8)))
+    r = h / n / 1.8
+    box("dark", x, y, z, w - 0.1, d - 0.1, h, line=0)
+    for i in range(n):
+        zz = z + r * 0.9 + i * r * 1.8
+        for s in (-1, 1):
+            cyl(m, x, y + s * d / 2, zz, r, w + 0.26, rot=XROT, seg=14)
+            # The top logs stop at the wall, or they poke through the eaves.
+            cyl(m, x + s * w / 2, y, zz + r * 0.5, r, d + (0.26 if i < n - 2 else 0), rot=YROT, seg=14)
+        cyl("logend", x + w / 2 + 0.132, y - d / 2, zz, r * 0.78, 0.02, rot=XROT, seg=14, line=0)
+        cyl("logend", x + w / 2, y - d / 2 - (0.132 if i < n - 2 else 0), zz + r * 0.5, r * 0.78, 0.02, rot=YROT, seg=14, line=0)
+
+
+def planks(w, d, h, z=0.0, m="plank", trim="beam", x=0.0, y=0.0, step=0.17):
+    box(m, x, y, z, w - 0.04, d - 0.04, h, line=0)
+    for side, length, at in (("F", w, y - d / 2), ("R", d, x + w / 2)):
+        f = Face(side, at)
+        mid = x if side == "F" else y
+        n = max(2, round(length / step))
+        for i in range(n):
+            f.box(m, mid + (i + 0.5) / n * length - length / 2, z, length / n - 0.008, h, 0.04, 0, bevel=0.012, line=0.008)
+    for sx, sy in ((-1, -1), (1, -1), (1, 1)):
+        box(trim, x + sx * w / 2, y + sy * d / 2, z, 0.13, 0.13, h)
+
+
+def stones(w, d, h, z=0.0, m="stone", x=0.0, y=0.0, rowh=0.19, brick=0.34):
+    box(m, x, y, z, w, d, h, line=0)
+    rows = max(1, round(h / rowh))
+    rh = h / rows
+    for side, length, at in (("F", w, y - d / 2), ("R", d, x + w / 2)):
+        f = Face(side, at)
+        mid = x if side == "F" else y
+        for r in range(rows):
+            u = -length / 2 - (brick / 2 if r % 2 else 0)
+            while u < length / 2 - 0.02:
+                bw = brick * rng.uniform(0.8, 1.2)
+                a, b = max(u, -length / 2 - 0.02), min(u + bw, length / 2 + 0.02)
+                if length / 2 - b < 0.1:
+                    b = length / 2 + 0.02
+                f.box(m, mid + (a + b) / 2, z + r * rh, b - a - 0.012, rh - 0.012, 0.05, 0, bevel=0.025, line=0.008)
+                u = b
+
+
+def round_stones(r, h, z=0.0, m="stone", x=0.0, y=0.0, r2=None, rowh=0.2, n=16):
+    r2 = r if r2 is None else r2
+    cyl(m, x, y, z, r, h, r2, seg=32, line=0)
+    rows = max(1, round(h / rowh))
+    rh = h / rows
+    for k in range(rows):
+        rr = r + (r2 - r) * (k + 0.5) / rows
+        for i in range(n):
+            a = (i + (k % 2) / 2) / n * math.tau
+            if math.sin(a) > 0.75 or math.cos(a) < -0.8:
+                continue
+            box(m, x + rr * math.cos(a), y + rr * math.sin(a), z + k * rh, 0.07, math.tau * rr / n - 0.012, rh - 0.012,
+                rot=(0, 0, a), bevel=0.025, line=0.008)
+
+
+def gable(w, d, z, rise, m="thatch", over=0.2, wall="plank", x=0.0, y=0.0, rows=6, tile=0.2, ridge="beam"):
+    """Pitched roof with its ridge running left-back to right-front, laid shingle by shingle."""
+    prism(wall, [(-d / 2, 0), (d / 2, 0), (0, rise)], w - 0.02, (x + w / 2 - 0.01, y, z), (0, 0, math.pi / 2), 0)
+    run = d / 2 + over
+    drop = rise * run / (d / 2)
+    slope = math.hypot(run, drop)
+    ang = math.atan2(drop, run)
+    length = w + over * 2
+    n = max(3, round(length / tile))
+    for s in (-1, 1):
+        for r in range(rows):
+            t = (r + 0.5) / rows
+            for i in range(n):
+                u = (i + 0.5) / n * length - length / 2
+                jag = rng.uniform(-0.02, 0.02)
+                cy = s * run * (1 - t) - s * jag
+                cz = z + rise - drop * (1 - t) + 0.05
+                box(m, x + u, y + cy, cz - 0.03, length / n - 0.006, slope / rows * 1.32, 0.07,
+                    rot=(-s * ang - s * 0.09 if s > 0 else ang + 0.09, 0, 0), bevel=0.025, line=0.009)
+    cyl(ridge, x, y, z + rise + 0.09, 0.075, length + 0.08, rot=XROT, seg=12)
+    for s in (-1, 1):
+        box(ridge, x + w / 2 + over + 0.01, y + s * run / 2, z + rise - drop / 2 - 0.03, 0.07, slope + 0.05, 0.1, rot=(-s * ang, 0, 0))
+
+
+def cone_roof(r, h, z, m="roofblue", x=0.0, y=0.0, rows=5, n=16):
+    cyl(m, x, y, z, r * 0.98, h, 0.02, seg=24, bevel=0, line=0)
+    tilt = math.atan2(r, h)
+    for k in range(rows):
+        t = (k + 0.4) / rows
+        rr = r * (1 - t)
+        cnt = max(6, round(n * (1 - t * 0.8)))
+        for i in range(cnt):
+            a = (i + (k % 2) / 2) / cnt * math.tau
+            if math.sin(a) > 0.85:
+                continue
+            box(m, x + rr * math.cos(a), y + rr * math.sin(a), z + h * t - h / rows * 0.6, 0.05, math.tau * rr / cnt * 1.04,
+                h / rows * 1.25, rot=(0, -tilt + 0.06, a), bevel=0.02, line=0.009)
+    ball("gold", x, y, z + h + 0.03, 0.07)
+
+
+def flag(x, y, z, h=0.7, m="blue", s=1.0):
+    cyl("beam", x, y, z, 0.025, h, seg=8)
+    ball("gold", x, y, z + h + 0.02, 0.045)
+    prism(m, [(0, 0), (0.42 * s, 0.04), (0.32 * s, 0.14 * s), (0.42 * s, 0.26 * s), (0, 0.28 * s)], 0.03,
+          (x + 0.02, y, z + h - 0.32 * s), (0, 0, math.pi / 4))
+
+
+def chimney(x, y, z, h, w=0.3, smoke=True, m="stone"):
+    stones(w, w, h, z, m, x, y, 0.15, 0.2)
+    box("stonedark", x, y, z + h, w + 0.12, w + 0.12, 0.09)
+    if smoke:
+        for i, r in enumerate((0.09, 0.13, 0.1)):
+            ball("smoke", x + 0.07 * i - 0.02, y, z + h + 0.2 + i * 0.17, r, line=0.01)
+
+
+def barrel(x, y, z=0.0, s=1.0, m="plank"):
+    cyl(m, x, y, z, 0.13 * s, 0.17 * s, 0.16 * s, seg=16, bevel=0)
+    cyl(m, x, y, z + 0.17 * s, 0.16 * s, 0.17 * s, 0.13 * s, seg=16, bevel=0)
+    for k in (0.06, 0.25):
+        cyl("iron", x, y, z + k * s, 0.158 * s, 0.04 * s, seg=16, bevel=0, line=0)
+    cyl("dark", x, y, z + 0.33 * s, 0.11 * s, 0.02, seg=16, line=0)
+
+
+def crate(x, y, z=0.0, s=0.34, m="pale"):
+    box(m, x, y, z, s, s, s)
+    for f in (Face("F", y - s / 2), Face("R", x + s / 2)):
+        u = x if f.side == "F" else y
+        for k in (0, s - 0.06):
+            f.box("beam", u, z + k, s, 0.06, 0.02, line=0.006)
+        for k in (-1, 1):
+            f.box("beam", u + k * (s / 2 - 0.03), z, 0.06, s, 0.025, line=0.006)
+
+
+def sack(x, y, z=0.0, s=1.0):
+    ball("sack", x, y, z + 0.14 * s, 0.16 * s, 1.0)
+    cyl("sack", x, y, z + 0.26 * s, 0.05 * s, 0.1 * s, 0.09 * s, seg=12)
+    cyl("dark", x, y, z + 0.27 * s, 0.062 * s, 0.03 * s, seg=12, line=0)
+
+
+def log_stack(x, y, cols, rows, length=0.6, r=0.085, z=0.0, axis="y"):
+    """Cut logs piled with their pale ends toward the viewer."""
+    for k in range(rows):
+        for i in range(cols - (k % 2)):
+            u = (i + (k % 2) / 2 - (cols - 1) / 2) * r * 2.02
+            zz = z + r + k * r * 1.78
+            if axis == "y":
+                cyl("log", x + u, y, zz, r, length, rot=YROT, seg=14)
+                cyl("logend", x + u, y - length / 2 - 0.008, zz, r * 0.8, 0.02, rot=YROT, seg=14, line=0)
+            else:
+                cyl("log", x, y + u, zz, r, length, rot=XROT, seg=14)
+                cyl("logend", x + length / 2 + 0.008, y + u, zz, r * 0.8, 0.02, rot=XROT, seg=14, line=0)
+
+
+def axe_block(x, y):
+    cyl("log", x, y, 0, 0.17, 0.24, seg=16)
+    cyl("logend", x, y, 0.24, 0.145, 0.015, seg=16, line=0)
+    cyl("beam", x + 0.12, y, 0.46, 0.025, 0.46, rot=(0, 0.9, 0), seg=8)
+    prism("steel", [(-0.09, -0.06), (0.06, -0.09), (0.06, 0.09), (-0.09, 0.05)], 0.05, (x - 0.04, y - 0.02, 0.31), (0, 0.9, 0))
+
+
+def anvil(x, y, z=0.0, s=1.0):
+    cyl("log", x, y, z, 0.15 * s, 0.2 * s, seg=14)
+    box("iron", x, y, z + 0.2 * s, 0.16 * s, 0.14 * s, 0.1 * s)
+    box("iron", x, y, z + 0.3 * s, 0.36 * s, 0.17 * s, 0.1 * s)
+    cyl("iron", x + 0.25 * s, y, z + 0.35 * s, 0.05 * s, 0.16 * s, 0.005, rot=XROT, seg=10)
+
+
+def gear(x, y, z, r, m="gold", rot=YROT, d=0.09):
+    cyl(m, x, y, z, r, d, rot=rot, seg=24)
+    for i in range(9):
+        a = i / 9 * math.tau
+        o = box(m, 0, 0, 0, r * 0.32, r * 0.3, d)
+        base = Matrix.Translation((x, y, z)) @ Matrix.Rotation(rot[0], 4, "X") @ Matrix.Rotation(rot[1], 4, "Y")
+        o.matrix_world = base @ Matrix.Rotation(a, 4, "Z") @ Matrix.Translation((r * 1.08, 0, 0))
+    k = Matrix.Rotation(rot[0], 4, "X") @ Matrix.Rotation(rot[1], 4, "Y") @ Vector((0, 0, d))
+    if k.y > 0 or k.x < 0:
+        k = -k
+    cyl("iron", x + k.x * 0.55, y + k.y * 0.55, z, r * 0.36, d * 0.5, rot=rot, seg=16)
+
+
+def crop_rows(x0, x1, y0, y1, kinds):
+    rows = len(kinds)
+    for k, kind in enumerate(kinds):
+        y = y0 + (y1 - y0) * (k + 0.5) / rows
+        box("soil", (x0 + x1) / 2, y, 0.0, x1 - x0, (y1 - y0) / rows * 0.72, 0.07, bevel=0.03)
+        n = max(2, round((x1 - x0) / 0.2))
+        for i in range(n):
+            x = x0 + (x1 - x0) * (i + 0.5) / n
+            if kind == "wheat":
+                for j in (-1, 0, 1):
+                    cyl("wheat", x + j * 0.05, y, 0.06, 0.012, 0.24, seg=6, bevel=0, line=0.006)
+                    ball("wheat", x + j * 0.055, y, 0.34, 0.036, 2.0, line=0.01)
+            elif kind == "pumpkin":
+                ball("pumpkin", x, y, 0.15, 0.1, 0.8)
+                cyl("leaf", x, y, 0.21, 0.018, 0.07, seg=6)
+            elif kind == "tomato":
+                ball("leaf", x, y, 0.14, 0.08)
+                ball("red", x + 0.05, y - 0.06, 0.16, 0.042)
+            else:
+                ball("leaf", x, y, 0.12, 0.085, 0.75)
+
+
+def fence(x0, y0, x1, y1, n):
+    for i in range(n + 1):
+        t = i / n
+        box("white", x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0, 0.06, 0.06, 0.3)
+    ln, a = math.hypot(x1 - x0, y1 - y0), math.atan2(y1 - y0, x1 - x0)
+    for z in (0.1, 0.2):
+        box("white", (x0 + x1) / 2, (y0 + y1) / 2, z, ln, 0.03, 0.045, rot=(0, 0, a))
+
+
+def sails(x, y, z, r=0.95, cloth="white"):
+    """Four windmill sails turning on the front-right wall."""
+    base = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")
+    cyl("beam", x - 0.1, y, z, 0.07, 0.4, rot=XROT, seg=12)
+    for i in range(4):
+        turn = base @ Matrix.Rotation(i * math.pi / 2 + 0.42, 4, "Z")
+        arm = box("beam", 0, 0, 0, r, 0.055, 0.05)
+        arm.matrix_world = turn @ Matrix.Translation((r / 2, 0, 0.03))
+        sheet = box(cloth, 0, 0, 0, r * 0.72, 0.26, 0.025, bevel=0.01)
+        sheet.matrix_world = turn @ Matrix.Translation((r * 0.6, 0.15, 0.01))
+        for k in range(4):
+            rib = box("beam", 0, 0, 0, 0.022, 0.28, 0.02, line=0)
+            rib.matrix_world = turn @ Matrix.Translation((r * (0.27 + k * 0.22), 0.15, 0.035))
+    ball("gold", x + 0.08, y, z, 0.09)
+
+
+# ---- the buildings ---------------------------------------------------------------
+
+
+def hut1():
+    ground(1.36)
+    logs(1.7, 1.35, 1.05)
+    gable(1.7, 1.35, 1.05, 0.8, "thatch", wall="log")
+    Face("R", 0.95).door(0, 0, 0.46, 0.8)
+    Face("R", 0.86).round_window(0, 1.36, 0.13)
+    Face("F", -0.77).window(-0.42, 0.34, 0.32, 0.32)
+    Face("F", -0.77).window(0.28, 0.34, 0.32, 0.32)
+    chimney(-0.35, 0.35, 1.3, 0.85)
+    barrel(1.12, -0.68, s=1.1)
+
+
+def hut2():
+    ground()
+    stones(1.8, 1.4, 0.55)
+    planks(1.8, 1.4, 0.65, 0.55, "plaster", step=9)
+    for f, a, b in ((Face("F", -0.7), -0.9, 0.9), (Face("R", 0.9), -0.7, 0.7)):
+        f.box("beam", 0, 0.52, b - a + 0.1, 0.1, 0.09)
+        f.box("beam", 0, 1.04, b - a + 0.1, 0.09, 0.07)
+    F, R = Face("F", -0.72), Face("R", 0.94)
+    for u in (-0.55, 0.0, 0.55):
+        F.window(u, 0.74, 0.28, 0.3)
+    for u in (-0.275, 0.275):
+        F.box("beam", u, 0.58, 0.07, 0.6, 0.06)
+    R.door(0, 0, 0.5, 0.86, trim="stonedark")
+    for u in (-0.5, 0.5):
+        R.window(u, 0.74, 0.18, 0.28)
+    gable(1.8, 1.4, 1.2, 0.85, "roofblue", wall="plaster")
+    Face("R", 0.9).round_window(0, 1.5, 0.14)
+    chimney(-0.45, 0.35, 1.5, 0.85)
+    flag(0.95, 0, 2.05, 0.6)
+    for u in (-0.55, 0.0, 0.55):
+        for j in (-0.09, 0.0, 0.09):
+            ball("red" if j else "wheat", u + j, -0.86, 0.71, 0.045, line=0.008)
+
+
+def battlement(w, d, z, m="stone", x=0.0, y=0.0, s=0.2):
+    box(m, x, y, z, w + 0.16, d + 0.16, 0.12)
+    for side, length in (("F", w + 0.1), ("R", d + 0.1), ("B", w + 0.1), ("L", d + 0.1)):
+        n = max(3, round(length / 0.36))
+        for i in range(n):
+            u = -length / 2 + (i + 0.5) * length / n
+            px, py = {"F": (u, -d / 2 - 0.02), "B": (u, d / 2 + 0.02), "R": (w / 2 + 0.02, u), "L": (-w / 2 - 0.02, u)}[side]
+            box(m, x + px, y + py, z + 0.12, s, s, 0.2)
+
+
+def hut3():
+    ground(1.55)
+    stones(1.75, 1.45, 1.35)
+    battlement(1.75, 1.45, 1.35)
+    stones(0.95, 0.85, 0.75, 1.45, x=-0.2, y=0.15)
+    gable(0.95, 0.85, 2.2, 0.62, "roofblue", 0.13, "stone", x=-0.2, y=0.15, rows=4)
+    Face("F", -0.3).window(-0.2, 1.75, 0.24, 0.28)
+    for x, y in ((0.9, -0.74), (-0.88, -0.74), (0.9, 0.74)):
+        round_stones(0.32, 1.75, x=x, y=y, n=12)
+        cyl("stonedark", x, y, 1.75, 0.38, 0.1, seg=24)
+        cone_roof(0.44, 0.72, 1.85, x=x, y=y, n=11, rows=4)
+    R, F = Face("R", 0.9), Face("F", -0.75)
+    R.door(0, 0, 0.56, 0.86, trim="stonedark")
+    R.box("blue", 0, 0.98, 0.36, 0.34, 0.03, 0.03)
+    R.disc("gold", 0, 1.16, 0.1, 0.03, 0.06)
+    for u in (-0.3, 0.3):
+        F.window(u, 0.7, 0.2, 0.36, "stonedark")
+    F.box("gold", 0, 0.25, 0.42, 0.36, 0.03, 0.04)
+    F.box("blue", 0, 0.29, 0.34, 0.28, 0.03, 0.06)
+    flag(-0.2, 0.15, 2.8, 0.62, s=1.2)
+
+
+def farm1():
+    ground()
+    planks(1.15, 1.1, 0.7, x=-0.35, y=0.3)
+    gable(1.15, 1.1, 0.7, 0.6, "thatch", 0.15, x=-0.35, y=0.3, rows=5)
+    R = Face("R", 0.26)
+    R.box("dark", 0.3, 0, 0.6, 0.62, 0.05)
+    R.box("pale", 0.3, 0.03, 0.5, 0.55, 0.05, 0.03)
+    crop_rows(-1.05, 1.05, -1.1, -0.4, ["wheat", "leaf"])
+    sack(0.7, 0.35)
+
+
+def barn(w, d, h, rise, x, y):
+    planks(w, d, h, m="red", trim="white", x=x, y=y)
+    gable(w, d, h, rise, "stonedark", 0.15, "red", x, y, 5, ridge="white")
+    R = Face("R", x + w / 2 + 0.04)
+    R.box("white", y, 0, 0.72, 0.74, 0.04)
+    R.box("red", y, 0.05, 0.6, 0.64, 0.04, 0.03)
+    for s in (-1, 1):
+        R.box("white", y, 0.33, 0.8, 0.06, 0.03, 0.07, rot=(s * 0.8, 0, 0), line=0.006)
+    R.box("white", y, h + 0.12, 0.34, 0.34, 0.03)
+    R.box("dark", y, h + 0.16, 0.25, 0.25, 0.03, 0.02)
+    Face("F", y - d / 2 - 0.03).window(x, 0.3, 0.3, 0.26, "white")
+
+
+def farm2():
+    ground()
+    barn(1.25, 1.15, 0.8, 0.62, -0.35, 0.35)
+    crop_rows(-1.15, 0.75, -1.15, -0.4, ["wheat", "tomato", "leaf"])
+    fence(-1.25, -1.28, 1.1, -1.28, 6)
+    fence(1.1, -1.28, 1.1, -0.45, 2)
+    sack(0.75, 0.2)
+    sack(0.85, 0.5, s=0.9)
+
+
+def farm3():
+    ground(1.55)
+    round_stones(0.36, 1.75, x=-1.02, y=0.65, n=12)
+    cone_roof(0.46, 0.5, 1.75, "red", -1.02, 0.65, 4, 12)
+    barn(1.45, 1.3, 0.95, 0.75, 0.0, 0.35)
+    crop_rows(-1.3, 0.95, -1.28, -0.42, ["wheat", "pumpkin", "tomato"])
+    fence(-1.38, -1.4, 1.2, -1.4, 7)
+    fence(1.2, -1.4, 1.2, -0.5, 2)
+    for x, y, z in ((1.12, 0.05, 0), (1.12, 0.72, 0), (1.12, 0.4, 0.26)):
+        cyl("wheat", x, y, z + 0.15, 0.17, 0.3, rot=XROT)
+        cyl("orange", x, y, z + 0.15, 0.175, 0.05, rot=XROT, line=0)
+    ball("gold", 0.8, 0.35, 1.88, 0.07)
+
+
+def lean_to(w, d, h, m, x=0.0, y=0.0, rise=0.35, rows=5):
+    """An open shed: posts, a back wall and one roof sloping toward the viewer."""
+    box("plank", x, y + d / 2, 0, w, 0.07, h + rise - 0.05)
+    box("plank", x - w / 2, y, 0, 0.07, d, h)
+    for sx in (-1, 0, 1) if w > 1.5 else (-1, 1):
+        box("beam", x + sx * w / 2, y - d / 2, 0, 0.12, 0.12, h)
+    box("beam", x + w / 2, y + d / 2, 0, 0.12, 0.12, h + rise)
+    box("beam", x, y - d / 2, h - 0.02, w + 0.2, 0.12, 0.1)
+    run, ang = d + 0.45, math.atan2(rise, d)
+    n = round((w + 0.4) / 0.21)
+    for r in range(rows):
+        t = (r + 0.5) / rows
+        for i in range(n):
+            u = (i + 0.5) / n * (w + 0.4) - (w + 0.4) / 2
+            yy = -run / 2 + run * t + rng.uniform(-0.02, 0.02)
+            box(m, x + u, y + yy, h + 0.1 + rise * (yy + d / 2) / d, (w + 0.4) / n - 0.006, run / rows * 1.32, 0.07,
+                rot=(ang + 0.07, 0, 0), bevel=0.025, line=0.009)
+
+
+def shed1():
+    ground()
+    lean_to(1.5, 0.95, 0.95, "thatch", -0.1, 0.35)
+    log_stack(-0.35, 0.3, 4, 3, 0.8)
+    axe_block(0.75, -0.75)
+    log_stack(-0.6, -0.85, 2, 1, 0.5)
+
+
+def shed2():
+    ground()
+    lean_to(1.95, 1.05, 1.1, "leaf", -0.05, 0.4)
+    log_stack(-0.55, 0.35, 5, 5, 0.9)
+    log_stack(0.48, 0.35, 4, 3, 0.9)
+    axe_block(0.95, -0.85)
+    log_stack(-0.65, -0.85, 4, 2, 0.55)
+
+
+def shed3():
+    ground(1.55)
+    lean_to(2.2, 1.15, 1.25, "leaf", -0.05, 0.5, 0.45, 6)
+    log_stack(-0.62, 0.45, 5, 6, 1.0)
+    log_stack(0.52, 0.45, 5, 4, 1.0)
+    box("beam", -0.15, -0.8, 0.3, 1.7, 0.45, 0.09)
+    for sx in (-0.85, 0.55):
+        for sy in (-0.98, -0.62):
+            box("beam", sx, sy, 0, 0.09, 0.09, 0.32)
+    gear(0.1, -0.82, 0.42, 0.3, "steel", d=0.04)
+    cyl("log", -0.62, -0.8, 0.49, 0.1, 0.8, rot=XROT)
+    for k in range(4):
+        box("pale", 1.12, -0.75, 0.09 * k, 0.4, 0.8, 0.075)
+
+
+def forge(x, y, s=1.0):
+    stones(0.6 * s, 0.55 * s, 0.42 * s, x=x, y=y, rowh=0.14, brick=0.22)
+    box("black", x, y, 0.42 * s, 0.5 * s, 0.45 * s, 0.05, line=0)
+    for i in range(6):
+        cyl("fire", x + rng.uniform(-0.16, 0.16) * s, y + rng.uniform(-0.13, 0.13) * s, 0.45 * s, 0.09 * s,
+            rng.uniform(0.18, 0.36) * s, 0, seg=8, bevel=0, line=0.01)
+
+
+def workshop1():
+    ground()
+    lean_to(1.5, 1.1, 1.05, "orange", -0.1, 0.3)
+    forge(-0.3, -0.05, 1.15)
+    anvil(0.35, -0.75, s=1.4)
+    chimney(-0.45, 0.8, 1.0, 0.75, 0.32)
+    barrel(-0.9, -0.75)
+    crate(0.98, -0.2, s=0.32)
+
+
+def workshop2():
+    ground()
+    stones(1.3, 1.25, 0.95, x=-0.4, y=0.2)
+    gable(1.3, 1.25, 0.95, 0.7, "orange", 0.16, "plank", -0.4, 0.2)
+    R, F = Face("R", 0.28), Face("F", -0.46)
+    R.shape("stonedark", 0.2, 0, [(-0.38, 0), (0.38, 0), (0.38, 0.5), (0.2, 0.78), (-0.2, 0.78), (-0.38, 0.5)], 0.08)
+    R.box("black", 0.2, 0.02, 0.56, 0.5, 0.03, 0.07, line=0)
+    for u, h in ((0.04, 0.3), (0.2, 0.42), (0.36, 0.28)):
+        cyl("fire", 0.4, u, 0.04, 0.1, h, 0, seg=8, bevel=0, line=0.01)
+    F.window(-0.65, 0.4, 0.3, 0.3)
+    F.box("beam", 0.0, 0.35, 0.42, 0.42, 0.04, 0.02)
+    F.box("steel", -0.08, 0.42, 0.05, 0.26, 0.03, 0.06)
+    F.box("steel", 0.09, 0.62, 0.2, 0.08, 0.04, 0.06)
+    F.box("pale", 0.09, 0.4, 0.04, 0.24, 0.03, 0.06)
+    chimney(-0.65, 0.5, 1.2, 0.9, 0.34)
+    anvil(0.85, -0.55, s=1.3)
+    barrel(-0.95, -0.85, s=1.1)
+    barrel(-0.62, -0.95, s=0.95)
+    crate(0.95, 0.85, s=0.34)
+
+
+def workshop3():
+    ground(1.55)
+    stones(1.6, 1.4, 1.1, x=-0.3, y=0.25)
+    gable(1.6, 1.4, 1.1, 0.8, "orange", 0.17, "stone", -0.3, 0.25, 7)
+    R, F = Face("R", 0.53), Face("F", -0.49)
+    R.shape("stonedark", 0.25, 0, [(-0.44, 0), (0.44, 0), (0.44, 0.58), (0.24, 0.9), (-0.24, 0.9), (-0.44, 0.58)], 0.08)
+    R.box("black", 0.25, 0.02, 0.64, 0.6, 0.03, 0.07, line=0)
+    for u, h in ((0.03, 0.34), (0.25, 0.5), (0.47, 0.32)):
+        cyl("fire", 0.66, u, 0.04, 0.12, h, 0, seg=8, bevel=0, line=0.01)
+    gear(0.72, 0.25, 1.42, 0.25, "gold", XROT)
+    F.window(-0.75, 0.5, 0.3, 0.34)
+    F.window(-0.2, 0.5, 0.3, 0.34)
+    gear(0.28, -0.56, 0.62, 0.19, "steel")
+    chimney(-0.75, 0.6, 1.4, 1.0, 0.36)
+    chimney(-0.15, 0.6, 1.4, 0.8, 0.3)
+    anvil(1.08, -0.6, s=1.4)
+    crate(-1.0, -0.98, s=0.38)
+    crate(-0.55, -1.02, s=0.32)
+    gear(-0.55, -1.02, 0.42, 0.13, "gold", (0, 0, 0.001), 0.06)
+    barrel(1.1, 0.98, s=1.2)
+
+
+def mill1():
+    ground(1.3)
+    logs(1.0, 1.0, 0.35, r=0.09)
+    planks(0.9, 0.9, 1.05, 0.35)
+    gable(0.9, 0.9, 1.4, 0.55, "thatch", 0.14, rows=4)
+    sails(0.72, 0, 1.45, 0.85)
+    Face("F", -0.48).door(0, 0.02, 0.34, 0.62)
+    Face("F", -0.48).window(0, 0.95, 0.22, 0.22)
+    sack(-0.75, -0.75, s=1.1)
+
+
+def mill2():
+    ground(1.35)
+    round_stones(0.72, 0.4, n=18)
+    cyl("white", 0, 0, 0.4, 0.68, 1.35, 0.5, seg=32)
+    cyl("beam", 0, 0, 1.72, 0.56, 0.09, seg=32)
+    cone_roof(0.68, 0.7, 1.8, "red", n=15)
+    sails(0.78, 0, 1.62, 1.0)
+    F = Face("F", -0.7)
+    F.door(-0.05, 0.02, 0.38, 0.66)
+    Face("F", -0.55).window(-0.05, 1.12, 0.24, 0.24)
+    sack(-0.85, -0.7, s=1.15)
+    sack(-0.55, -0.98, s=1.0)
+    crate(0.9, -0.9, s=0.3)
+
+
+def mill3():
+    ground(1.5)
+    round_stones(0.85, 1.0, r2=0.76, n=20)
+    cyl("beam", 0, 0, 1.0, 0.98, 0.09, seg=32)
+    for i in range(18):
+        a = i / 18 * math.tau
+        box("white", 0.92 * math.cos(a), 0.92 * math.sin(a), 1.08, 0.05, 0.05, 0.22, rot=(0, 0, a))
+    cyl("white", 0, 0, 1.05, 0.66, 1.0, 0.52, seg=32)
+    cyl("gold", 0, 0, 2.03, 0.58, 0.09, seg=32)
+    cone_roof(0.7, 0.75, 2.1, "roofblue", n=15)
+    sails(0.8, 0, 1.95, 1.15, "wheat")
+    F = Face("F", -0.84)
+    F.door(-0.1, 0.02, 0.44, 0.76, trim="stonedark")
+    Face("F", -0.6).window(-0.05, 1.5, 0.24, 0.26)
+    for x, y, s in ((-1.0, -0.72, 1.2), (-0.72, -1.02, 1.1), (-1.02, -1.02, 1.0), (0.98, -0.98, 1.1)):
+        sack(x, y, s=s)
+    crate(1.05, -0.55, s=0.34)
+    flag(0, 0, 2.85, 0.4, "red", 0.9)
+
+
+def tower_top(z, w, roof, trim, wall):
+    box(trim, 0, 0, z, w + 0.3, w + 0.3, 0.1)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(trim, sx * w / 2, sy * w / 2, z + 0.1, 0.11, 0.11, 0.66)
+    for f in (Face("F", -w / 2 - 0.06), Face("R", w / 2 + 0.06)):
+        for i in range(5):
+            f.box(wall, (i - 2) * (w + 0.1) / 5, z + 0.1, (w + 0.1) / 5 - 0.01, 0.27, 0.06)
+    box("black", 0, 0, z + 0.1, w * 0.7, w * 0.7, 0.6, line=0)
+    s = (w / 2 + 0.24) * math.sqrt(2)
+    rows, h = 5, 0.72
+    for k in range(rows):
+        a, b = 1 - k / rows, 1 - (k + 1.25) / rows
+        cyl(roof, 0, 0, z + 0.74 + h * k / rows, s * a, h / rows * 1.25, s * max(b, 0.02), seg=4, bevel=0.02).rotation_euler[2] = math.pi / 4
+    flag(0, 0, z + 1.42, 0.5)
+
+
+def tower1():
+    ground(1.0)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cyl("log", sx * 0.42, sy * 0.42, 0, 0.09, 1.55, seg=12)
+    for side in ("F", "R"):
+        f = Face(side, -0.44 if side == "F" else 0.44)
+        for s in (-1, 1):
+            f.box("beam", 0, 0.75, 1.15, 0.08, 0.05, rot=(0, s * 0.85, 0) if side == "F" else (s * 0.85, 0, 0))
+    for i in range(8):
+        u = -0.7 + i * 0.2
+        for x, y in ((u, -0.72), (0.72, u)):
+            cyl("log", x, y, 0, 0.095, 0.48, seg=10)
+            cyl("logend", x, y, 0.48, 0.095, 0.16, 0.0, seg=10)
+    tower_top(1.5, 0.92, "thatch", "beam", "plank")
+
+
+def stone_tower(m, roof, trim, big=False):
+    ground(1.0)
+    stones(1.25, 1.25, 0.5, m=m)
+    stones(1.0, 1.0, 1.1, 0.5, m)
+    Face("R", 0.66).door(0, 0.0, 0.38, 0.62, trim="dark")
+    for f in (Face("F", -0.54), Face("R", 0.54)):
+        f.window(0, 0.98, 0.18, 0.3)
+    if big:
+        for f in (Face("F", -0.55), Face("R", 0.55)):
+            f.box("gold", 0, 1.42, 1.06, 0.08, 0.05)
+        Face("F", -0.68).box("blue", 0, 0.08, 0.34, 0.36, 0.03)
+        Face("F", -0.68).disc("gold", 0, 0.27, 0.1, 0.03, 0.03)
+    tower_top(1.6, 0.98, roof, trim, m)
+
+
+def store():
+    ground(1.45)
+    planks(1.9, 1.0, 1.05, x=-0.05, y=0.55, m="plank")
+    gable(1.9, 1.0, 1.05, 0.6, "teal", 0.16, x=-0.05, y=0.55, rows=5)
+    F = Face("F", 0.05)
+    F.box("dark", -0.05, 0.02, 1.45, 0.8, 0.02, 0.04)
+    n = 9
+    for i in range(n):
+        box("white" if i % 2 else "teal", -0.05 + (i - (n - 1) / 2) * 0.2, -0.22, 0.86, 0.2, 0.62, 0.05, rot=(0.42, 0, 0), line=0.01)
+    log_stack(-0.65, -0.3, 4, 3, 0.55)
+    crate(0.12, -0.15, s=0.42)
+    crate(0.55, -0.12, s=0.36)
+    box("door", 0.42, -0.85, 0, 0.62, 0.4, 0.26)
+    for u in (0.2, 0.64):
+        box("gold", u, -0.85, 0, 0.06, 0.43, 0.27, line=0.006)
+    for i in range(22):
+        cyl("gold", 0.42 + rng.uniform(-0.23, 0.23), -0.85 + rng.uniform(-0.12, 0.12), 0.25 + rng.uniform(0, 0.11), 0.065, 0.025,
+            rot=(rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), 0), seg=14, line=0.008)
+    barrel(1.12, -0.35, s=1.25)
+    sack(1.1, -0.85, s=1.1)
+    Face("R", 0.94).round_window(0.55, 1.2, 0.12)
+
+
+def stakes(r, m="gold"):
+    pts = [(-r, -r), (r, -r), (r, r), (-r, r)]
+    for x, y in pts:
+        cyl("beam", x, y, 0, 0.055, 0.46, seg=10)
+        ball(m, x, y, 0.49, 0.075)
+    for i in range(4):
+        (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % 4]
+        cyl("rope", (x0 + x1) / 2, (y0 + y1) / 2, 0.34, 0.022, 2 * r, rot=XROT if y0 == y1 else YROT, seg=8, bevel=0, line=0.01)
+
+
+def hammer_sign(x, y, s=1.0):
+    box("beam", x, y, 0, 0.11 * s, 0.11 * s, 1.0 * s)
+    # Turned to face the camera, so the hammer reads at phone size.
+    turn = Matrix.Translation((x, y, 1.15 * s)) @ Matrix.Rotation(math.pi / 4, 4, "Z")
+    for m, w, d, h, off, tilt in (("pale", 0.95, 0.1, 0.72, (0, -0.1, 0), 0), ("beam", 0.09, 0.07, 0.5, (0.0, -0.19, -0.04), 0.6),
+                                  ("iron", 0.36, 0.1, 0.17, (0.13, -0.2, 0.17), 0.6)):
+        o = box(m, 0, 0, 0, w * s, d * s, h * s)
+        o.matrix_world = turn @ Matrix.Translation([v * s for v in off]) @ Matrix.Rotation(tilt, 4, "Y")
+
+
+def site():
+    ground()
+    stakes(1.05)
+    hammer_sign(-0.1, 0.35, 1.25)
+    for k in range(3):
+        box("pale", 0.55 + 0.03 * k, -0.45, 0.085 * k, 0.32, 0.95, 0.075, rot=(0, 0, 0.12 * (k - 1)))
+    for x, y, z in ((-0.62, -0.55, 0), (-0.3, -0.62, 0), (-0.46, -0.58, 0.17)):
+        box("stone", x, y, z, 0.28, 0.24, 0.16)
+
+
+def tower_site():
+    ground()
+    stones(1.5, 1.5, 0.2, rowh=0.2, brick=0.4)
+    box("soil", 0, 0, 0.2, 1.2, 1.2, 0.02, line=0)
+    stakes(1.1)
+    hammer_sign(0, 0.05, 1.3)
+
+
+ALL = {
+    "hut": hut1, "hut-2": hut2, "hut-3": hut3,
+    "farm": farm1, "farm-2": farm2, "farm-3": farm3,
+    "shed": shed1, "shed-2": shed2, "shed-3": shed3,
+    "workshop": workshop1, "workshop-2": workshop2, "workshop-3": workshop3,
+    "mill": mill1, "mill-2": mill2, "mill-3": mill3,
+    "tower": tower1,
+    "tower-stone": lambda: stone_tower("stone", "roofblue", "beam"),
+    "tower-brick": lambda: stone_tower("brick", "stonedark", "beam"),
+    "tower-cement": lambda: stone_tower("cement", "blue", "stonedark", True),
+    "store": store, "site": site, "tower-site": tower_site,
+}
+
+
+def stage():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    MATS.clear()
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = 40
+    sc.cycles.use_denoising = True
+    sc.cycles.max_bounces = 5
+    sc.cycles.transparent_max_bounces = 24
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "METAL"
+        prefs.get_devices()
+        for d in prefs.devices:
+            d.use = d.type == "METAL"
+        sc.cycles.device = "GPU"
+    except (KeyError, TypeError):
+        pass
+    sc.render.film_transparent = True
+    sc.view_settings.view_transform = "Standard"
+    sc.world = bpy.data.worlds.new("sky")
+    sc.world.use_nodes = True
+    bg = sc.world.node_tree.nodes["Background"]
+    bg.inputs[0].default_value, bg.inputs[1].default_value = (0.75, 0.85, 1.0, 1), 0.75
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy, sun.data.angle, sun.data.color = 3.1, 0.12, (1.0, 0.93, 0.8)
+    sun.rotation_euler = Vector((0.15, -0.75, 1.0)).to_track_quat("Z", "Y").to_euler()
+    sc.collection.objects.link(sun)
+    return sc
+
+
+def shoot(sc, name):
+    size = 640 if name.startswith("hut") else 512
+    view = Vector((1, -1, 0.92)).normalized()
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    cam.data.type = "ORTHO"
+    cam.rotation_euler = view.to_track_quat("Z", "Y").to_euler()
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    bpy.context.view_layer.update()
+    inv = cam.rotation_euler.to_matrix().transposed()
+    pts = [inv @ (o.matrix_world @ v.co) for o in sc.objects if o.type == "MESH" and not o.hide_render for v in o.data.vertices]
+    lo = Vector([min(p[i] for p in pts) for i in range(3)])
+    hi = Vector([max(p[i] for p in pts) for i in range(3)])
+    w, h = hi.x - lo.x + 0.06, hi.y - lo.y + 0.06
+    # Tight on the drawing, so the app can stand it on the ground by its bottom edge.
+    big = max(w, h)
+    sc.render.resolution_x, sc.render.resolution_y = round(size * w / big), round(size * h / big)
+    cam.data.ortho_scale = big
+    mid = (lo + hi) / 2
+    cam.location = cam.rotation_euler.to_matrix() @ Vector((mid.x, mid.y, hi.z + 5))
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.render.image_settings.compression = 95
+    sc.render.filepath = str(OUT / f"{name}.png")
+    bpy.ops.render.render(write_still=True)
+
+
+OUT.mkdir(parents=True, exist_ok=True)
+unknown = [n for n in args if n not in ALL]
+if unknown:
+    sys.exit(f"No such building: {', '.join(unknown)}. Pick from {', '.join(ALL)}.")
+for name in args or ALL:
+    rng.seed(name)
+    scene = stage()
+    ALL[name]()
+    shoot(scene, name)
