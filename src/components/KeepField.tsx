@@ -21,7 +21,6 @@ import {
   BASH_MS,
   BASH_REACH,
   clampToWalls,
-  hordeSize,
   maxBuildingHp,
   maxTowerHp,
   maxWallEdgeHp,
@@ -29,6 +28,7 @@ import {
 } from '../game/combat';
 import { FOREST, nearestTree, pineById, treeOnWalk, type ForestPine } from '../game/forest';
 import { wallRank } from '../game/keep';
+import { inCamp, nextRaidDelay, raidSize, spreadOut, trollMarks } from '../game/raids';
 import { campaignComplete, currentLevel } from '../game/progress';
 import {
   BUILD_SPOTS,
@@ -62,6 +62,7 @@ import {
 } from '../game/world';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
+import { TrollMarkers } from './TrollMarkers';
 import { BuildGuide } from './BuildGuide';
 import { BuildSpot } from './BuildSpot';
 import { FieldSheet, type FieldTarget } from './FieldSheet';
@@ -112,7 +113,6 @@ const CHOP_MS = 520;
 /** A small pine gives less wood, so it falls faster. */
 const SMALL_CHOP_MS = 260;
 const chopMs = (pine: ForestPine) => (pine.main ? CHOP_MS : SMALL_CHOP_MS);
-const WAVE_MS = 26000;
 const FOE_SAVE_MS = 1000;
 const TOWER_RANGE = 12;
 const WEAPON: Record<HeroId, string> = {
@@ -256,7 +256,6 @@ export function KeepField() {
   const goal = nextBuild(buildSnap);
   const done = campaignComplete({ questsDone, recruited, buildingLevels });
   const chapter = currentLevel({ questsDone, recruited, buildingLevels });
-  const hordeCap = chapter.hordes;
 
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [now, setNow] = useState(() => Date.now());
@@ -285,7 +284,6 @@ export function KeepField() {
   const [loot, setLoot] = useState<{ x: number; y: number; n: number; key: number } | null>(null);
   const [drops, setDrops] = useState<Drop[]>([]);
   const [flies, setFlies] = useState<Fly[]>([]);
-  const [wave, setWave] = useState(0);
 
   const world = useMemo(() => worldSize(box.width, box.height), [box.width, box.height]);
   const boxRef = useRef(box);
@@ -461,7 +459,6 @@ export function KeepField() {
       foesRef.current = saved.foes;
       savedFoes.current = saved.foes.length;
       setFoes(saved.foes);
-      setWave(saved.hordeWave);
     };
     if (useKidsStore.persist.hasHydrated()) restore();
     return useKidsStore.persist.onFinishHydration(restore);
@@ -592,16 +589,20 @@ export function KeepField() {
         markWaveRef.current(0, chapter.n);
         lastWave.current = mag > 0.15 ? nowTick + 6000 : 0;
       }
-      if (mag > 0.15 && lastWave.current === 0 && waveRef.current < hordeCap) lastWave.current = nowTick + 9000;
-      if (lastWave.current && nowTick >= lastWave.current && waveRef.current < hordeCap) {
+      // Armed by walking, so trolls don't keep raiding while nobody is playing.
+      if (mag > 0.15 && lastWave.current === 0) {
+        const wait = nextRaidDelay(waveRef.current, hordeCap, foesRef.current.filter((f) => f.hp > 0).length);
+        if (wait !== null) lastWave.current = nowTick + wait;
+      }
+      if (lastWave.current && nowTick >= lastWave.current) {
         waveRef.current += 1;
-        lastWave.current = waveRef.current >= hordeCap ? 0 : nowTick + WAVE_MS;
-        const n = hordeSize(chapter.n, waveRef.current);
+        lastWave.current = 0;
+        const n = raidSize(chapter.n, waveRef.current, hordeCap);
         const spawned: Foe[] = [];
         for (let i = 0; i < n; i++) {
           const edge = spawnEdge(waveRef.current + i);
           spawned.push({
-            id: `w${waveRef.current}-${i}`,
+            id: `w${chapter.n}-${waveRef.current}-${i}`,
             x: edge.x,
             y: edge.y,
             coins: 8,
@@ -612,7 +613,6 @@ export function KeepField() {
         }
         foesRef.current = [...foesRef.current.filter((f) => f.hp > 0), ...spawned];
         markWaveRef.current(waveRef.current, chapter.n);
-        setWave(waveRef.current);
       }
 
       const wallsNow = snap.wallHp.length === 4 ? snap.wallHp : [0, 0, 0, 0];
@@ -664,24 +664,25 @@ export function KeepField() {
         if (near) {
           trollsMoved = true;
           if (nowTick >= (f.nextBash ?? 0)) hitBuildingRef.current(near.id, 1);
-          return { ...f, x: blocked.x, y: blocked.y, nextBash: nowTick >= (f.nextBash ?? 0) ? nowTick + BASH_MS : f.nextBash };
+          return { ...f, nextBash: nowTick >= (f.nextBash ?? 0) ? nowTick + BASH_MS : f.nextBash };
         }
 
         if (dCamp < 6) {
           const keepHp = snap.buildingHp.castle ?? maxBuildingHp('castle', snap.buildingLevels.castle ?? 1);
-          if (keepHp <= 0) {
-            raidRef.current();
-            trollsMoved = true;
-            return { ...f, hp: 0 };
-          }
           trollsMoved = true;
+          if (keepHp <= 0) {
+            // It takes some wood once, then stays put until the player shoos it.
+            if (!f.raided) raidRef.current();
+            return f.raided ? f : { ...f, raided: true };
+          }
           if (nowTick >= (f.nextBash ?? 0)) hitBuildingRef.current('castle', 1);
-          return { ...f, x: blocked.x, y: blocked.y, nextBash: nowTick >= (f.nextBash ?? 0) ? nowTick + BASH_MS : f.nextBash };
+          return { ...f, nextBash: nowTick >= (f.nextBash ?? 0) ? nowTick + BASH_MS : f.nextBash };
         }
 
         trollsMoved = true;
         return { ...f, x: blocked.x, y: blocked.y };
       });
+      foesRef.current = spreadOut(foesRef.current, HORDE_SPEED * dt);
 
       if (nowTick - lastTower.current > 480) {
         lastTower.current = nowTick;
@@ -1185,8 +1186,9 @@ export function KeepField() {
   const canDump = carryTotal > 0 && nearStore(hero);
 
   let hint = 'Everything is built!';
-  if (full) hint = 'Your back is full. Follow the arrow to the Storehouse.';
-  else if (alive.length) hint = `Trolls! Group ${Math.min(wave, hordeCap)} of ${hordeCap}. Walk up to shoo them.`;
+  if (alive.some(inCamp)) hint = 'A troll is in your camp! Follow the red arrow and walk up to shoo it.';
+  else if (full) hint = 'Your back is full. Follow the gold arrow to the Storehouse.';
+  else if (alive.length) hint = 'Trolls are coming! Follow the red arrow and walk up to shoo them.';
   else if (goal?.status === 'ready') hint = 'You have enough! Tap here or follow the arrow to build.';
   else if (goal) hint = findText(goal);
   else if (done) hint = 'The keep is yours.';
@@ -1495,6 +1497,8 @@ export function KeepField() {
                 marginLeft: -TROLL_SIZE / 2,
                 marginTop: -TROLL_SIZE / 2,
                 alignItems: 'center',
+                // Above walls, towers and waiting friends, so nothing in the camp can hide a troll.
+                zIndex: 6,
               }}
             >
               {targetId === e.id ? <View style={styles.agro} /> : null}
@@ -1646,6 +1650,8 @@ export function KeepField() {
           <Text style={[styles.pointerGlyph, { transform: [{ rotate: `${pointer.deg}deg` }] }]}>➜</Text>
         </View>
       ) : null}
+
+      {selected ? null : <TrollMarkers marks={trollMarks(alive, camXY, world, box)} now={now} />}
 
       <View style={styles.avatars}>
         {HEROES.map((h) => {

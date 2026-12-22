@@ -785,11 +785,12 @@ export const useKidsStore = create<KidsState>()(
       raidCamp: () => {
         const n = Math.min(3, get().resources.wood);
         const message = n
-          ? `A troll nicked ${n} wood from the hut!`
-          : 'A troll reached camp — the hut held!';
+          ? `A troll nicked ${n} wood! Shoo it out of the camp.`
+          : 'A troll is in the camp! Shoo it away.';
         set({
           resources: n ? { ...get().resources, wood: get().resources.wood - n } : get().resources,
           lastMessage: message,
+          messageAt: Date.now(),
         });
         return { ok: true, message };
       },
