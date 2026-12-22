@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { HeroId, QuestId, Resources } from '../data/types';
 import { buildPlan, isBuildSite } from '../game/build';
-import { currentLevel } from '../game/progress';
+import { currentLevel, mapReached } from '../game/progress';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { FORT_NAMES } from '../game/world';
 import { useKidsStore } from '../store/kidsStore';
@@ -47,6 +47,8 @@ export function FieldSheet({ target, onClose }: Props) {
   const recruit = useKidsStore((s) => s.recruit);
   const recruited = useKidsStore((s) => s.recruited);
   const castle = buildingLevels.castle ?? 1;
+  const levelsSeen = useKidsStore((s) => s.levelsSeen);
+  const spotStage = useKidsStore((s) => s.spotStage);
   const fortLevel = useKidsStore((s) => s.fortLevel ?? 0);
   const towerLevels = useKidsStore((s) => s.towerLevels);
   const buildingHp = useKidsStore((s) => s.buildingHp);
@@ -59,7 +61,7 @@ export function FieldSheet({ target, onClose }: Props) {
   const buildingFund = useKidsStore((s) => s.buildingFund);
   const plan = isBuildSite(target)
     ? buildPlan(
-        { buildingLevels, towerLevels, fortLevel, resources, carryingWood, carryingCoins, buildingFund },
+        { buildingLevels, towerLevels, fortLevel, resources, carryingWood, carryingCoins, buildingFund, levelsSeen },
         target
       )
     : null;
@@ -120,21 +122,15 @@ export function FieldSheet({ target, onClose }: Props) {
     title = 'Gold Mine';
     sentence = 'Chop the pines hiding this vein, then walk in to gather coins.';
   } else if (target === 'flag') {
-    const chapter = currentLevel({
-      questsDone,
-      recruited,
-      buildingLevels,
-    });
+    const chapter = currentLevel({ levelsSeen });
+    const open = QUESTS.filter((q) => mapReached({ levelsSeen }) >= q.fromMap && !q.onField && !questsDone.includes(q.id));
     const preferred = chapter.flagQuest
       ? QUESTS.find((q) => q.id === chapter.flagQuest)
       : undefined;
-    const quest =
-      preferred && castle >= preferred.unlockCastle && !questsDone.includes(preferred.id)
-        ? preferred
-        : QUESTS.find((q) => castle >= q.unlockCastle && !questsDone.includes(q.id));
+    const quest = preferred && open.includes(preferred) ? preferred : open.find((q) => castle >= q.unlockCastle);
     if (!quest) {
       title = 'Gate';
-      sentence = 'All adventures done.';
+      sentence = chapter.winSpot && spotStage < 2 ? chapter.map.spot!.hints[spotStage] : 'No adventure at the gate now. Look at the goal on Home.';
     } else {
       title = quest.name;
       sentence = quest.blurb;
@@ -149,7 +145,9 @@ export function FieldSheet({ target, onClose }: Props) {
     raceLine = `${hero.race} · ${hero.role}`;
     sentence = inParty ? hero.presence : hero.blurb;
     meta = `Power ${hero.power}${inParty ? ' · In the party' : ' · Waiting to join'}`;
-    if (!inParty) {
+    if (!inParty && mapReached({ levelsSeen }) < hero.fromMap) {
+      meta = `Power ${hero.power} · Joins later in the story`;
+    } else if (!inParty) {
       const cost = costText(hero.recruitCost);
       meta = `${meta}${cost ? ` · ${cost}` : ' · Free friend'}`;
       primary = {

@@ -37,7 +37,7 @@ describe('loading a save', () => {
       AsyncStorage.setItem(
         'little-keep-save-v1',
         JSON.stringify({
-          state: { started: true, questsDone: ['baker'], buildingLevels: { castle: 1, lookout: 1 }, towerLevels: [1, 0, 0, 0], ...extra },
+          state: { started: true, questsDone: ['baker'], buildingLevels: { castle: 1, lookout: 4 }, towerLevels: [1, 1, 1, 1], ...extra },
           version: 0,
         })
       );
@@ -46,13 +46,13 @@ describe('loading a save', () => {
     expect(useKidsStore.getState().levelsSeen).toBe(1);
 
     // Closed the game before pressing the button: the screen is still due.
-    await save({ levelsSeen: 0 });
+    await save({ levelsSeen: 0, spotStage: 0 });
     await useKidsStore.persist.rehydrate();
     expect(useKidsStore.getState().levelsSeen).toBe(0);
     useKidsStore.getState().seeLevels();
     expect(useKidsStore.getState().levelsSeen).toBe(1);
 
-    // A level list that changed under the save.
+    // The count of the level list before the story maps means nothing here.
     await save({ levelsSeen: 9 });
     await useKidsStore.persist.rehydrate();
     expect(useKidsStore.getState().levelsSeen).toBe(1);

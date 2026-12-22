@@ -1,3 +1,4 @@
+import { HUT_FROM, LEVELS } from '../data/campaign';
 import { BUILDINGS } from '../data/catalog';
 import type { BuildingId, Fund, Resources } from '../data/types';
 import { collectYield, scaleCost } from './economy';
@@ -11,10 +12,12 @@ export type BuildSnap = KeepSnap & {
   carryingWood: number;
   carryingCoins: number;
   buildingFund: Record<string, Fund>;
+  /** Maps won. Some plots wait for the story. Left out, nothing waits. */
+  levelsSeen?: number;
 };
 
 /** `paid` is already in the square. `have` is that plus everything in the Storage Hall and on your back. */
-export type CostLine = { kind: 'wood' | 'coins'; have: number; need: number; paid: number };
+export type CostLine = { kind: 'wood' | 'coins' | 'food'; have: number; need: number; paid: number };
 
 export type BuildPlan = {
   site: BuildSite;
@@ -50,7 +53,7 @@ export function buildDiscount(state: KeepSnap): number {
 }
 
 function costLines(state: BuildSnap, cost: Partial<Resources>, fund?: Fund): CostLine[] {
-  const line = (kind: CostLine['kind'], own: number): CostLine => {
+  const line = (kind: 'wood' | 'coins', own: number): CostLine => {
     const need = cost[kind] ?? 0;
     const inside = fund?.[kind] ?? 0;
     return { kind, have: own + inside, need, paid: Math.min(need, inside) };
@@ -107,7 +110,10 @@ export function buildPlan(state: BuildSnap, site: BuildSite): BuildPlan {
   const hut = Math.max(1, state.buildingLevels.castle ?? 1);
   const gate = site === 'castle' ? keepCanGrow(state) : null;
   const closed = hut < def.unlockCastle;
-  const locked = closed || (gate !== null && !gate.ok);
+  // The story opens some things later: a hut that runs ahead would finish maps before they are reached.
+  const from = site === 'castle' ? (HUT_FROM[level + 1] ?? 1) : level === 0 ? (def.fromMap ?? 1) : 1;
+  const early = !closed && (state.levelsSeen ?? Infinity) + 1 < from;
+  const locked = closed || early || (gate !== null && !gate.ok);
   const cost = maxed ? [] : costLines(state, scaleCost(def.baseCost, level + 1, buildDiscount(state)), state.buildingFund[site]);
   return {
     site,
@@ -116,8 +122,16 @@ export function buildPlan(state: BuildSnap, site: BuildSite): BuildPlan {
     level,
     maxLevel: def.maxLevel,
     status: maxed ? 'maxed' : locked ? 'locked' : cost.every((l) => l.have >= l.need) ? 'ready' : 'short',
-    reason: closed ? `Grow the Camp Hut to level ${def.unlockCastle} to open this plot.` : gate && !gate.ok ? gate.message : '',
-    lock: closed ? `Hut ${def.unlockCastle}` : gate && !gate.ok ? `${gate.have}/${gate.need} towers` : '',
+    reason: closed
+      ? `Grow the Camp Hut to level ${def.unlockCastle} to open this plot.`
+      : early
+        ? from > LEVELS.length
+          ? 'The hut can grow again in the next land.'
+          : site === 'castle'
+            ? `The hut can grow again on level ${from}.`
+            : `You can build this on level ${from}.`
+        : gate && !gate.ok ? gate.message : '',
+    lock: closed ? `Hut ${def.unlockCastle}` : early ? (from > LEVELS.length ? 'Later' : `Level ${from}`) : gate && !gate.ok ? `${gate.have}/${gate.need} towers` : '',
     cost,
     gain: maxed ? '' : gainText(state, site, level),
   };
@@ -140,7 +154,7 @@ export function findText(plan: BuildPlan): string {
 }
 
 /** How full the square is, 0 to 1. */
-export function paidShare(plan: BuildPlan): number {
+export function paidShare(plan: Pick<BuildPlan, 'cost'>): number {
   const need = plan.cost.reduce((n, l) => n + l.need, 0);
   return need ? plan.cost.reduce((n, l) => n + l.paid, 0) / need : 0;
 }

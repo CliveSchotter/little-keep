@@ -46,6 +46,7 @@ export const BUILDINGS: BuildingDef[] = [
     emoji: '🛠️',
     maxLevel: 3,
     unlockCastle: 2,
+    fromMap: 5,
     baseCost: { wood: 14, coins: 10 },
   },
   {
@@ -81,6 +82,7 @@ export const HEROES: HeroDef[] = [
     emoji: '🛡️',
     power: 12,
     recruitCost: {},
+    fromMap: 1,
   },
   {
     id: 'mira',
@@ -93,6 +95,7 @@ export const HEROES: HeroDef[] = [
     emoji: '🏹',
     power: 14,
     recruitCost: { food: 40, wood: 20 },
+    fromMap: 2,
   },
   {
     id: 'blink',
@@ -105,6 +108,7 @@ export const HEROES: HeroDef[] = [
     emoji: '✨',
     power: 16,
     recruitCost: { food: 30, wood: 40, stars: 2 },
+    fromMap: 7,
   },
   {
     id: 'nana',
@@ -117,25 +121,29 @@ export const HEROES: HeroDef[] = [
     emoji: '💖',
     power: 13,
     recruitCost: { food: 50, stars: 3 },
+    fromMap: 11,
   },
 ];
 
 export const QUESTS: QuestDef[] = [
   {
     id: 'baker',
+    fromMap: 1,
     name: 'Help the Baker',
-    blurb: 'Find flour so the village gets warm bread.',
+    blurb: 'Bring flour and firewood, so the village gets warm bread.',
     emoji: '🍞',
     powerNeeded: 10,
-    cost: { food: 5 },
+    cost: { food: 5, wood: 10 },
     rewardStars: 2,
     rewardFood: 10,
     unlockCastle: 1,
   },
   {
     id: 'garden',
+    fromMap: 3,
+    onField: true,
     name: 'Garden Trolls',
-    blurb: 'Shoo grouchy trolls off the veggie patch.',
+    blurb: 'Shoo grouchy trolls off the veggie patch, then build it a fence.',
     emoji: '🥕',
     powerNeeded: 18,
     cost: { food: 10, wood: 5 },
@@ -145,6 +153,8 @@ export const QUESTS: QuestDef[] = [
   },
   {
     id: 'kitten',
+    fromMap: 6,
+    onField: true,
     name: 'Lost Kitten',
     blurb: 'Find Whiskers before snack time!',
     emoji: '🐱',
@@ -156,8 +166,10 @@ export const QUESTS: QuestDef[] = [
   },
   {
     id: 'woods',
-    name: 'Sleepy Ogre',
-    blurb: 'Shoo a sleepy ogre off the berry path.',
+    fromMap: 10,
+    onField: true,
+    name: 'Breakfast for Bumble',
+    blurb: 'Bumble is asleep across the only road. Cook a big breakfast and the ogre moves.',
     emoji: '🌳',
     powerNeeded: 32,
     cost: { food: 20, wood: 10 },
@@ -167,6 +179,7 @@ export const QUESTS: QuestDef[] = [
   },
   {
     id: 'lantern',
+    fromMap: 14,
     name: 'Lantern Trolls',
     blurb: 'Lantern trolls blew out the path lights. Shoo them home so the trail can glow.',
     emoji: '🏮',
@@ -178,6 +191,7 @@ export const QUESTS: QuestDef[] = [
   },
   {
     id: 'fair',
+    fromMap: 50,
     name: 'Star Fair',
     blurb: 'Throw a party for the whole keep!',
     emoji: '🎉',

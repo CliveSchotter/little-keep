@@ -132,20 +132,25 @@ const FOREST_TREES: TreeDef[] = FOREST_LAYOUT.flatMap((tile, ti) =>
 );
 
 /** Trees stacked on the gold vein — chop them to uncover the mine. */
-const MINE_COVER: TreeDef[] = [
-  { id: 'cover-n0', ...localToWorld(1, 0, 0.5, 0.4), wood: 4, tile: cellKey(1, 0) },
-  { id: 'cover-n1', ...localToWorld(1, 0, 0.56, 0.46), wood: 3, tile: cellKey(1, 0) },
-  { id: 'cover-n2', ...localToWorld(1, 0, 0.45, 0.47), wood: 4, tile: cellKey(1, 0) },
-].map((t) => ({ id: t.id, x: t.x, y: t.y, wood: t.wood, tile: t.tile }));
+export function mineCover(at: { x: number; y: number }): TreeDef[] {
+  const tree = (id: string, dx: number, dy: number, wood: number) => {
+    const p = { x: at.x + dx / MAP, y: at.y + dy / MAP };
+    const t = tileOf(p.x, p.y);
+    return { id, ...p, wood, tile: cellKey(t.c, t.r) };
+  };
+  return [tree('cover-n0', 0, -4, 4), tree('cover-n1', 6, 2, 3), tree('cover-n2', -5, 3, 4)];
+}
+
+const FIRST_MINE = localToWorld(1, 0, 0.5, 0.44);
 
 /** The big pines. `FOREST` adds the smaller ones around them; every pine there can be chopped. */
-export const TREES: TreeDef[] = [...FOREST_TREES, ...MINE_COVER];
+export const TREES: TreeDef[] = [...FOREST_TREES, ...mineCover(FIRST_MINE)];
 
-/** One gold vein, hidden under the north-woods cluster. */
+/** The gold vein of map 1, hidden under the north-woods cluster. Other maps have theirs elsewhere, see `forestOf`. */
 export const MINES: MineDef[] = [
   {
     id: 'gold-n',
-    ...localToWorld(1, 0, 0.5, 0.44),
+    ...FIRST_MINE,
     coins: 10,
     tile: cellKey(1, 0),
     cover: ['cover-n0', 'cover-n1', 'cover-n2'],

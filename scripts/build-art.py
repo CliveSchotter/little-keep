@@ -1,9 +1,10 @@
-"""Draws every camp building for Dragonhold.
+"""Draws every camp building for Dragonhold, and the places and people of the story.
 
   blender -b --factory-startup -P scripts/build-art.py -- [--out assets/game] [name ...]
 
 Each building is modelled from a small kit of parts (logs, shingles, stones), inked with
 a dark outline, and rendered on a transparent background. No names renders all of them.
+The story's pictures are kept as WebP in assets/game/story, so render those elsewhere and convert them.
 """
 import math
 import random
@@ -32,7 +33,8 @@ C = dict(
     orange="#EE8434", teal="#2FA79B", stone="#A3AEBB", stonedark="#7D8895", brick="#D0603F", cement="#E6E4DA",
     dirt="#C99A5B", soil="#8A5A34", grass="#63B04F", leaf="#4FA83D", wheat="#F6C83F", pumpkin="#F28A25",
     iron="#4B5665", steel="#C3CEDA", gold="#FFC93A", rope="#EBD3A0", sack="#DDB77A", glass="#FFD76A", door="#8A4E25",
-    black="#2A1D18", smoke="#FFFFFF",
+    black="#2A1D18", smoke="#FFFFFF", ogre="#93A6C4", ogrepale="#B9C6DB", fur="#F39A45", furpale="#FFE3BE", ember="#E8632E",
+    emberpale="#FFB347", pink="#EF8FA0", purple="#7C5BA8",
 )
 
 
@@ -878,7 +880,232 @@ def tower_site():
     hammer_sign(0, 0.05, 1.3)
 
 
+# ---- places and people of the story ---------------------------------------------
+
+
+def at(u, v):
+    """Ground position `u` to the right of the picture and `v` toward the viewer."""
+    k = math.sqrt(0.5)
+    return (u + v) * k, (u - v) * k
+
+
+def blob(m, u, v, z, ru, rv, rz, line=INK, turn=0.0):
+    """A ball stretched along the picture: ru across, rv toward the viewer, rz up."""
+    x, y = at(u, v)
+    o = ball(m, 0, 0, 0, 1, line=line / max(ru, rv, rz))
+    o.matrix_world = (Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Rotation(turn, 4, "Y")
+                      @ Matrix.Diagonal((ru, rv, rz, 1)))
+    return o
+
+
+def facing(m, u, v, z, w, h, d=0.03, tilt=0.0, line=0):
+    """A small plate that faces the viewer, for eyes and mouths."""
+    x, y = at(u, v)
+    o = box(m, 0, 0, 0, w, d, h, line=line, bevel=0.01)
+    o.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Rotation(tilt, 4, "Y")
+    return o
+
+
+def horn(m, u, v, z, r, h, tilt):
+    x, y = at(u, v)
+    o = cyl(m, 0, 0, 0, r, h, 0.01, seg=12, bevel=0)
+    o.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Rotation(tilt, 4, "Y") @ Matrix.Translation((0, 0, h / 2))
+    return o
+
+
+def scarecrow(x, y, straw=True):
+    cyl("beam", x, y, 0, 0.045, 1.2, seg=8)
+    box("beam", x, y, 0.72, 0.9, 0.06, 0.07)
+    box("red", x, y, 0.42, 0.42, 0.2, 0.42)
+    ball("sack", x, y, 1.05, 0.19)
+    cyl("beam", x, y, 1.16, 0.3, 0.04, seg=18)
+    cyl("beam", x, y, 1.18, 0.17, 0.2, 0.12, seg=18)
+    for s in (-1, 1):
+        ball("black", x + 0.13, y - 0.1 + s * 0.045, 1.08, 0.026, line=0)
+        if straw:
+            for j in (-1, 0, 1):
+                cyl("wheat", x + s * 0.47, y + j * 0.03, 0.75, 0.018, 0.2, 0.004, rot=(j * 0.4, s * 1.4, 0), seg=6, bevel=0, line=0.006)
+
+
+def patch(fenced=False):
+    ground(1.5)
+    crop_rows(-1.0, 1.0, -1.1, 0.35, ["leaf", "tomato", "pumpkin", "leaf"])
+    scarecrow(-0.15, 0.75, fenced)
+    sack(0.85, 0.75)
+    if fenced:
+        for a, b in (((-1.3, -1.3), (1.3, -1.3)), ((1.3, -1.3), (1.3, 1.3)), ((-1.3, 1.3), (1.3, 1.3)), ((-1.3, -1.3), (-1.3, 1.3))):
+            fence(*a, *b, 7)
+    else:
+        for x, y, a in ((-1.2, -1.25, 0.3), (1.2, -0.6, 1.1), (-1.15, 0.9, -0.4)):
+            box("white", x, y, 0, 0.5, 0.05, 0.05, rot=(0, 0, a))
+
+
+def dragon_stone():
+    """The stone under the hut, with a dragon's head and a flame carved in it."""
+    ground(1.15)
+    turn = Matrix.Rotation(math.pi / 4, 4, "Z")
+    slab = prism("stone", [(-0.8, 0), (0.82, 0), (0.88, 1.2), (0.55, 1.75), (-0.1, 1.88), (-0.7, 1.6), (-0.86, 0.9)], 0.34, (0, 0, 0), bevel=0.06)
+    slab.matrix_world = turn @ slab.matrix_world
+    f = 0.04
+    blob("wheat", 0.12, f, 1.1, 0.36, 0.05, 0.28)
+    blob("wheat", -0.24, f, 1.0, 0.32, 0.05, 0.16)
+    for tilt, u, z, h in ((0.75, 0.2, 1.24, 0.42), (0.35, 0.02, 1.3, 0.36)):
+        horn("wheat", u, f, z, 0.07, h, tilt)
+    for i in range(3):
+        horn("wheat", 0.38 - i * 0.03, f, 1.06 - i * 0.16, 0.07, 0.24, 1.2 + i * 0.25)
+    blob("dark", 0.0, 0.09, 1.16, 0.06, 0.03, 0.07, 0)
+    blob("dark", -0.46, 0.09, 1.05, 0.03, 0.03, 0.03, 0)
+    facing("dark", -0.28, 0.09, 0.9, 0.36, 0.03, tilt=0.12)
+    for u, h in ((-0.2, 0.2), (0.0, 0.32), (0.2, 0.2)):
+        horn("orange", u, f, 0.36, 0.1, h, 0)
+    for x, y, r in ((-0.9, -0.6, 0.18), (0.75, -0.85, 0.14), (0.4, -1.0, 0.1), (-0.5, -0.9, 0.12)):
+        ball("soil", x, y, 0.05, r, 0.7)
+
+
+def dragon_lantern():
+    ground(0.95)
+    cyl("iron", 0, 0, 0, 0.42, 0.1, seg=8)
+    cyl("glass", 0, 0, 0.1, 0.3, 0.62, seg=20, line=0)
+    for i in range(6):
+        a = i / 6 * math.tau
+        cyl("iron", 0.35 * math.cos(a), 0.35 * math.sin(a), 0.1, 0.035, 0.64, seg=8)
+    cyl("iron", 0, 0, 0.72, 0.44, 0.09, seg=8)
+    blob("red", 0, 0, 1.0, 0.42, 0.4, 0.3)
+    blob("red", -0.36, 0.22, 0.94, 0.32, 0.26, 0.17)
+    blob("white", -0.3, 0.3, 0.83, 0.24, 0.2, 0.06)
+    for u in (-0.55, -0.42):
+        blob("black", u, 0.42, 1.0, 0.03, 0.03, 0.03, 0)
+    blob("glass", -0.12, 0.37, 1.1, 0.09, 0.06, 0.09)
+    blob("black", -0.13, 0.43, 1.1, 0.03, 0.03, 0.06, 0)
+    horn("gold", 0.12, 0.2, 1.2, 0.08, 0.4, 0.6)
+    horn("gold", 0.02, -0.15, 1.24, 0.08, 0.38, 0.4)
+    for i in range(3):
+        horn("orange", 0.32 + i * 0.04, 0.12, 1.12 - i * 0.14, 0.07, 0.2, 1.0 + i * 0.3)
+
+
+def scale_plate():
+    """One of Emberwing's scales, as big as a table and still warm."""
+    ground(1.35, m="grass")
+    pts = [(-0.95, 0.35), (-0.8, 0.8), (-0.3, 1.1), (0, 1.16), (0.3, 1.1), (0.8, 0.8), (0.95, 0.35), (0.7, -0.35), (0, -1.12), (-0.7, -0.35)]
+    base = Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Translation((0, 0, 0.16)) @ Matrix.Rotation(-1.32, 4, "X")
+    for m, k, off in (("ember", 1.0, 0.0), ("emberpale", 0.74, -0.05), ("ember", 0.5, -0.09), ("emberpale", 0.26, -0.13)):
+        o = prism(m, [(x * k, z * k + (1 - k) * 0.35) for x, z in pts], 0.1, (0, 0, 0), bevel=0.03)
+        o.matrix_world = base @ Matrix.Translation((0, off, 0))
+    for u, v, r in ((-1.0, 0.45, 0.1), (1.05, 0.35, 0.08), (0.75, 0.85, 0.07)):
+        blob("stone", u, v, 0.05, r, r, r * 0.7)
+
+
+def cat_head(u, v, z, r, asleep):
+    blob("fur", u, v, z, r * 1.1, r, r * 0.95)
+    for s in (-1, 1):
+        horn("fur", u + s * r * 0.62, v, z + r * 0.55, r * 0.38, r * 0.75, s * 0.25)
+        horn("pink", u + s * r * 0.62, v + r * 0.2, z + r * 0.58, r * 0.2, r * 0.45, s * 0.25)
+        if asleep:
+            facing("black", u + s * r * 0.45, v + r * 0.93, z + r * 0.2, r * 0.36, r * 0.09, tilt=s * 0.25)
+        else:
+            blob("black", u + s * r * 0.42, v + r * 0.86, z + r * 0.22, r * 0.15, r * 0.12, r * 0.21, 0)
+            blob("white", u + s * r * 0.42 - r * 0.04, v + r * 0.98, z + r * 0.33, r * 0.05, r * 0.03, r * 0.06, 0)
+        blob("furpale", u + s * r * 0.2, v + r * 0.85, z - r * 0.16, r * 0.27, r * 0.24, r * 0.2, 0)
+    blob("pink", u, v + r * 1.08, z + r * 0.05, r * 0.1, r * 0.08, r * 0.08, 0)
+    for k in (-0.3, 0, 0.3):
+        facing("orange", u + k * r, v + r * 0.62, z + r * 0.78, r * 0.1, r * 0.3, tilt=k * 0.4)
+
+
+def kitten_scale():
+    scale_plate()
+    blob("fur", 0.12, 0.05, 0.52, 0.56, 0.4, 0.3)
+    for u in (0.05, 0.28, 0.48):
+        blob("orange", u, 0.1, 0.62, 0.05, 0.34, 0.215, 0)
+    for i in range(7):
+        a = 0.2 + i * 0.32
+        blob("fur" if i < 6 else "furpale", 0.12 + 0.6 * math.cos(a), 0.05 + 0.46 * math.sin(a), 0.42, 0.11, 0.11, 0.1)
+    cat_head(-0.42, 0.3, 0.6, 0.27, True)
+
+
+def kitten():
+    blob("fur", 0, 0, 0.36, 0.3, 0.26, 0.36)
+    blob("furpale", 0, 0.16, 0.36, 0.18, 0.14, 0.26, 0)
+    for s in (-1, 1):
+        blob("furpale", s * 0.14, 0.26, 0.07, 0.1, 0.13, 0.07)
+    for i in range(10):
+        a = -1.4 + i * 0.29
+        blob("fur" if i < 8 else "furpale", 0.34 + 0.2 * math.cos(a), -0.05, 0.3 + 0.24 * math.sin(a), 0.07, 0.07, 0.075)
+    cat_head(0, 0.1, 0.86, 0.32, False)
+
+
+def drum():
+    cyl("red", 0, 0, 0, 0.5, 0.5, seg=28)
+    for z in (0.0, 0.42):
+        cyl("gold", 0, 0, z, 0.54, 0.1, seg=28)
+    cyl("furpale", 0, 0, 0.5, 0.48, 0.05, seg=28, line=0.008)
+    for i in range(12):
+        a = i / 12 * math.tau
+        box("rope", 0.51 * math.cos(a), 0.51 * math.sin(a), 0.08, 0.03, 0.05, 0.36, rot=(0.25 if i % 2 else -0.25, 0, a), line=0.006)
+
+
+def ogre_face(u, v, z, r, asleep):
+    blob("ogre", u, v, z, r * 1.08, r, r)
+    for s in (-1, 1):
+        blob("ogre", u + s * r * 1.08, v, z + r * 0.05, r * 0.3, r * 0.14, r * 0.26)
+        blob("pink", u + s * r * 1.1, v + r * 0.12, z + r * 0.05, r * 0.16, r * 0.06, r * 0.15, 0)
+        if asleep:
+            facing("black", u + s * r * 0.42, v + r * 0.93, z + r * 0.18, r * 0.4, r * 0.09, tilt=-s * 0.2)
+        else:
+            blob("white", u + s * r * 0.36, v + r * 0.82, z + r * 0.24, r * 0.2, r * 0.13, r * 0.23, 0.008)
+            blob("black", u + s * r * 0.33, v + r * 0.94, z + r * 0.23, r * 0.085, r * 0.06, r * 0.11, 0)
+        facing("dark", u + s * r * 0.42, v + r * 0.84, z + r * 0.56, r * 0.48, r * 0.13, tilt=s * 0.15)
+        horn("furpale", u + s * r * 0.24, v + r * 0.92, z - r * 0.48, r * 0.07, r * 0.2, 0)
+    blob("ogrepale", u, v + r * 0.98, z - r * 0.02, r * 0.27, r * 0.24, r * 0.2)
+    facing("black", u, v + r * 0.93, z - r * 0.46, r * 0.8, r * 0.09)
+
+
+def nightcap(u, v, z, r):
+    blob("gold", u, v, z, r * 0.95, r * 0.9, r * 0.2)
+    blob("teal", u + r * 0.1, v, z + r * 0.3, r * 0.75, r * 0.7, r * 0.45)
+    blob("teal", u + r * 0.65, v, z + r * 0.45, r * 0.5, r * 0.36, r * 0.28, turn=0.5)
+    blob("gold", u + r * 1.12, v, z + r * 0.12, r * 0.2, r * 0.2, r * 0.2)
+
+
+def bumble_asleep():
+    """The ogre across the road, flat out under a patched blanket."""
+    blob("grass", 0, 0, 0.0, 2.05, 0.95, 0.07)
+    blob("ogre", 0.1, 0, 0.62, 0.92, 0.68, 0.62)
+    blob("purple", 0.38, 0.03, 0.62, 0.86, 0.72, 0.64)
+    for u, z, m in ((0.15, 0.85, "gold"), (0.62, 0.6, "teal"), (0.3, 0.45, "red")):
+        facing(m, u, 0.76 if z > 0.7 else 0.78, z, 0.24, 0.22, 0.12, 0.2, 0.008)
+    for v in (-0.3, 0.35):
+        blob("ogre", 1.35, v, 0.32, 0.3, 0.24, 0.34)
+        for k in range(3):
+            blob("ogrepale", 1.44, v + 0.12, 0.62 - k * 0.12, 0.08, 0.08, 0.07)
+    blob("sack", -1.18, -0.1, 0.24, 0.6, 0.55, 0.24)
+    ogre_face(-1.0, 0.15, 0.72, 0.5, True)
+    nightcap(-1.0, 0.02, 1.13, 0.48)
+    blob("ogre", -0.38, 0.62, 0.52, 0.42, 0.2, 0.19, turn=-0.3)
+    blob("ogrepale", -0.02, 0.72, 0.66, 0.19, 0.17, 0.16)
+
+
+def bumble_awake():
+    """The same ogre sitting beside the road with an empty bowl and a full belly."""
+    blob("grass", 0, 0, 0.0, 1.35, 1.0, 0.07)
+    blob("ogre", 0, 0, 0.72, 0.8, 0.66, 0.74)
+    blob("dark", 0, 0, 0.32, 0.78, 0.66, 0.36)
+    blob("ogrepale", 0, 0.42, 0.78, 0.5, 0.3, 0.46, 0)
+    for s in (-1, 1):
+        blob("ogre", s * 0.58, 0.6, 0.24, 0.27, 0.46, 0.24)
+        blob("ogrepale", s * 0.62, 1.0, 0.3, 0.2, 0.12, 0.26)
+    blob("ogre", -0.7, 0.42, 0.88, 0.2, 0.3, 0.36, turn=0.45)
+    blob("ogre", 0.82, 0.12, 1.22, 0.2, 0.2, 0.48, turn=0.55)
+    blob("ogrepale", 1.12, 0.12, 1.7, 0.2, 0.16, 0.22)
+    blob("beam", -0.5, 0.82, 0.62, 0.34, 0.3, 0.2)
+    blob("furpale", -0.5, 0.84, 0.74, 0.28, 0.24, 0.1, 0)
+    ogre_face(0, 0.15, 1.72, 0.52, False)
+    nightcap(0, 0.02, 2.15, 0.5)
+
+
 ALL = {
+    "patch": patch, "patch-fenced": lambda: patch(True), "dragon-stone": dragon_stone, "dragon-lantern": dragon_lantern,
+    "scale": scale_plate, "kitten-scale": kitten_scale, "kitten": kitten, "drum": drum,
+    "bumble": bumble_asleep, "bumble-awake": bumble_awake,
     "hut": hut1, "hut-2": hut2, "hut-3": hut3,
     "farm": farm1, "farm-2": farm2, "farm-3": farm3,
     "shed": shed1, "shed-2": shed2, "shed-3": shed3,
@@ -924,7 +1151,7 @@ def stage():
 
 
 def shoot(sc, name):
-    size = 640 if name.startswith(("hut", "hall")) else 512
+    size = 640 if name.startswith(("hut", "hall")) else 256 if name in ("kitten", "drum") else 512
     view = Vector((1, -1, 0.92)).normalized()
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cam.data.type = "ORTHO"

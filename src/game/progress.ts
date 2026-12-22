@@ -1,48 +1,75 @@
 import { LEVELS, type LevelDef } from '../data/campaign';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { BuildingId, HeroId, QuestId } from '../data/types';
+import { FORT_NAMES } from './world';
 
 export type ProgressSnap = {
   questsDone: QuestId[];
   recruited: HeroId[];
   buildingLevels: Record<BuildingId, number>;
+  /** How many maps are won and left behind. The next one is being played. */
+  levelsSeen: number;
+  /** These three count on the map being played, and start again on the next. */
+  raidsShooed: number;
+  spotStage: number;
+  revealedMines: string[];
 };
 
 export function isLevelMet(level: LevelDef, s: ProgressSnap): boolean {
-  if (level.winQuests.some((id) => !s.questsDone.includes(id))) return false;
-  if (level.winLookout != null && (s.buildingLevels.lookout ?? 0) < level.winLookout) {
-    return false;
-  }
-  if (level.winRecruited?.some((id) => !s.recruited.includes(id))) return false;
-  if (level.winBuildings) {
-    for (const [id, min] of Object.entries(level.winBuildings) as [BuildingId, number][]) {
-      if ((s.buildingLevels[id] ?? 0) < min) return false;
-    }
-  }
-  return true;
+  return levelGoals(level, s).every((g) => g.done);
 }
 
-/** First unmet row. If every row is met, returns the last level (campaign complete). */
-export function currentLevel(s: ProgressSnap): LevelDef {
-  for (const level of LEVELS) {
-    if (!isLevelMet(level, s)) return level;
-  }
-  return LEVELS[LEVELS.length - 1];
+/** The map being played. After the last one it stays the last one. */
+export function currentLevel(s: Pick<ProgressSnap, 'levelsSeen'>): LevelDef {
+  return LEVELS[Math.max(0, Math.min(LEVELS.length - 1, s.levelsSeen))];
 }
 
-export function campaignComplete(s: ProgressSnap): boolean {
-  return LEVELS.every((level) => isLevelMet(level, s));
+/** The story's count: one past the last built map once that is won. */
+export function mapReached(s: Pick<ProgressSnap, 'levelsSeen'>): number {
+  return s.levelsSeen + 1;
 }
 
-/** How many levels are done, counted from the first one up to the first that isn't. */
+/** Every map that is built has been won. */
+export function campaignComplete(s: Pick<ProgressSnap, 'levelsSeen'>): boolean {
+  return s.levelsSeen >= LEVELS.length;
+}
+
+/** How many maps are won, counting the one being played as soon as its goals are met. */
 export function levelsCleared(s: ProgressSnap): number {
-  const open = LEVELS.findIndex((level) => !isLevelMet(level, s));
+  if (campaignComplete(s)) return LEVELS.length;
+  return s.levelsSeen + (isLevelMet(currentLevel(s), s) ? 1 : 0);
+}
+
+/** True while a story card should cover the game, so the field holds still. */
+export function storyWaits(s: ProgressSnap & { introSeen: boolean }): boolean {
+  return !s.introSeen || levelsCleared(s) > s.levelsSeen;
+}
+
+/**
+ * Where a save from before the story maps belongs: the first map with something in it that the player has not done.
+ * Those saves never counted raids, finds or places, so only what they did keep is asked for.
+ */
+export function mapsWonByOldSave(s: Pick<ProgressSnap, 'questsDone' | 'recruited' | 'buildingLevels'>): number {
+  const open = LEVELS.findIndex((level) => {
+    const quest = level.map.spot?.quest;
+    const spotDone = quest ? s.questsDone.includes(quest) : (s.buildingLevels.castle ?? 1) >= 3;
+    const snap = { ...s, levelsSeen: 0, raidsShooed: Infinity, spotStage: spotDone ? 2 : 0, revealedMines: ['old'] };
+    return !isLevelMet(level, snap);
+  });
   return open < 0 ? LEVELS.length : open;
 }
 
-/** One thing a level asks for, in words, with the tab where the player does it. */
-/** `short` is for small screens, where all the goals share one row. */
-export type LevelGoal = { id: string; text: string; short: string; done: boolean; tab: 'build' | 'friends' | 'quests' };
+/**
+ * One thing a level asks for, in words, with the tab where the player does it.
+ * `short` is for small screens, where all the goals share one row.
+ */
+export type LevelGoal = {
+  id: string;
+  text: string;
+  short: string;
+  done: boolean;
+  tab: 'home' | 'build' | 'friends' | 'quests';
+};
 
 /** Everything a level asks for, read from its win rules, so new levels need no extra text. */
 export function levelGoals(level: LevelDef, s: ProgressSnap): LevelGoal[] {
@@ -60,17 +87,51 @@ export function levelGoals(level: LevelDef, s: ProgressSnap): LevelGoal[] {
   }
   for (const [id, min] of Object.entries(level.winBuildings ?? {}) as [BuildingId, number][]) {
     const name = BUILDINGS.find((b) => b.id === id)?.name ?? id;
+    const wall = id === 'wall';
     goals.push({
       id,
-      text: min === 1 ? `Build the ${name}` : `Grow the ${name} to level ${min}`,
-      short: min === 1 ? `Build ${name}` : `${name} level ${min}`,
+      text: wall
+        ? `Upgrade all four towers, so the wall turns to ${FORT_NAMES[min]}`
+        : min === 1
+          ? `Build the ${name}`
+          : `Grow the ${name} to level ${min}`,
+      short: wall ? `Wall of ${FORT_NAMES[min]}` : min === 1 ? `Build ${name}` : `${name} level ${min}`,
       done: (s.buildingLevels[id] ?? 0) >= min,
       tab: 'build',
     });
   }
+  if (level.winRaids) {
+    const have = Math.min(level.winRaids, s.raidsShooed);
+    goals.push({
+      id: 'raids',
+      text: `Shoo ${level.winRaids} troll raids (${have}/${level.winRaids})`,
+      short: `Raids ${have}/${level.winRaids}`,
+      done: have >= level.winRaids,
+      tab: 'home',
+    });
+  }
   for (const id of level.winRecruited ?? []) {
     const hero = HEROES.find((h) => h.id === id);
-    goals.push({ id, text: `Get ${hero ? `${hero.name} ${hero.title}` : id} to join`, short: `Recruit ${hero?.name ?? id}`, done: s.recruited.includes(id), tab: 'friends' });
+    goals.push({
+      id,
+      text: `Get ${hero ? `${hero.name} ${hero.title}` : id} to join`,
+      short: `Recruit ${hero?.name ?? id}`,
+      done: s.recruited.includes(id),
+      tab: 'friends',
+    });
+  }
+  if (level.winMine) {
+    goals.push({
+      id: 'mine',
+      text: 'Find the hidden gold under the pines',
+      short: 'Find the gold',
+      done: s.revealedMines.length > 0,
+      tab: 'home',
+    });
+  }
+  const spot = level.map.spot;
+  if (level.winSpot && spot) {
+    goals.push({ id: spot.id, ...spot.goal, done: s.spotStage >= 2, tab: 'home' });
   }
   for (const id of level.winQuests) {
     const name = QUESTS.find((q) => q.id === id)?.name ?? id;

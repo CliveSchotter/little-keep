@@ -11,7 +11,11 @@ export const FORT = {
 export const BASH_MS = 720;
 export const BASH_REACH = 5.4;
 
-export type Foe = { id: string; x: number; y: number; coins: number; hp: number; max: number; nextBash: number; raided?: boolean };
+/** `still` ones guard a place in the woods and never walk to the camp. */
+export type Foe = { id: string; x: number; y: number; coins: number; hp: number; max: number; nextBash: number; raided?: boolean; still?: boolean; boss?: 'thump' };
+
+/** Thump the drum troll takes a lot of shooing. */
+export const BOSS_HP = 14;
 
 export type BashHit =
   | { kind: 'wall'; i: number }

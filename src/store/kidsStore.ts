@@ -1,13 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { useShallow } from 'zustand/react/shallow';
+import { LEVELS } from '../data/campaign';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { BuildingId, Fund, HeroId, QuestId, Resources } from '../data/types';
 import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
-import { CARRY_MAX, FORT_NAMES, MINES, PAY_STEPS } from '../game/world';
+import { CARRY_MAX, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
 import { buildPlan, shortText, towerIndex, type BuildSite } from '../game/build';
-import { levelsCleared } from '../game/progress';
+import { campaignComplete, currentLevel, levelsCleared, mapReached, mapsWonByOldSave, type ProgressSnap } from '../game/progress';
+import { emptySpotFund, firstStage, spotCost, spotOf, type SpotFund } from '../game/spots';
+import { forestOf } from '../game/forest';
 import { canAfford, collectYield, gain, pay } from '../game/economy';
 import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
 
@@ -48,8 +52,15 @@ export interface KidsState {
   revealedMines: string[];
   /** Trolls on the field, saved so a reload doesn't clear a battle. */
   foes: Foe[];
-  /** How many finished levels the player has seen the "Level complete" screen for. */
+  /** How many maps are won and left behind, so the map being played is the next one. */
   levelsSeen: number;
+  /** The story card that opens the game has been read. */
+  introSeen: boolean;
+  /** Whole raids shooed on this map. */
+  raidsShooed: number;
+  /** How far the place this map is about has come, see `SpotDef`. */
+  spotStage: number;
+  spotFund: SpotFund;
 
   startGame: (name: string) => void;
   collect: () => { ok: boolean; message: string };
@@ -73,11 +84,31 @@ export interface KidsState {
   repair: (target: RepairTarget) => { ok: boolean; done: boolean; message: string };
   say: (message: string) => void;
   saveFoes: (foes: Foe[]) => void;
-  /** Closes the "Level complete" screen. */
+  /** Closes a story card. After a won map, the camp moves on to the next one. */
   seeLevels: () => void;
+  countRaids: (n: number) => void;
+  /** The place on this map is reached, cleared or brought home. */
+  advanceSpot: () => void;
+  /** Puts food, wood and coins into the square of the place on this map. */
+  paySpot: (all?: boolean) => Payment;
   markHordeWave: (n: number, levelN: number) => void;
   revealCells: (keys: string[]) => void;
   reset: () => void;
+}
+
+/** What starts over when the camp moves to another map. The camp itself, the party and the stores stay. */
+function freshMap(n: number) {
+  return {
+    choppedTrees: [] as string[],
+    revealedMines: [] as string[],
+    revealedCells: startRevealed(),
+    foes: [] as Foe[],
+    hordeWave: 0,
+    hordeLevelN: n,
+    raidsShooed: 0,
+    spotStage: firstStage(spotOf({ levelsSeen: n - 1 })),
+    spotFund: emptySpotFund(),
+  };
 }
 
 const initial = (): Omit<
@@ -103,6 +134,9 @@ const initial = (): Omit<
   | 'say'
   | 'saveFoes'
   | 'seeLevels'
+  | 'countRaids'
+  | 'advanceSpot'
+  | 'paySpot'
   | 'markHordeWave'
   | 'revealCells'
   | 'reset'
@@ -121,7 +155,6 @@ const initial = (): Omit<
   buildingFund: {},
   towerLevels: [0, 0, 0, 0],
   fortLevel: 0,
-  revealedCells: [],
   towerCharge: [0, 0, 0, 0],
   buildingHp: {
     castle: maxBuildingHp('castle', 1),
@@ -134,13 +167,20 @@ const initial = (): Omit<
   },
   towerHp: [0, 0, 0, 0],
   wallHp: [0, 0, 0, 0],
-  hordeWave: 0,
-  hordeLevelN: 1,
-  choppedTrees: [],
-  revealedMines: [],
-  foes: [],
   levelsSeen: 0,
+  introSeen: false,
+  ...freshMap(1),
 });
+
+/** Marks a quest done and pays its reward, once. */
+function questReward(state: KidsState, id: QuestId | undefined): Partial<KidsState> {
+  const quest = QUESTS.find((q) => q.id === id);
+  if (!quest || state.questsDone.includes(quest.id)) return {};
+  return {
+    questsDone: [...state.questsDone, quest.id],
+    resources: gain(state.resources, { stars: quest.rewardStars, food: quest.rewardFood ?? 0, wood: quest.rewardWood ?? 0 }),
+  };
+}
 
 function emptyFund(): Fund {
   return { wood: 0, coins: 0 };
@@ -263,6 +303,7 @@ export const useKidsStore = create<KidsState>()(
         }
         const hero = HEROES.find((h) => h.id === id);
         if (!hero) return { ok: false, message: 'Who?' };
+        if (mapReached(state) < hero.fromMap) return { ok: false, message: `${hero.name} comes along later in the story.` };
         if (!canAfford(state.resources, hero.recruitCost)) {
           return { ok: false, message: 'Save up a bit more!' };
         }
@@ -284,6 +325,8 @@ export const useKidsStore = create<KidsState>()(
         }
         const quest = QUESTS.find((q) => q.id === id);
         if (!quest) return { ok: false, message: 'Quest missing.' };
+        if (mapReached(state) < quest.fromMap) return { ok: false, message: 'That comes later in the story.' };
+        if (quest.onField) return { ok: false, message: 'This one is out in the woods. Follow the gold arrow on Home.' };
         if (state.buildingLevels.castle < quest.unlockCastle) {
           return { ok: false, message: `Need Castle ${quest.unlockCastle}.` };
         }
@@ -368,7 +411,7 @@ export const useKidsStore = create<KidsState>()(
         const revealedMines = [...state.revealedMines];
         let revealedMine = false;
         let message = '';
-        for (const mine of MINES) {
+        for (const mine of forestOf(currentLevel(state).n).mines) {
           if (revealedMines.includes(mine.id)) continue;
           if (mine.cover.every((t) => choppedTrees.includes(t))) {
             revealedMines.push(mine.id);
@@ -402,10 +445,10 @@ export const useKidsStore = create<KidsState>()(
         const pulled = pullLoot(state, step('wood'), step('coins'));
         const before = state.buildingFund[site] ?? emptyFund();
         const fund = { wood: before.wood + pulled.takeW, coins: before.coins + pulled.takeC };
-        const full = plan.cost.every((l) => fund[l.kind] >= l.need);
+        const need = (kind: 'wood' | 'coins') => plan.cost.find((l) => l.kind === kind)?.need ?? 0;
+        const full = fund.wood >= need('wood') && fund.coins >= need('coins');
         if (!full && !pulled.takeW && !pulled.takeC) return { ...none, message: `Need ${shortText(plan)}.` };
 
-        const need = (kind: 'wood' | 'coins') => plan.cost.find((l) => l.kind === kind)?.need ?? 0;
         // Tools can make a half-paid square cheaper, and old saves can hold more than it costs. The rest goes to the hall.
         const spare = full ? { wood: fund.wood - need('wood'), coins: fund.coins - need('coins') } : emptyFund();
         const i = towerIndex(site);
@@ -510,7 +553,69 @@ export const useKidsStore = create<KidsState>()(
 
       saveFoes: (foes) => set({ foes }),
 
-      seeLevels: () => set({ levelsSeen: levelsCleared(get()) }),
+      seeLevels: () => {
+        const state = get();
+        const won = levelsCleared(state);
+        if (won <= state.levelsSeen) set({ introSeen: true });
+        // The last map stays as it is, to play on in.
+        else set({ introSeen: true, levelsSeen: won, ...(campaignComplete({ levelsSeen: won }) ? {} : freshMap(won + 1)) });
+      },
+
+      countRaids: (n) => {
+        const state = get();
+        const raidsShooed = state.raidsShooed + n;
+        const goal = currentLevel(state).winRaids;
+        const news = goal && raidsShooed <= goal ? { lastMessage: `Raid shooed! ${raidsShooed} of ${goal}.`, messageAt: Date.now() } : {};
+        set({ raidsShooed, ...news });
+      },
+
+      advanceSpot: () => {
+        const state = get();
+        const spot = spotOf(state);
+        if (!spot || state.spotStage >= 2) return;
+        const stage = state.spotStage + 1;
+        set({
+          spotStage: stage,
+          ...(stage >= 2 ? questReward(state, spot.quest) : {}),
+          lastMessage: spot.news[stage - 1],
+          messageAt: Date.now(),
+        });
+      },
+
+      paySpot: (all = false) => {
+        const state = get();
+        const cost = spotCost(state);
+        const none = { ok: false, built: false, message: '', back: emptyFund(), hall: emptyFund() };
+        const step = (kind: 'food' | 'wood' | 'coins') => {
+          const line = cost.find((l) => l.kind === kind);
+          if (!line) return 0;
+          const left = line.need - line.paid;
+          return all ? left : Math.min(left, Math.ceil(line.need / PAY_STEPS));
+        };
+        const pulled = pullLoot(state, step('wood'), step('coins'));
+        const food = Math.min(state.resources.food, step('food'));
+        if (!food && !pulled.takeW && !pulled.takeC) return none;
+        const spotFund = {
+          food: state.spotFund.food + food,
+          wood: state.spotFund.wood + pulled.takeW,
+          coins: state.spotFund.coins + pulled.takeC,
+        };
+        set({
+          carryingWood: state.carryingWood - pulled.takeCarryW,
+          carryingCoins: state.carryingCoins - pulled.takeCarryC,
+          resources: pay(state.resources, { food, wood: pulled.takeBankW, coins: pulled.takeBankC }),
+          spotFund,
+        });
+        const built = cost.every((l) => spotFund[l.kind] >= l.need);
+        if (built) get().advanceSpot();
+        return {
+          ok: true,
+          built,
+          message: '',
+          back: { wood: pulled.takeCarryW, coins: pulled.takeCarryC },
+          hall: { wood: pulled.takeBankW, coins: pulled.takeBankC },
+        };
+      },
 
       markHordeWave: (n, levelN) => {
         set({ hordeWave: n, hordeLevelN: levelN });
@@ -586,11 +691,17 @@ export const useKidsStore = create<KidsState>()(
         }
         const hydrated = hydrateTowers(p.towerLevels, p.fortLevel);
         const buildingLevels = { ...current.buildingLevels, mill: 0, ...p.buildingLevels };
-        const cleared = levelsCleared({
-          questsDone: p.questsDone ?? current.questsDone,
-          recruited: p.recruited ?? current.recruited,
-          buildingLevels,
-        });
+        buildingLevels.wall = hydrated.fortLevel;
+        // Saves from before the story maps have no spot. Their woods are the ones of map 1.
+        const old = p.spotStage === undefined;
+        const levelsSeen = old
+          ? mapsWonByOldSave({
+              questsDone: p.questsDone ?? current.questsDone,
+              recruited: p.recruited ?? current.recruited,
+              buildingLevels,
+            })
+          : Math.max(0, Math.min(LEVELS.length, p.levelsSeen ?? 0));
+        const moved = old && levelsSeen > 0 ? freshMap(Math.min(LEVELS.length, levelsSeen + 1)) : {};
         return {
           ...current,
           ...p,
@@ -598,8 +709,8 @@ export const useKidsStore = create<KidsState>()(
           lastMessage: null,
           resources,
           buildingLevels,
-          // Saves from before the screen existed don't celebrate old levels. The cap covers a changed level list.
-          levelsSeen: Math.min(p.levelsSeen ?? cleared, cleared),
+          levelsSeen,
+          introSeen: !old && (p.introSeen ?? false),
           revealedCells: p.revealedCells ?? current.revealedCells,
           towerCharge: p.towerCharge?.length === 4 ? p.towerCharge : current.towerCharge,
           carryingWood,
@@ -632,10 +743,26 @@ export const useKidsStore = create<KidsState>()(
           choppedTrees: p.choppedTrees ?? current.choppedTrees,
           revealedMines: p.revealedMines ?? current.revealedMines,
           foes: (p.foes ?? []).filter((f) => f.hp > 0),
+          ...moved,
         };
       },
     }
   )
 );
+
+/** Everything the story's goals look at. */
+export function useProgress(): ProgressSnap {
+  return useKidsStore(
+    useShallow((s) => ({
+      questsDone: s.questsDone,
+      recruited: s.recruited,
+      buildingLevels: s.buildingLevels,
+      levelsSeen: s.levelsSeen,
+      raidsShooed: s.raidsShooed,
+      spotStage: s.spotStage,
+      revealedMines: s.revealedMines,
+    }))
+  );
+}
 
 export { partyPower };

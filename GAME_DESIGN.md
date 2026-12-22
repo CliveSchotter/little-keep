@@ -156,32 +156,30 @@ That is the tutorial. Older kids will tap the gate flag or the misty woods next;
 
 Start bags: 40 food · 30 wood · 0 stars. Baker costs 5 food. First tower costs 18 wood. Both fit the opening bag.
 
-### Campaign (levels 1–16) — Producer lock
+### The story: 50 maps, of which 1 to 10 are built
 
-Same portrait field. A **level** is the next 60–90s named tap until a win is visible on the grass. Current level is **derived** from `questsDone` / `recruited` / `buildingLevels` — not a save field. Home shows what the level still needs, and a **Level complete** screen covers every tab when it ends, with the game held still behind it. Both read the win rules in `src/data/campaign.ts` through `levelGoals`. The save only keeps `levelsSeen`, how many finished levels the player has seen that screen for. After 16 the keep stays yours; no season, no second map.
+The outline of all 50 maps is the Claude Doc "Dragonhold: 50-map story line". `src/data/campaign.ts` holds the maps that are built, in play order: their story text, goals, woods and places. A **level** is one map.
+
+The camp, the party and the stores go along from map to map. The woods around the camp are new on each one (`forestOf` in `src/game/forest.ts`), with their own trail, hidden gold and, on some maps, a **spot**: a place with its own goal. Map 1 keeps the woods that older saves were played in.
 
 | n | name | win |
 |---|------|-----|
-| 1 | Dragonhold Wakes | Baker + Watch Tower 1 |
-| 2 | Ranger at the Gate | Mira recruited (courtyard pad) |
-| 3 | Trolls in the Patch | Garden Trolls |
-| 4 | Stones Go Higher | Castle 2 |
-| 5 | Shop on the Path | Workshop built |
-| 6 | Whiskers in the Weeds | Lost Kitten |
-| 7 | Fairy on the Lawn | Blink recruited |
-| 8 | Watch in the Pines | Watch Tower 2 |
-| 9 | Higher Halls | Castle 3 |
-| 10 | Ogre on the Path | Sleepy Ogre |
-| 11 | Party of Four | Nana recruited (party complete) |
-| 12 | Banner Keep | Castle 4 |
-| 13 | Misty Brook | Brook mist → wishing well (lookout 3) |
-| 14 | Crowned Keep | Castle 5 |
-| 15 | Lanterns Out | Lantern Trolls (new quest, shoo not slay) |
-| 16 | Star Fair | Star Fair capstone |
+| 1 | Dragonhold Wakes | Four towers + Help the Baker |
+| 2 | Ranger at the Gate | 2 raids shooed + Mira joins |
+| 3 | Trolls in the Patch | Spot: shoo the garden trolls, fence the patch |
+| 4 | Stones Go Higher | Hut 2 + stone wall |
+| 5 | Shop on the Path | Workshop |
+| 6 | Whiskers in the Weeds | Spot: find Whiskers, carry the kitten home |
+| 7 | Fairy on the Lawn | Blink joins + the hidden gold is found |
+| 8 | Watch in the Pines | Spot: chop the ringed pines, build the far tower |
+| 9 | Higher Halls | Hut 3 + 5 raids shooed, the last led by Thump |
+| 10 | Ogre on the Path | Spot: cook breakfast for Bumble |
 
-Empty courtyard pads (dashed) for unrecruited Mira / Blink / Nana; field sheets can recruit. Fog nodes come from `FOG_NODES` (3 patches, 4 max). Star Fair unlocks at Castle 5.
-
-Data: `src/data/campaign.ts`. Progress: `src/game/progress.ts`.
+- Goals are read from the win rules by `levelGoals` in `src/game/progress.ts`. A new kind of rule needs a case there.
+- The save keeps `levelsSeen` (maps won and left behind) and, for the map being played, `raidsShooed`, `spotStage`, `spotFund`, the chopped trees and the trolls. The map's own part starts over in `freshMap` when its story card is closed.
+- A save from before the story maps goes to the first map with something left to do (`mapsWonByOldSave`).
+- Friends, quests, the workshop and hut levels wait for their map (`fromMap`, `HUT_FROM`), so nobody finishes a map before reaching it. After map 10 the camp stays open to play in, and Nana can join.
+- The goal's trees can be chopped with a full back, or a player with a full back would be stuck.
 
 ### Not on the field this sprint
 

@@ -59,6 +59,11 @@ describe('squares', () => {
 });
 
 describe('the big button', () => {
+  it('chops a tree the goal asks for even with a full back', () => {
+    expect(nextAction(around({ full: true, carrying: 20, treeId: 'a', goalTreeId: 'b' }))).toEqual({ kind: 'chop', id: 'b' });
+    expect(nextAction(around({ full: true, carrying: 20, treeId: 'a' })).kind).toBe('full');
+  });
+
   it('fights first, then pays, then stores', () => {
     const under = buildPlan(snap({ carryingWood: 2 }), 'farm');
     const hero = { x: HALL_PAD.x, y: HALL_PAD.y };

@@ -7,6 +7,7 @@ import { Shell } from '../../src/components/Shell';
 import { Toast } from '../../src/components/Toast';
 import { TopBar } from '../../src/components/TopBar';
 import { HEROES } from '../../src/data/catalog';
+import { mapReached } from '../../src/game/progress';
 import { partyPower, useKidsStore } from '../../src/store/kidsStore';
 import { colors, fonts } from '../../src/theme/theme';
 
@@ -16,6 +17,7 @@ export default function FriendsScreen() {
   const recruit = useKidsStore((s) => s.recruit);
   const say = useKidsStore((s) => s.say);
   const lastMessage = useKidsStore((s) => s.lastMessage);
+  const reached = useKidsStore((s) => mapReached(s));
   const inPartyCount = recruited.length;
 
   return (
@@ -54,6 +56,8 @@ export default function FriendsScreen() {
               </View>
               {inParty ? (
                 <Text style={styles.joined}>On the lawn with you</Text>
+              ) : reached < h.fromMap ? (
+                <Text style={styles.cost}>Joins later in the story</Text>
               ) : (
                 <>
                   <Text style={styles.cost}>{cost || 'Free friend'}</Text>

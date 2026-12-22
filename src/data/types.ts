@@ -28,6 +28,8 @@ export interface BuildingDef {
   emoji: string;
   maxLevel: number;
   unlockCastle: number;
+  /** Map from which it can be built. */
+  fromMap?: number;
   baseCost: Partial<Resources>;
   produces?: Partial<Pick<Resources, 'food' | 'wood'>>;
 }
@@ -46,6 +48,8 @@ export interface HeroDef {
   emoji: string;
   power: number;
   recruitCost: Partial<Resources>;
+  /** Map from which they wait on the lawn. */
+  fromMap: number;
 }
 
 export interface QuestDef {
@@ -58,6 +62,10 @@ export interface QuestDef {
   rewardStars: number;
   rewardFood?: number;
   rewardWood?: number;
+  /** Map from which it is offered. */
+  fromMap: number;
+  /** Done out in the woods, at the map's spot, and not from a button. */
+  onField?: boolean;
   unlockCastle: number;
 }
 

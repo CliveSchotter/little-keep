@@ -1,17 +1,14 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { campaignComplete, currentLevel, levelGoals } from '../game/progress';
-import { useKidsStore } from '../store/kidsStore';
+import { useProgress } from '../store/kidsStore';
 import { TALL_PX, colors, fonts } from '../theme/theme';
 import { GoalLine } from './GoalLine';
 
 /** What finishes this level. Tap one that is still to do to open the tab where you do it. */
 export function LevelGoals() {
-  const questsDone = useKidsStore((s) => s.questsDone);
-  const recruited = useKidsStore((s) => s.recruited);
-  const buildingLevels = useKidsStore((s) => s.buildingLevels);
   const short = useWindowDimensions().height < TALL_PX;
-  const snap = { questsDone, recruited, buildingLevels };
+  const snap = useProgress();
   if (campaignComplete(snap)) return null;
   const level = currentLevel(snap);
 
@@ -22,12 +19,12 @@ export function LevelGoals() {
         <Pressable
           key={goal.id}
           style={styles.row}
-          disabled={goal.done}
+          disabled={goal.done || goal.tab === 'home'}
           accessibilityRole="button"
           onPress={() => router.navigate(`/${goal.tab}`)}
         >
           <GoalLine goal={goal} short={short} />
-          {goal.done ? null : <Text style={[styles.go, short && styles.goShort]}>›</Text>}
+          {goal.done || goal.tab === 'home' ? null : <Text style={[styles.go, short && styles.goShort]}>›</Text>}
         </Pressable>
       ))}
     </View>

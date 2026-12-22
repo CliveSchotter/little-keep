@@ -10,10 +10,7 @@ export function TopBar() {
   const carryingWood = useKidsStore((s) => s.carryingWood);
   const carryingCoins = useKidsStore((s) => s.carryingCoins);
   const name = useKidsStore((s) => s.playerName);
-  const questsDone = useKidsStore((s) => s.questsDone);
-  const recruited = useKidsStore((s) => s.recruited);
-  const buildingLevels = useKidsStore((s) => s.buildingLevels);
-  const snap = { questsDone, recruited, buildingLevels };
+  const snap = { levelsSeen: useKidsStore((s) => s.levelsSeen) };
   const level = currentLevel(snap);
   const done = campaignComplete(snap);
 
@@ -22,7 +19,7 @@ export function TopBar() {
       <View style={short && styles.oneRow}>
         <Text style={styles.hello} numberOfLines={1}>Hi, {name}!</Text>
         <Text style={[styles.chapter, short && styles.chapterShort]} numberOfLines={1}>
-          {done ? 'Star Fair is done. The keep is yours.' : `Level ${level.n} · ${level.name}`}
+          {done ? 'The Pinewood is safe' : `Level ${level.n} · ${level.name}`}
         </Text>
       </View>
       <View style={styles.row}>
@@ -67,17 +64,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   chapterShort: { flexShrink: 0 },
-  row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  row: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   pill: {
     backgroundColor: colors.panel,
     borderRadius: 999,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     paddingVertical: 8,
     fontFamily: fonts.bodyBold,
-    fontSize: 16,
+    fontSize: 15,
     color: colors.ink,
     overflow: 'hidden',
   },
   iconPill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pillText: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  pillText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
 });

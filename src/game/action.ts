@@ -8,6 +8,7 @@ import { COURT_PADS, FLAG, PLOTS, TOWER_SLOTS, WALL_EDGES, distPct } from './wor
 export type Action =
   | { kind: 'fight' }
   | { kind: 'build'; plan: BuildPlan }
+  | { kind: 'spot' }
   | { kind: 'store'; at: Spot }
   | { kind: 'mine'; id: string }
   | { kind: 'chop'; id: string }
@@ -24,11 +25,15 @@ export type Around = {
   trollInReach: boolean;
   /** The square under the hero's feet. */
   under: BuildPlan | undefined;
+  /** On the square of the map's place, with something to put in. */
+  onSpot?: boolean;
   /** Pieces on the hero's back, and whether any more fit. */
   carrying: number;
   full: boolean;
   mineId?: string;
   treeId?: string;
+  /** One the map's goal asks for. It goes first, and can be chopped with a full back. */
+  goalTreeId?: string;
   /** What needs mending. Leave empty when there is no wood to mend it with. */
   damaged: RepairTarget[];
   farmReady: boolean;
@@ -60,6 +65,7 @@ export function nextAction(a: Around): Action {
   const far = (p: Spot) => distPct(a.hero.x, a.hero.y, p.x, p.y);
   if (a.trollInReach) return { kind: 'fight' };
   if (a.under && canPay(a.under)) return { kind: 'build', plan: a.under };
+  if (a.onSpot) return { kind: 'spot' };
   if (a.carrying > 0 && nearHall(a.hero)) return { kind: 'store', at: PLOTS.store };
 
   const near: { d: number; act: Action }[] = [];
@@ -75,6 +81,7 @@ export function nextAction(a: Around): Action {
   near.sort((p, q) => p.d - q.d);
   if (near.length) return near[0].act;
 
+  if (a.goalTreeId) return { kind: 'chop', id: a.goalTreeId };
   if (!a.full && a.mineId) return { kind: 'mine', id: a.mineId };
   if (!a.full && a.treeId) return { kind: 'chop', id: a.treeId };
   if (nearHall(a.hero)) return { kind: 'open', at: PLOTS.store };

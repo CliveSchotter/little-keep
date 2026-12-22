@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { siteArt } from '../data/buildingArt';
-import { paidShare, type BuildPlan } from '../game/build';
+import { paidShare, type BuildPlan, type CostLine } from '../game/build';
 import { colors, fonts } from '../theme/theme';
 import { CostIcon } from './CostRow';
 
@@ -78,7 +78,7 @@ export function FillPad({ plan, x, y, size, active }: Props) {
 }
 
 /** What is still missing, counting down as the square fills. */
-function Amounts({ plan }: { plan: BuildPlan }) {
+function Amounts({ plan }: { plan: Pick<BuildPlan, 'name' | 'cost'> }) {
   return plan.cost.map((line) => (
     <View
       key={line.kind}
@@ -92,8 +92,19 @@ function Amounts({ plan }: { plan: BuildPlan }) {
   ));
 }
 
+/** The square of a place out in the woods, such as the fence of the vegetable patch. */
+export function SpotPad({ name, cost, x, y, size, active, ready }: { name: string; cost: CostLine[]; x: number; y: number; size: number; active: boolean; ready: boolean }) {
+  return (
+    <Square x={x} y={y} size={size} title={name} share={paidShare({ cost })} active={active} bright={ready}>
+      <View style={styles.column}>
+        <Amounts plan={{ name, cost }} />
+      </View>
+    </Square>
+  );
+}
+
 /** The same amounts over the hero's head, since they stand on top of the ones on the ground. */
-export function PayTag({ plan }: { plan: BuildPlan }) {
+export function PayTag({ plan }: { plan: Pick<BuildPlan, 'name' | 'cost'> }) {
   return (
     <View style={styles.payHold}>
       <View style={styles.payTag}>

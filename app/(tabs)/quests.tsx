@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BigButton } from '../../src/components/BigButton';
@@ -6,6 +7,7 @@ import { Shell } from '../../src/components/Shell';
 import { Toast } from '../../src/components/Toast';
 import { TopBar } from '../../src/components/TopBar';
 import { QUESTS } from '../../src/data/catalog';
+import { mapReached } from '../../src/game/progress';
 import { partyPower, useKidsStore } from '../../src/store/kidsStore';
 import { colors, fonts } from '../../src/theme/theme';
 
@@ -20,7 +22,8 @@ export default function QuestsScreen() {
   const lastMessage = useKidsStore((s) => s.lastMessage);
   const power = partyPower(recruited);
 
-  const available = QUESTS.filter((q) => castle >= q.unlockCastle);
+  const reached = useKidsStore((s) => mapReached(s));
+  const available = QUESTS.filter((q) => questsDone.includes(q.id) || (reached >= q.fromMap && (q.onField || castle >= q.unlockCastle)));
 
   return (
     <Shell>
@@ -53,15 +56,19 @@ export default function QuestsScreen() {
                 </View>
               </View>
               <Text style={styles.meta}>
-                Needs power {q.powerNeeded} · Costs {cost || 'nothing'} · Reward {rewardBits.join(' · ')}
+                {q.onField ? '' : `Needs power ${q.powerNeeded} · Costs ${cost || 'nothing'} · `}Reward {rewardBits.join(' · ')}
               </Text>
               {done ? (
                 <Text style={styles.done}>Finished — the keep is safer</Text>
               ) : (
                 <BigButton
-                  label="Go Adventure"
+                  label={q.onField ? 'Show me on Home' : 'Go Adventure'}
                   tone="green"
                   onPress={() => {
+                    if (q.onField) {
+                      router.navigate('/home');
+                      return;
+                    }
                     const result = doQuest(q.id);
                     if (!result.ok) say(result.message);
                   }}

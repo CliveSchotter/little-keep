@@ -19,6 +19,11 @@ export function raidSize(levelN: number, wave: number, cap: number): number {
   return hordeSize(levelN, wave > cap ? 1 : wave);
 }
 
+/** The raids that still have a troll about, by name. Trolls guarding a place are not a raid. */
+export function raidsOut(foes: Foe[]): Set<string> {
+  return new Set(foes.filter((f) => f.hp > 0 && !f.still).map((f) => f.id.replace(/-[^-]+$/, '')));
+}
+
 export function inCamp(f: { x: number; y: number }): boolean {
   return f.x >= FORT.l && f.x <= FORT.r && f.y >= FORT.t && f.y <= FORT.b;
 }
