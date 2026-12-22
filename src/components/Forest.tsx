@@ -16,16 +16,24 @@ const FOREST_FLOOR_FOGGED = '#2E583D';
 
 const PINE_W = 72;
 const PINE_H = 128;
-/** World width the pine art was sized for (a phone). Bigger screens get bigger pines. */
+/** World width the pine art was sized for. Pines follow the map, so the clearings hold on small phones too. */
 const PHONE_WORLD = 2010;
 
 export function pineScale(worldW: number) {
-  return Math.max(0.9, Math.min(1.7, worldW / PHONE_WORLD));
+  return Math.max(0.6, Math.min(1.7, worldW / PHONE_WORLD));
 }
 
 export function pineSize(pine: ForestPine, worldW: number) {
   const k = pineScale(worldW) * pine.scale;
   return { w: PINE_W * k, h: PINE_H * k };
+}
+
+/** True when x/y (world %) lands on the pine as drawn, from its top to its roots. */
+export function pineTapped(pine: ForestPine, x: number, y: number, worldW: number, worldH: number) {
+  const { w, h } = pineSize(pine, worldW);
+  const dx = Math.abs(((pine.x - x) / 100) * worldW);
+  const up = ((pine.y - y) / 100) * worldH;
+  return dx <= Math.max(w / 2, 24) && up >= -24 && up <= h;
 }
 
 /** True when a pine painted at `pine` would hide something standing at x/y (world %). */

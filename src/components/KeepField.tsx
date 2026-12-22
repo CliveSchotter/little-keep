@@ -62,7 +62,7 @@ import {
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { FieldSheet, type FieldTarget } from './FieldSheet';
-import { FOREST_FLOOR, Pine, Treeline, pineHides, pineInView } from './Forest';
+import { FOREST_FLOOR, Pine, Treeline, pineHides, pineInView, pineTapped } from './Forest';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 
@@ -121,7 +121,6 @@ const PIP_CHOP = require('../../assets/game/pip-chop.png') as ImageSourcePropTyp
 const TILE_SCALE = 1.12;
 const COLLECT_WAIT_MS = 4000;
 const HERO_SIZE = 64;
-const PINE_TAP = 72;
 /** How far below the hero's middle their feet are, in px. Trunks above that line paint behind. */
 const HERO_FEET = 16;
 const TOWER_PLOT = 6.2;
@@ -1075,8 +1074,14 @@ export function KeepField() {
         return;
       }
     }
-    const tree = FOREST.find((t) => !chopped[t.owner] && hitPct(px, py, t.x, t.y, PINE_TAP, world.w, world.h));
-    if (tree) doAction();
+    // Only a pine you could chop from here: `doAction` would otherwise dump or nag about the storehouse.
+    const reachable = new Set(
+      TREES.filter((t) => distPct(posRef.current.x, posRef.current.y, t.x, t.y) <= CHOP_REACH + 2).map((t) => t.id)
+    );
+    const pine = FOREST.find(
+      (p) => !chopped[p.owner] && reachable.has(p.owner) && pineTapped(p, px, py, world.w, world.h)
+    );
+    if (pine) doAction();
   };
 
   const tapRef = useRef(handleTap);

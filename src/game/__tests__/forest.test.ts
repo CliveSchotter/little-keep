@@ -1,3 +1,4 @@
+import { pineSize } from '../../components/Forest';
 import { FOREST, inCampClearing } from '../forest';
 import { MINES, TREES } from '../world';
 
@@ -23,10 +24,18 @@ describe('forest', () => {
 
   it('leaves no pine over the gold vein once its cover is chopped', () => {
     const mine = MINES[0];
-    const left = FOREST.filter((p) => !mine.cover.includes(p.owner));
-    // A pine rises about 6% of the map above its trunk and is about 4% wide.
-    const over = left.filter((p) => Math.abs(p.x - mine.x) < 2 && p.y > mine.y && p.y < mine.y + 5);
-    expect(over).toEqual([]);
+    const left = FOREST.filter((p) => !p.main && !mine.cover.includes(p.owner));
+    // Map widths of a small phone, a large phone and a desktop window. The mine is drawn 72px wide.
+    for (const world of [1300, 2010, 4300]) {
+      const half = (36 / world) * 100;
+      const over = left.filter((p) => {
+        const { w, h } = pineSize(p, world);
+        const halfW = (w / 2 / world) * 100;
+        const top = p.y - ((h - 12) / world) * 100;
+        return Math.abs(p.x - mine.x) < halfW + half * 0.8 && p.y > mine.y && top < mine.y + half * 0.8;
+      });
+      expect(over).toEqual([]);
+    }
   });
 
   it('is sorted back to front', () => {

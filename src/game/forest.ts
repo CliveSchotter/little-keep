@@ -75,7 +75,7 @@ function buildForest(): ForestPine[] {
       }
       if (near < TRUNK_GAP || near > GROVE_REACH) continue;
       // A tall pine just south of the gold would still hide it after its cover falls.
-      if (MINES.some((m) => !m.cover.includes(owner.id) && Math.abs(x - m.x) < 3.4 && y > m.y && y < m.y + 7)) continue;
+      if (MINES.some((m) => !m.cover.includes(owner.id) && Math.abs(x - m.x) < 4.6 && y > m.y && y < m.y + 9)) continue;
       pines.push({
         id: `g${r}-${c}`,
         owner: owner.id,
