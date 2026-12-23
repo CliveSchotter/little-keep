@@ -6,6 +6,7 @@ export const TALE_VOICE: Partial<Record<QuestId, number>> = {
   gate: require('../../assets/game/voice/gate.mp3'),
   scarecrow: require('../../assets/game/voice/scarecrow.mp3'),
   stone: require('../../assets/game/voice/stone.mp3'),
+  golem: require('../../assets/game/voice/golem.mp3'),
 };
 
 /** What he says about a roll of the die. */
@@ -24,6 +25,11 @@ export const DIE_VOICE: Partial<Record<QuestId, Record<Luck, number>>> = {
     twist: require('../../assets/game/voice/stone-twist.mp3'),
     help: require('../../assets/game/voice/stone-help.mp3'),
     great: require('../../assets/game/voice/stone-great.mp3'),
+  },
+  golem: {
+    twist: require('../../assets/game/voice/golem-twist.mp3'),
+    help: require('../../assets/game/voice/golem-help.mp3'),
+    great: require('../../assets/game/voice/golem-great.mp3'),
   },
 };
 

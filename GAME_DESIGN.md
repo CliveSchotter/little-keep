@@ -110,6 +110,20 @@ Asked for by Daniel on 2026-12-23: one mini game per level, some of them jewel g
 - Older saves: a map that is already won stays won, its side quest is offered as an extra, and a save with Mira in the party counts her as freed.
 - Pictures: Old Quill in `scripts/build-quill.py`; `die`, the jewels and the rest in `scripts/build-art.py`, kept in `assets/game/quests`.
 
+### The boss fight, the dice and the spells
+
+Daniel asked on 2026-12-23 for a boss fight and for "DnD concepts like dice rolling for damage and luck and spells". This is a first version; which boss, where, and all numbers are first choices.
+
+- **Mossbeard**, the stone golem who guards the dragon stone, is a quest (`golem`, "Grumpy Golem") that Old Quill offers from map 5. It isn't needed to finish the map. He isn't slain: his **grumps** are knocked out of him until he sees that you are friends of the dragon.
+- **A turn**: the card under his bar shows what he does next and with how many dice. The player picks one of four moves, the dice roll, and then he does what he showed. At half his grumps he turns cross and his order of moves changes.
+- **A throw** (`src/game/dice.ts`): six-sided dice are added up, and Old Quill's twenty-sided die is luck, with the same steps as in the side quests: 1 to 5 takes a die away, 16 to 20 adds one, and a 20 counts double. Every four hero levels add 1, up to 3. A boss throws plain red dice.
+- **Moves** (`src/game/spells.ts`): Attack is free, throws 2 dice and earns a **spark** (up to 4). Fire Bolt (2 sparks) throws 4 dice and breaks stone skin, which halves two attacks. Bubble (1 spark) stops the next hit. Heal (2 sparks) throws 3 dice.
+- Every friend in the party brings 3 more hearts. Every lost try takes a tenth of his grumps away and adds 4 hearts, up to four times.
+- **How hard it is**: `bossFight.test.ts` plays 600 fights each way. Somebody who follows the hints wins about 8 of 10 first tries alone and more with a friend; somebody who only attacks wins about 1 of 10 first tries and nearly every one after four losses. No person has tested it.
+- **For another game with dice**: `toss` and `tossPlain`, `MOVES` and the sparks, `DiceThrow`, `RollingDie`, `SixDie` and `LuckDie` (`src/components/games/Dice.tsx`) know nothing of the golem. `bossFight.ts` takes its numbers from `BossRules` in `miniGames.ts`; the golem's pictures are named in `BossFight.tsx`.
+- **To try any mini game on any map**: `/home?play=golem` (or `gate`, `scarecrow`, `stone`, `sled`, `baker`) in a browser with a started game. It gives and costs nothing (`trying` in the store).
+- Pictures: `scripts/build-golem.py`, kept in `assets/game/boss`.
+
 ## Visual direction
 
 - Soft sky blue → meadow green → warm gold accents  

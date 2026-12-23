@@ -179,6 +179,7 @@ export const LEVELS: LevelDef[] = [
     ending: 'The first thing the workshop mends is the lantern. It is shaped like a dragon\'s head, and it is very, very old.',
     hordes: 3,
     winQuests: [],
+    flagQuest: 'golem',
     winBuildings: { workshop: 1 },
     map: {
       mine: { x: 84, y: 16 },

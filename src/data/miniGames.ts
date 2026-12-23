@@ -69,6 +69,29 @@ export type SlideRules = {
   luck: Record<Luck, number>;
 };
 
+/** What a boss can do on its turn. */
+export type BossMoveId = 'fist' | 'rocks' | 'skin' | 'quake';
+
+/** A fight in turns with dice and spells, see src/game/bossFight.ts. The heroes' moves are in src/game/spells.ts. */
+export type BossRules = {
+  name: string;
+  /** What has to be knocked out of the boss. */
+  grumps: number;
+  /** Hearts of the heroes, and how many more each friend in the party brings. */
+  hearts: number;
+  friend: number;
+  /** Six-sided dice each of its moves throws. None means that it grows its stone skin back. */
+  moves: Record<BossMoveId, { name: string; dice: number }>;
+  /** What it does turn after turn, and once it is cross. */
+  order: BossMoveId[];
+  crossOrder: BossMoveId[];
+  /** Attacks that stone skin softens before it crumbles. */
+  skin: number;
+  luck: Record<Luck, { sparks: number; skin: boolean; /** Turns it sleeps on. */ asleep: number }>;
+  /** After a lost try: the share of its grumps that is gone, hearts more, and how many tries that goes on for. */
+  easier: { grumps: number; hearts: number; times: number };
+};
+
 type Words = {
   /** What is going on, told before it starts. */
   story: string;
@@ -85,6 +108,7 @@ export type MiniGame = Words &
     | { kind: 'jewels'; rules: JewelRules; lost: string }
     | { kind: 'thieves'; rules: ThiefRules; lost: string }
     | { kind: 'slide'; rules: SlideRules }
+    | { kind: 'boss'; rules: BossRules; lost: string }
   );
 
 /** Quests with a game in them. A quest that isn't here is done with one tap, as before. */
@@ -193,6 +217,40 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
         '.CG.DD.CG.IFHHBBIFEE.A.J...A.J......',
       ],
       luck: { twist: 0, help: 0, great: 1 },
+    },
+  },
+  golem: {
+    kind: 'boss',
+    story:
+      'When the dragon stone came out of the ground, its old guard woke up. Mossbeard is a golem, made of rock, and he has slept for a hundred years. He is very, very grumpy, and nobody has told him that you are friends.',
+    how: 'Pick a move and roll. The white dice knock out his grumps, and the purple one is luck. Attacks earn sparks for spells. Blow a bubble before a big hit!',
+    won: '"Oh," rumbles Mossbeard. "You are friends of the dragon. Why did nobody say so?" He sits down among his stones, pats the grass beside him, and is asleep before you can answer.',
+    lost: 'Everybody is out of puff, so you hide behind a big stone. Mossbeard grumbles, scratches his beard, and forgets what he was cross about.',
+    die: {
+      twist: 'Oh dear, you stepped on his toe! He starts with his stone skin on.',
+      help: 'The old runes are glowing. You start with two sparks.',
+      great: 'He is still yawning! He misses his first turn, and you start with three sparks.',
+    },
+    rules: {
+      name: 'Mossbeard',
+      grumps: 68,
+      hearts: 46,
+      friend: 3,
+      moves: {
+        fist: { name: 'Big Fist', dice: 1 },
+        rocks: { name: 'Rock Throw', dice: 2 },
+        skin: { name: 'Stone Skin', dice: 0 },
+        quake: { name: 'EARTHQUAKE', dice: 4 },
+      },
+      order: ['fist', 'rocks', 'skin', 'quake'],
+      crossOrder: ['quake', 'fist', 'rocks', 'skin', 'rocks'],
+      skin: 2,
+      luck: {
+        twist: { sparks: 1, skin: true, asleep: 0 },
+        help: { sparks: 2, skin: false, asleep: 0 },
+        great: { sparks: 3, skin: false, asleep: 1 },
+      },
+      easier: { grumps: 0.1, hearts: 4, times: 4 },
     },
   },
 };

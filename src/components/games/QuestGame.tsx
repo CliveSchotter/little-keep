@@ -1,12 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getClipsReady, playClip, stopClip } from '../../audio/clip';
 import { QUESTS } from '../../data/catalog';
 import { MINI_GAMES, type MiniGame } from '../../data/miniGames';
 import { DIE_VOICE, TALE_VOICE } from '../../data/quillVoice';
-import type { QuestDef } from '../../data/types';
+import type { QuestDef, QuestId } from '../../data/types';
 import { easier } from '../../game/escapeRun';
 import { XP } from '../../game/heroes';
 import { luckOf, rollDie } from '../../game/luck';
@@ -14,6 +14,7 @@ import { useKidsStore } from '../../store/kidsStore';
 import { colors, fonts } from '../../theme/theme';
 import { BigButton } from '../BigButton';
 import { QuillFace } from '../Quill';
+import { BossFight } from './BossFight';
 import { DieRoll } from './DieRoll';
 import { EscapeRun } from './EscapeRun';
 import { JewelMatch } from './JewelMatch';
@@ -38,6 +39,15 @@ export function QuestGame() {
     });
   }, []);
 
+  // For trying a game without playing up to it, such as /home?play=golem in a browser. It changes nothing in the save.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const id = new URLSearchParams(window.location.search).get('play') as QuestId | null;
+    const open = () => id && useKidsStore.getState().started && useKidsStore.getState().tryQuest(id);
+    if (useKidsStore.persist.hasHydrated()) open();
+    return useKidsStore.persist.onFinishHydration(open);
+  }, []);
+
   const game = playing ? MINI_GAMES[playing] : undefined;
   return quest && game ? <Played key={quest.id} quest={quest} game={game} /> : null;
 }
@@ -49,8 +59,9 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
   const insets = useSafeAreaInsets();
   const leave = useKidsStore((s) => s.leaveQuest);
   const doQuest = useKidsStore((s) => s.doQuest);
-  /** Already finished when it was opened, so this time it is only for fun. */
-  const [forFun] = useState(() => useKidsStore.getState().questsDone.includes(quest.id));
+  const trying = useKidsStore((s) => s.trying);
+  /** Already finished when it was opened, or only being tried out, so this time it is only for fun. */
+  const [forFun] = useState(() => trying || useKidsStore.getState().questsDone.includes(quest.id));
   const sound = useKidsStore((s) => s.sound);
   const toggleSound = useKidsStore((s) => s.toggleSound);
   const [phase, setPhase] = useState<'story' | 'roll' | 'play' | 'won' | 'lost'>('story');
@@ -123,46 +134,51 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
           <StrawThieves key={round} rules={game.rules} luck={luck} losses={losses} active={phase === 'play'} onWin={win} onLose={lose} />
         ) : game.kind === 'slide' ? (
           <RockSlide key={round} rules={game.rules} luck={luck} onWin={win} />
+        ) : game.kind === 'boss' ? (
+          <BossFight key={round} rules={game.rules} luck={luck} losses={losses} onWin={win} onLose={lose} />
         ) : (
           <EscapeRun key={round} rules={easier(game.rules, losses)} active={phase === 'play'} onWin={win} onLose={lose} />
         )}
         {phase === 'play' ? null : (
           <View style={styles.shade}>
-            <ScrollView style={styles.card} contentContainerStyle={styles.body}>
-              {phase === 'story' ? (
-                <>
-                  {game.die ? <QuillFace width={190} /> : null}
-                  <Text style={styles.title}>{quest.name}</Text>
-                  {game.die ? <Text style={styles.says}>Old Quill opens the big book and says:</Text> : null}
-                  <Text style={styles.text}>{game.story}</Text>
-                  <Text style={styles.text}>{game.how}</Text>
-                  <Text style={styles.note}>
-                    {forFun ? 'You finished this one, so it is just for fun and costs nothing.' : [`Win: ${reward}`, quest.prize, cost && `You give ${cost}, and only if you win.`].filter(Boolean).join('\n')}
-                  </Text>
-                  <BigButton label={game.die ? 'Roll the die' : 'Start'} tone="green" onPress={begin} />
-                </>
-              ) : phase === 'roll' && game.die ? (
-                <DieRoll roll={roll} says={game.die[luck]} luck={luck} onStart={play} />
-              ) : phase === 'won' ? (
-                <>
-                  <Text style={styles.title}>You did it!</Text>
-                  <Text style={styles.text}>{game.won}</Text>
-                  {forFun ? null : <Text style={styles.reward}>{[`+ ${reward}`, quest.prize].filter(Boolean).join('\n')}</Text>}
-                  <BigButton label="Done" tone="green" onPress={leave} />
-                  <BigButton label="Play again for fun" tone="soft" onPress={begin} />
-                </>
-              ) : (
-                <>
-                  <Text style={styles.title}>{game.kind === 'run' ? 'Caught!' : 'So close!'}</Text>
-                  <Text style={styles.text}>{'lost' in game ? game.lost : ''}</Text>
-                  <Text style={styles.note}>
-                    {game.die ? 'It cost you nothing. The next try is a bit easier, and you roll again.' : 'It cost you nothing. The trolls are a bit slower this time.'}
-                  </Text>
-                  <BigButton label="Try again" tone="green" onPress={begin} />
-                  <BigButton label="Leave" tone="soft" onPress={leave} />
-                </>
-              )}
-            </ScrollView>
+            <View style={styles.card}>
+              <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
+                {phase === 'story' ? (
+                  <>
+                    {game.die ? <QuillFace width={190} /> : null}
+                    <Text style={styles.title}>{quest.name}</Text>
+                    {game.die ? <Text style={styles.says}>Old Quill opens the big book and says:</Text> : null}
+                    <Text style={styles.text}>{game.story}</Text>
+                    <Text style={styles.text}>{game.how}</Text>
+                    <Text style={styles.note}>
+                      {trying ? 'You are trying this one out. It is just for fun and changes nothing in your game.' : forFun ? 'You finished this one, so it is just for fun and costs nothing.' : [`Win: ${reward}`, quest.prize, cost && `You give ${cost}, and only if you win.`].filter(Boolean).join('\n')}
+                    </Text>
+                  </>
+                ) : phase === 'roll' && game.die ? (
+                  <DieRoll roll={roll} says={game.die[luck]} luck={luck} onStart={play} />
+                ) : phase === 'won' ? (
+                  <>
+                    <Text style={styles.title}>You did it!</Text>
+                    <Text style={styles.text}>{game.won}</Text>
+                    {forFun ? null : <Text style={styles.reward}>{[`+ ${reward}`, quest.prize].filter(Boolean).join('\n')}</Text>}
+                    <BigButton label="Done" tone="green" onPress={leave} />
+                    <BigButton label="Play again for fun" tone="soft" onPress={begin} />
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.title}>{game.kind === 'run' ? 'Caught!' : game.kind === 'boss' ? 'Out of puff!' : 'So close!'}</Text>
+                    <Text style={styles.text}>{'lost' in game ? game.lost : ''}</Text>
+                    <Text style={styles.note}>
+                      {game.die ? 'It cost you nothing. The next try is a bit easier, and you roll again.' : 'It cost you nothing. The trolls are a bit slower this time.'}
+                    </Text>
+                    <BigButton label="Try again" tone="green" onPress={begin} />
+                    <BigButton label="Leave" tone="soft" onPress={leave} />
+                  </>
+                )}
+              </ScrollView>
+              {/* Under the text and not in it, so a long tale can't push it out of view. */}
+              {phase === 'story' ? <BigButton label={game.die ? 'Roll the die' : 'Start'} tone="green" onPress={begin} style={styles.start} /> : null}
+            </View>
           </View>
         )}
       </View>
@@ -197,12 +213,15 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 400,
-    flexGrow: 0,
+    maxHeight: '100%',
+    overflow: 'hidden',
     borderRadius: 28,
     borderWidth: 4,
     borderColor: colors.gold,
     backgroundColor: colors.cream,
   },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  start: { marginHorizontal: 20, marginTop: 4, marginBottom: 16 },
   body: { padding: 20, gap: 12 },
   says: { fontFamily: fonts.bodyBold, fontSize: 14, textAlign: 'center', color: colors.inkSoft },
   title: { fontFamily: fonts.display, fontSize: 28, textAlign: 'center', color: colors.ink },

@@ -12,6 +12,7 @@ export type QuestId =
   | 'gate'
   | 'scarecrow'
   | 'stone'
+  | 'golem'
   | 'garden'
   | 'kitten'
   | 'woods'

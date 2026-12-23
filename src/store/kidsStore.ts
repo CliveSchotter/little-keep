@@ -80,6 +80,8 @@ export interface KidsState {
   levelUps: LevelUpNews[];
   /** The quest whose mini game is open. The field holds still behind it. */
   playing: QuestId | null;
+  /** That game was opened by a link to look at, so it neither costs nor gives anything. */
+  trying: boolean;
   /** Old Quill reads his tales aloud. */
   sound: boolean;
   /** The ending scene playing on the field. Everything else holds still. */
@@ -92,6 +94,8 @@ export interface KidsState {
   recruit: (id: HeroId) => { ok: boolean; message: string };
   /** Opens the quest's mini game, or does the quest when it has none. A finished game can be played again for fun. */
   startQuest: (id: QuestId) => { ok: boolean; message: string };
+  /** Opens a mini game from any map just to look at it, without a reward. */
+  tryQuest: (id: QuestId) => void;
   /** Closes the mini game. Nothing is paid or won by leaving. */
   leaveQuest: () => void;
   toggleSound: () => void;
@@ -172,6 +176,7 @@ const initial = (): Omit<
   | 'collect'
   | 'recruit'
   | 'startQuest'
+  | 'tryQuest'
   | 'leaveQuest'
   | 'toggleSound'
   | 'playScene'
@@ -234,6 +239,7 @@ const initial = (): Omit<
   avatar: 'pip',
   levelUps: [],
   playing: null,
+  trying: false,
   sound: true,
   scene: null,
   sceneSeenAt: null,
@@ -412,11 +418,15 @@ export const useKidsStore = create<KidsState>()(
         const quest = QUESTS.find((q) => q.id === id);
         const block = state.questsDone.includes(id) || !quest ? null : questBlock(state, quest);
         if (block) return { ok: false, message: block };
-        set({ playing: id });
+        set({ playing: id, trying: false });
         return { ok: true, message: '' };
       },
 
-      leaveQuest: () => set({ playing: null }),
+      tryQuest: (id) => {
+        if (MINI_GAMES[id]) set({ playing: id, trying: true });
+      },
+
+      leaveQuest: () => set({ playing: null, trying: false }),
 
       toggleSound: () => set({ sound: !get().sound }),
 
@@ -855,6 +865,7 @@ export const useKidsStore = create<KidsState>()(
           lastMessage: null,
           levelUps: [],
           playing: null,
+          trying: false,
           scene: null,
           sceneSeenAt: null,
           questsDone,

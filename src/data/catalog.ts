@@ -270,6 +270,18 @@ export const QUESTS: QuestDef[] = [
     goal: { text: 'Side quest: free the dragon stone', short: 'Free the stone' },
   },
   {
+    id: 'golem',
+    fromMap: 5,
+    name: 'Grumpy Golem',
+    blurb: 'Mossbeard guards the dragon stone, and he got out of bed on the wrong side. Roll dice and cast spells to calm him down.',
+    emoji: '🎲',
+    powerNeeded: 10,
+    cost: {},
+    rewardStars: 5,
+    rewardWood: 25,
+    unlockCastle: 1,
+  },
+  {
     id: 'garden',
     fromMap: 3,
     onField: true,

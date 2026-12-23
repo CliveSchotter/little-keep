@@ -85,3 +85,21 @@ describe('side quests that finish a level', () => {
     expect(game().startQuest('scarecrow').ok).toBe(true);
   });
 });
+
+describe('trying a mini game out by its link', () => {
+  beforeEach(() => game().startGame('Tester'));
+
+  it('opens on any map, and leaves the game as it was', () => {
+    expect(game().startQuest('golem').ok).toBe(false);
+    const { resources, questsDone, heroXp } = game();
+    game().tryQuest('golem');
+    expect(game()).toMatchObject({ playing: 'golem', trying: true });
+    game().leaveQuest();
+    expect(game()).toMatchObject({ playing: null, trying: false, resources, questsDone, heroXp });
+  });
+
+  it('does nothing for a quest without a game', () => {
+    game().tryQuest('fair');
+    expect(game().playing).toBeNull();
+  });
+});

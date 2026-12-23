@@ -10,5 +10,9 @@
   "stone": "Under the grass lies a stone with a dragon carved in it. Whoever buried it did not want it found: rocks are packed in all around it.",
   "stone-twist": "It rained last night and the rocks have settled. This is a tricky pile.",
   "stone-help": "The ground is dry, so the rocks slide well.",
-  "stone-great": "Pip brought the big hammer! You may smash one rock."
+  "stone-great": "Pip brought the big hammer! You may smash one rock.",
+  "golem": "When the dragon stone came out of the ground, its old guard woke up. Mossbeard is a golem, made of rock, and he has slept for a hundred years. He is very, very grumpy, and nobody has told him that you are friends.",
+  "golem-twist": "Oh dear, you stepped on his toe! He starts with his stone skin on.",
+  "golem-help": "The old runes are glowing. You start with two sparks.",
+  "golem-great": "He is still yawning! He misses his first turn, and you start with three sparks."
 }
