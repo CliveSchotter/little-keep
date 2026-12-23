@@ -26,6 +26,18 @@ describe('tower archers', () => {
     expect(nextTowerShot(TOWER_SLOTS, 0, all, all, [], 0)).toBeNull();
   });
 
+  it('work for any towers, wherever they stand and whatever their numbers', () => {
+    const slots = [{ i: 7, x: 10, y: 10 }, { i: 4, x: 80, y: 80 }];
+    const levels = [1, 1, 1, 1, 3, 0, 0, 2];
+    const hps = [36, 36, 36, 36, 36, 36, 36, 36];
+    const foes = [troll('a', 12, 10), troll('b', 82, 80)];
+    const one = nextTowerShot(slots, -1, levels, hps, foes, 0)!;
+    expect(one).toMatchObject({ tower: 7, from: { x: 10, y: 10 }, level: 2, foe: 'a' });
+    const two = nextTowerShot(slots, one.tower, levels, hps, foes, 0)!;
+    expect(two).toMatchObject({ tower: 4, from: { x: 80, y: 80 }, level: 3, foe: 'b' });
+    expect(nextTowerShot(slots, two.tower, levels, hps, foes, 0)!.tower).toBe(7);
+  });
+
   it('hurt the troll when the arrow lands, before the next one leaves', () => {
     const shot = nextTowerShot(TOWER_SLOTS, -1, all, all, [near], 1000)!;
     expect(shot.lands).toBe(1000 + ARROW_MS);

@@ -17,6 +17,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import archer  # noqa: E402
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = ROOT / "assets/game"
 if "--out" in args:
@@ -797,108 +799,37 @@ def mill3():
     flag(0, 0, 2.85, 0.4, "red", 0.9)
 
 
-def guard(z, look=0.0, turn=None, pull=0.0, arrow=True, nock=False, breath=0.0, cap="leaf", band="gold", coat="leaf", helmet=False):
-    """The archer on a tower, standing at height `z`.
-
-    On watch `look` turns the head, -1 to 1. With `turn` set, the archer aims that way: 0 faces the
-    viewer and a quarter turn faces the right of the picture. `pull` draws the string, 0 to 1.
-    """
-    aiming = turn is not None
-    yaw = turn if aiming else look * 0.45
-    x, y = at(0, 0.36)
-    base = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi / 4 + yaw, 4, "Z") @ Matrix.Scale(1.22, 4)
-
-    def lump(m, r, f, up, rr, rf, ru, line=0.012, frame=base):
-        o = ball(m, 0, 0, 0, 1, line=line / max(rr, rf, ru))
-        o.matrix_world = frame @ Matrix.Translation((r, -f, up)) @ Matrix.Diagonal((rr, rf, ru, 1))
-
-    def rod(m, a, b, r, line=0.01, r2=None):
-        a, b = Vector((a[0], -a[1], a[2])), Vector((b[0], -b[1], b[2]))
-        o = cyl(m, 0, 0, 0, r, 1, r2, seg=10, bevel=0, line=0)
-        if line:
-            mod = o.modifiers.new("ink", "SOLIDIFY")
-            mod.thickness, mod.offset, mod.use_flip_normals, mod.material_offset, mod.use_rim = line, 1, True, 1, False
-        o.data.transform(Matrix.Diagonal((1, 1, (b - a).length, 1)))
-        o.matrix_world = base @ Matrix.Translation((a + b) / 2) @ (b - a).to_track_quat("Z", "Y").to_matrix().to_4x4()
-
-    up = 0.012 * breath
-    lump("dark", 0, 0, 0.14, 0.15, 0.13, 0.16)
-    lump(coat, 0, 0, 0.32 + up, 0.19, 0.155, 0.2)
-    lump("dark", 0, 0, 0.25 + up, 0.195, 0.165, 0.035, 0)
-    rod("beam", (0.06, -0.17, 0.26 + up), (0.14, -0.19, 0.56 + up), 0.05)
-    for k in (-0.03, 0.03):
-        rod("red", (0.14 + k, -0.19, 0.56 + up), (0.16 + k, -0.2, 0.65 + up), 0.018, 0.006)
-
-    head = base @ Matrix.Translation((0, 0, 0.62 + up)) @ Matrix.Rotation(0 if aiming else look * 0.75, 4, "Z")
-    skin = "skin"
-    lump(skin, 0, 0, 0, 0.2, 0.19, 0.185, frame=head)
-    for s in (-1, 1):
-        lump("black", s * 0.075, 0.175, 0.0, 0.026, 0.02, 0.042, 0, head)
-        lump("pink", s * 0.125, 0.145, -0.06, 0.035, 0.02, 0.022, 0, head)
-        lump(skin, s * 0.2, 0.0, -0.02, 0.04, 0.035, 0.05, 0.01, head)
-    lump(skin, 0, 0.19, -0.035, 0.03, 0.025, 0.025, 0.006, head)
-    if helmet:
-        lump(cap, 0, -0.02, 0.085, 0.222, 0.215, 0.15, frame=head)
-        lump(band, 0, -0.01, 0.07, 0.235, 0.23, 0.035, 0.008, head)
-        lump(band, 0, -0.02, 0.25, 0.035, 0.035, 0.045, 0.008, head)
-    else:
-        lump(cap, 0, -0.03, 0.08, 0.225, 0.22, 0.14, frame=head)
-        lump(cap, 0, -0.16, 0.13, 0.1, 0.16, 0.08, frame=head)
-        lump("red", 0.17, -0.09, 0.2, 0.025, 0.07, 0.11, 0.008, head)
-
-    # The bow leans over a little, so its curve shows when the archer faces the viewer.
-    if aiming:
-        lean, grip, size = 0.6, (-0.04, 0.36, 0.44 + up), 0.36
-    else:
-        lean, grip, size = 0.25, (-0.24, 0.16, 0.36 + up), 0.36
-    hand = (0.05, 0.3 - 0.27 * pull, 0.45 + up)
-
-    def on_bow(t):
-        rise = size * math.sin(t * 1.15)
-        back = (0.17 + 0.07 * pull) * (1 - math.cos(t * 1.15)) / (1 - math.cos(1.15))
-        return (grip[0] + rise * math.sin(lean), grip[1] - back, grip[2] + rise * math.cos(lean))
-
-    curve = [on_bow(-1 + i / 5) for i in range(11)]
-    for a, b in zip(curve, curve[1:]):
-        rod("dark", a, b, 0.026, 0.008)
-    tied = hand if aiming and pull > 0 else tuple((curve[0][i] + curve[-1][i]) / 2 for i in range(3))
-    for tip in (curve[0], curve[-1]):
-        rod("white", tip, tied, 0.008, 0)
-    rod(coat, (-0.17, 0.02, 0.42 + up), grip, 0.05)
-    lump(skin, *grip, 0.05, 0.05, 0.05, 0.01)
-    if nock:
-        rod(coat, (0.17, 0, 0.42 + up), (0.24, -0.1, 0.56 + up), 0.05)
-        lump(skin, 0.22, -0.16, 0.64 + up, 0.05, 0.05, 0.05, 0.01)
-    elif aiming:
-        elbow = (0.27, hand[1] - 0.12, 0.45 + up)
-        rod(coat, (0.17, 0, 0.42 + up), elbow, 0.05)
-        rod(coat, elbow, hand, 0.045)
-        lump(skin, *hand, 0.05, 0.05, 0.05, 0.01)
-        if arrow:
-            tip = (grip[0], grip[1] + 0.16, grip[2])
-            rod("pale", hand, tip, 0.014, 0.006)
-            rod("steel", tip, (tip[0], tip[1] + 0.09, tip[2]), 0.04, 0.006, 0.002)
-    else:
-        rod(coat, (0.17, 0, 0.42 + up), (0.24, 0.1, 0.28 + up), 0.05)
-        lump(skin, 0.23, 0.14, 0.25 + up, 0.05, 0.05, 0.05, 0.01)
+def guard(z, kind="ranger", **pose):
+    """The archer on a tower. scripts/archer.py says how they can stand."""
+    archer.draw(sys.modules[__name__], at(0, 0.12), z, kind, **pose)
 
 
-def tower_top(z, w, roof, trim, wall, **kit):
-    """The lookout: a railing, an open front corner for the archer, and a roof held up at the other three."""
-    tall = 1.18
-    box(trim, 0, 0, z, w + 0.3, w + 0.3, 0.1)
-    for sx, sy in ((-1, -1), (1, 1), (-1, 1)):
-        box(trim, sx * w / 2, sy * w / 2, z + 0.1, 0.1, 0.1, tall)
-    for f in (Face("F", -w / 2 - 0.06), Face("R", w / 2 + 0.06)):
+def tower_top(z, w, trim, wall, kind, color, sharp=False):
+    """The lookout: an open platform with a battlement round it, a flag at the back and the archer in the middle."""
+    e = w / 2 + 0.12
+    box(trim, 0, 0, z, w + 0.36, w + 0.36, 0.1)
+    for f in (Face("F", -e + 0.06), Face("R", e - 0.06)):
         for i in range(5):
-            f.box(wall, (i - 2) * (w + 0.1) / 5, z + 0.1, (w + 0.1) / 5 - 0.01, 0.27, 0.06)
-    s = (w / 2 + 0.12) * math.sqrt(2)
-    rows, h = 5, 0.66
-    for k in range(rows):
-        a, b = 1 - k / rows, 1 - (k + 1.25) / rows
-        cyl(roof, 0, 0, z + tall + 0.08 + h * k / rows, s * a, h / rows * 1.25, s * max(b, 0.02), seg=4, bevel=0.02).rotation_euler[2] = math.pi / 4
-    guard(z + 0.1, **kit)
-    flag(0, 0, z + tall + 0.7, 0.5)
+            f.box("beam", (i - 2) * (w + 0.1) / 4, z - 0.13, 0.09, 0.14, 0.14)
+    n = 7 if sharp else 5
+    step = 2 * e / n
+    for sx, sy in ((0, 1), (-1, 0), (0, -1), (1, 0)):
+        for i in range(n):
+            u = (i - (n - 1) / 2) * step
+            x, y = (u, sy * e) if sy else (sx * e, u)
+            if sharp:
+                cyl("log", x, y, z + 0.1, step / 2, 0.2, seg=10)
+                cyl("logend", x, y, z + 0.3, step / 2, 0.13, 0.0, seg=10)
+            else:
+                box(wall, x, y, z + 0.1, step - 0.01 if sy else 0.13, 0.13 if sy else step - 0.01, 0.31 if i % 2 == 0 else 0.17)
+    # A round shield on each side that shows.
+    for f in (Face("F", -e - 0.07), Face("R", e + 0.07)):
+        f.disc("gold", 0, z + 0.1, 0.17, 0.05)
+        f.disc(color, 0, z + 0.1, 0.135, 0.03, 0.05)
+        f.disc("gold", 0, z + 0.1, 0.045, 0.04, 0.08)
+    x, y = at(-0.08, -0.56)
+    flag(x, y, z + 0.1, 1.55, color, 1.15)
+    guard(z + 0.1, kind)
 
 
 def tower1():
@@ -915,10 +846,10 @@ def tower1():
         for x, y in ((u, -0.72), (0.72, u)):
             cyl("log", x, y, 0, 0.095, 0.48, seg=10)
             cyl("logend", x, y, 0.48, 0.095, 0.16, 0.0, seg=10)
-    tower_top(1.5, 0.92, "thatch", "beam", "plank")
+    tower_top(1.5, 0.92, "beam", "plank", "ranger", "grass", sharp=True)
 
 
-def stone_tower(m, roof, trim, big=False, **kit):
+def stone_tower(m, trim, kind, color, big=False):
     ground(1.0)
     stones(1.25, 1.25, 0.5, m=m)
     stones(1.0, 1.0, 1.1, 0.5, m)
@@ -930,7 +861,7 @@ def stone_tower(m, roof, trim, big=False, **kit):
             f.box("gold", 0, 1.42, 1.06, 0.08, 0.05)
         Face("F", -0.68).box("blue", 0, 0.08, 0.34, 0.36, 0.03)
         Face("F", -0.68).disc("gold", 0, 0.27, 0.1, 0.03, 0.03)
-    tower_top(1.6, 0.98, roof, trim, m, **kit)
+    tower_top(1.6, 0.98, trim, m, kind, color)
 
 
 def hall():
@@ -1534,9 +1465,9 @@ ALL = {
     "workshop": workshop1, "workshop-2": workshop2, "workshop-3": workshop3,
     "mill": mill1, "mill-2": mill2, "mill-3": mill3,
     "tower": tower1,
-    "tower-stone": lambda: stone_tower("stone", "roofblue", "beam", cap="steel", band="iron", coat="roofblue", helmet=True),
-    "tower-brick": lambda: stone_tower("brick", "stonedark", "beam", cap="steel", band="red", coat="red", helmet=True),
-    "tower-cement": lambda: stone_tower("cement", "blue", "stonedark", True, cap="gold", band="blue", coat="blue", helmet=True),
+    "tower-stone": lambda: stone_tower("stone", "beam", "knight", "blue"),
+    "tower-brick": lambda: stone_tower("brick", "beam", "rogue", "red"),
+    "tower-cement": lambda: stone_tower("cement", "stonedark", "elf", "roofblue", True),
     **{name + (f"-{n}" if n > 1 else ""): (lambda f=f, n=n: f(n)) for n in (1, 2, 3) for name, f in (
         ("bakery", bakery), ("cottage", cottages), ("mason", mason), ("stable", stable),
         ("fountain", fountain), ("archery", archery), ("inn", inn))},
