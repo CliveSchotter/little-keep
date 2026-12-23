@@ -17,7 +17,7 @@ import type { BuildingId, HeroId } from '../data/types';
 import { HALL_ART } from '../data/buildingArt';
 import { HERO_ART } from '../data/heroArt';
 import { canPay, nextAction, type Action } from '../game/action';
-import { CAMP_SITES, buildPlan, findText, nextBuild, onMap, type BuildSite } from '../game/build';
+import { CAMP_SITES, buildPlan, findText, nextBuild, onMap, type BuildSite, campMineFound, outpostIndex, outpostRank } from '../game/build';
 import { collectYield } from '../game/economy';
 import {
   BASH_MS,
@@ -37,7 +37,7 @@ import { pace, towerExtra, woodHeals } from '../game/perks';
 import { errandOf, heldBlock } from '../game/quests';
 import { QUILL_ART } from '../data/questArt';
 import { nextRaidDelay, raidSize, raidsOut, spreadOut, trollMarks } from '../game/raids';
-import { campaignComplete, currentLevel, levelGoals, mapReached, storyWaits } from '../game/progress';
+import { campaignComplete, currentLevel, levelGoals, mapReached, storyWaits, farGoldFound } from '../game/progress';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { XP, dazeMs, hitList, hitMs, hitPower, hurt, levelOf, mendHp, reachExtra, sweepExtra } from '../game/heroes';
 import {
@@ -59,6 +59,8 @@ import {
   FLY_MS,
   MAGNET_REACH,
   mineIsOpen,
+  digCoins,
+  OUTPOST_SLOTS,
   MINE_COOL_MS,
   MINE_MS,
   MINE_REACH,
@@ -180,7 +182,9 @@ function canMine(mine: MineDef, chopped: Record<string, boolean>, revealed: stri
 /** Everything broken, if there is any wood to mend it with. */
 function damagedParts(s: KidsState): RepairTarget[] {
   if (s.carryingWood + s.resources.wood < 1) return [];
-  return ['wall' as const, ...ALL_SITES].filter((t) => repairWood(repairParts(s, t), woodHeals(s.buildingLevels)) > 0);
+  // Trolls leave the towers at the mine alone.
+  const parts = ALL_SITES.filter((site): site is Exclude<BuildSite, `outpost-${number}`> => outpostIndex(site) < 0);
+  return ['wall' as const, ...parts].filter((t) => repairWood(repairParts(s, t), woodHeals(s.buildingLevels)) > 0);
 }
 
 function HpMark({ hp, max }: { hp: number; max: number }) {
@@ -291,6 +295,7 @@ export function KeepField() {
   const buildingFund = useKidsStore((s) => s.buildingFund);
   const resources = useKidsStore((s) => s.resources);
   const towerLevels = useKidsStore((s) => s.towerLevels);
+  const outposts = useKidsStore((s) => s.outposts);
   const fortLevel = useKidsStore((s) => s.fortLevel ?? 0);
   const revealedCells = useKidsStore((s) => s.revealedCells);
   const towerCharge = useKidsStore((s) => s.towerCharge);
@@ -306,14 +311,20 @@ export function KeepField() {
     carryingCoins,
     buildingFund,
     levelsSeen,
+    revealedMines,
+    outposts,
   };
   const goal = nextBuild(buildSnap);
   const done = campaignComplete({ levelsSeen });
   const chapter = currentLevel({ levelsSeen });
-  const plans = ALL_SITES.filter((site) => onMap(site, chapter.n)).map((site) => buildPlan(buildSnap, site));
+  const plans = ALL_SITES.filter((site) => onMap(site, chapter.n))
+    .map((site) => buildPlan(buildSnap, site))
+    // Nothing shows where the gold is before it is found.
+    .filter((plan) => outpostIndex(plan.site) < 0 || plan.status !== 'locked');
   // The field is mounted again for each map, so these stay the same while it is up.
   const map = chapter.map;
   const town = townOf(chapter.n);
+  const postRanks = OUTPOST_SLOTS.map((_, i) => outpostRank({ outposts }, i, ringLevel));
   const inTown = (p: { x: number; y: number }) => inRing(town.ring, p);
   const spot = map.spot;
   const woods = forestOf(chapter.n);
@@ -430,6 +441,8 @@ export function KeepField() {
   pickCoinsRef.current = pickCoins;
   const chopTreeRef = useRef(chopTree);
   chopTreeRef.current = chopTree;
+  const postRanksRef = useRef(postRanks);
+  postRanksRef.current = postRanks;
   const minesOpenRef = useRef<string[]>([]);
   minesOpenRef.current = revealedMines;
   const hitWallRef = useRef(hitWall);
@@ -674,8 +687,9 @@ export function KeepField() {
         if (mine) {
           mineCoolRef.current = { ...mineCoolRef.current, [id]: nowTick + MINE_COOL_MS };
           setMineCool(mineCoolRef.current);
-          dropsRef.current = dropsRef.current.concat(burstDrops(mine.x, mine.y, mine.coins, 'coin', `${id}-m${nowTick}`));
-          setLoot({ x: mine.x, y: mine.y, n: mine.coins, key: nowTick });
+          const coins = digCoins(mine, useKidsStore.getState().outposts);
+          dropsRef.current = dropsRef.current.concat(burstDrops(mine.x, mine.y, coins, 'coin', `${id}-m${nowTick}`));
+          setLoot({ x: mine.x, y: mine.y, n: coins, key: nowTick });
         }
       }
 
@@ -828,7 +842,7 @@ export function KeepField() {
         lastTower.current = nowTick;
         // Trolls that stay at a place in the woods are the player's to shoo, not the archers'.
         const raiders = foesRef.current.filter((f) => !f.still);
-        const next = nextTowerShot(town.slots, lastArcher.current, towerLvRef.current, snap.towerHp, raiders, nowTick, towerExtra(town.ring, snap.buildingLevels));
+        const next = nextTowerShot([...town.slots, ...OUTPOST_SLOTS], lastArcher.current, [...towerLvRef.current, ...postRanksRef.current], [...towersHpNow, 1, 1], raiders, nowTick, towerExtra(town.ring, snap.buildingLevels));
         if (next) {
           lastArcher.current = next.tower;
           towerShotRef.current = next;
@@ -1192,7 +1206,7 @@ export function KeepField() {
       return;
     }
     for (const { site } of plans) {
-      if (site.startsWith('tower-')) continue;
+      if (site.startsWith('tower-') || outpostIndex(site) >= 0) continue;
       const at = PLOTS[site as keyof typeof PLOTS];
       if (!hitPct(px, py, at.x, at.y, plotPx(world.w, at.w), world.w, world.h)) continue;
       if (site === 'farm' && farmLv > 0 && collectReady) onSparkleCollect();
@@ -1214,6 +1228,15 @@ export function KeepField() {
       const lift = (((towers[slot.i] ?? 0) > 0 ? TOWER_LIFT : 0) / world.h) * 100;
       if (hitPct(px, py, slot.x, slot.y - lift, TOWER_TAP, world.w, world.h)) {
         setSelected(`tower-${slot.i}`);
+        return;
+      }
+    }
+    for (const plan of plans) {
+      const post = outpostIndex(plan.site);
+      if (post < 0) continue;
+      const lift = ((plan.level > 0 ? TOWER_LIFT : 0) / world.h) * 100;
+      if (hitPct(px, py, OUTPOST_SLOTS[post].x, OUTPOST_SLOTS[post].y - lift, plan.level > 0 ? TOWER_TAP : 60, world.w, world.h)) {
+        setSelected(plan.site);
         return;
       }
     }
@@ -1291,7 +1314,7 @@ export function KeepField() {
   const pinesFront = pinesShown.filter((p) => p.y > feetY);
 
   // Blink has to join before the gold can be looked for.
-  const mineOpen = Boolean(chapter.winMine && recruited.includes('blink') && !revealedMines.length);
+  const mineOpen = Boolean(chapter.winMine && recruited.includes('blink') && !farGoldFound({ revealedMines }));
   const goalsLeft = done ? [] : levelGoals(chapter, progress).filter((g) => !g.done && (g.id !== 'mine' || mineOpen));
   const errand = errandOf({ resources, carryingWood, carryingCoins, recruited, heroXp, questsDone, levelsSeen, buildingLevels }, goalsLeft);
   const seekSpot = Boolean(chapter.winSpot && spot && spotStage < 2 && !errand?.first);
@@ -1299,6 +1322,8 @@ export function KeepField() {
   /** Trees the goal asks for, ringed in gold. */
   const ringed = seekSpot && spotStage === 0 ? woods.cover : seekMine ? woods.mines[0].cover : [];
   ringedRef.current = ringed;
+  /** Pines with gold under them sparkle a little, so it can be found. */
+  const glints = pinesShown.filter((p) => !chopped[p.id] && woods.mines.some((m) => m.cover.includes(p.id) && !canMine(m, chopped, revealedMines)));
 
   const act = actionNow();
   const busyNow = Boolean(chopId || mineId);
@@ -1325,17 +1350,18 @@ export function KeepField() {
     .map((l) => ({ food: 'food from the farm', wood: 'wood from the pines', coins: 'coins from trolls' })[l.kind])
     .join(' and ');
 
+  const mineFound = campMineFound({ revealedMines });
   let hint = 'Everything is built!';
   const raiders = alive.filter((f) => !f.still);
   if (raiders.some(inTown)) hint = 'A troll is in your camp! Follow the red arrow and walk up to shoo it.';
   else if (raiders.length) hint = 'Trolls are coming! Follow the red arrow and walk up to shoo them.';
-  else if (under && !canPay(under)) hint = `This square needs more. ${findText(under)}`;
+  else if (under && !canPay(under)) hint = `This square needs more. ${findText(under, mineFound)}`;
   else if (seekSpot) hint = spotStage === 1 && spot!.cost && !spotReady(spotLines) ? `You need more ${missing}.` : spot!.hints[spotStage];
   else if (seekMine) hint = 'Blink sees gold! Follow the gold arrow and chop the pines with a gold ring.';
   else if (errand) hint = full ? `${full} Follow the gold arrow to the Storage Hall.` : errand.hint;
   else if (goal?.status === 'ready') hint = 'You have enough! Follow the arrow and stand on the square.';
   else if (full) hint = `${full} Follow the gold arrow to the Storage Hall.`;
-  else if (goal) hint = findText(goal);
+  else if (goal) hint = findText(goal, mineFound);
   else if (done) hint = 'The keep is yours.';
   else hint = 'Look at the goal above.';
 
@@ -1537,7 +1563,7 @@ export function KeepField() {
             carrying={carryTotal > 0}
           />
 
-          {plans.filter((plan) => !plan.site.startsWith('tower-')).map((plan) => {
+          {plans.filter((plan) => !plan.site.startsWith('tower-') && outpostIndex(plan.site) < 0).map((plan) => {
             const { site } = plan;
             const at = PLOTS[site as keyof typeof PLOTS];
             const id = site as BuildingId;
@@ -1603,6 +1629,9 @@ export function KeepField() {
                   resizeMode="contain"
                 />
                 {!cooling && !digging ? <Text style={styles.sparkle}>✨</Text> : null}
+                <View style={styles.mineTag}>
+                  <Text style={styles.mineName}>Gold Mine</Text>
+                </View>
               </View>
             );
           })}
@@ -1637,6 +1666,37 @@ export function KeepField() {
                 >
                   {lv > 0 ? <HpMark hp={hp} max={max} /> : null}
                 </BuildSpot>
+              </View>
+            );
+          })}
+
+          {plans.map((plan) => {
+            const post = outpostIndex(plan.site);
+            if (post < 0) return null;
+            const slot = OUTPOST_SLOTS[post];
+            const rank = postRanks[post];
+            return (
+              <View
+                key={plan.site}
+                style={[styles.towerHold, { left: `${slot.x}%`, top: `${slot.y}%`, marginTop: rank > 0 ? -TOWER_LIFT : 0, zIndex: rank > 0 ? 4 : 0 }]}
+              >
+                <BuildSpot
+                  plan={plan}
+                  x={0}
+                  y={0}
+                  w={rank > 0 ? TOWER_W : plotPx(world.w, CORNER_SIZE)}
+                  h={rank > 0 ? TOWER_H : plotPx(world.w, CORNER_SIZE)}
+                  active={under === plan}
+                  art={
+                    <GuardTower
+                      level={rank}
+                      index={slot.i}
+                      manned
+                      aim={aimFrom(slot, towerTarget(slot, rank, 1, foes, towerExtra(town.ring, buildingLevels)), world)}
+                      shotAt={towerShot?.tower === slot.i ? towerShot.at : 0}
+                    />
+                  }
+                />
               </View>
             );
           })}
@@ -1779,11 +1839,19 @@ export function KeepField() {
           </Animated.View>
 
           {pinesFront.map(renderPine)}
+          {glints.map((p, i) => (
+            <Text
+              key={`glint-${p.id}`}
+              style={[styles.glint, { left: `${p.x}%`, top: `${p.y - 3.4}%`, opacity: 0.35 + 0.65 * Math.abs(Math.sin(now / 450 + i * 1.3)) }]}
+            >
+              ✨
+            </Text>
+          ))}
           {felled && felledPine ? (
             <FallingPine key={felled.id} pine={felledPine} season={map.season} worldW={world.w} away={felled.away} />
           ) : null}
 
-          {towerShot ? <TowerArrow key={towerShot.at} slot={town.slots[towerShot.tower]} shot={towerShot} world={world} /> : null}
+          {towerShot ? <TowerArrow key={towerShot.at} shot={towerShot} world={world} /> : null}
           {shot ? (
             <View
               style={[styles.shot, { left: `${shotX}%`, top: `${shotY}%`, transform: [{ rotate: `${shot.arrow ? shotDeg : 0}deg` }] }]}
@@ -1907,6 +1975,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 11,
     pointerEvents: 'none',
+  },
+  glint: { position: 'absolute', width: 30, marginLeft: -15, textAlign: 'center', fontSize: 20, zIndex: 6 },
+  mineTag: { position: 'absolute', top: '88%', width: 100, alignItems: 'center' },
+  mineName: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 11,
+    color: colors.ink,
+    backgroundColor: colors.cream,
+    borderRadius: 9,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    overflow: 'hidden',
   },
   snore: { position: 'absolute', fontFamily: fonts.display, fontSize: 20, color: colors.white, zIndex: 7 },
   kitten: { position: 'absolute', top: 26, width: 32, height: 32 },

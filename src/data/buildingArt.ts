@@ -80,7 +80,7 @@ export const HALL_ART = require('../../assets/game/hall.png') as ImageSourceProp
 
 /** What stands on a plot at this level. Level 0 is the empty plot. */
 export function siteArt(site: string, level: number): ImageSourcePropType {
-  if (site.startsWith('tower-')) return TOWERS[Math.max(0, Math.min(TOWERS.length - 1, level))];
+  if (site.startsWith('tower-') || site.startsWith('outpost-')) return TOWERS[Math.max(0, Math.min(TOWERS.length - 1, level))];
   const stages = STAGES[site as BuildingId];
   if (!stages || level < 1) return SITE;
   const max = BUILDINGS.find((b) => b.id === site)?.maxLevel ?? 1;

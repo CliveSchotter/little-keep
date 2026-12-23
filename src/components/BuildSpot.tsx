@@ -54,7 +54,7 @@ export function BuildSpot({ plan, x, y, w, h, faded, active, art, children }: Pr
       </Animated.View>
       <View style={styles.tagHold}>
         <View style={styles.tag}>
-          <Text style={styles.tagText}>{`${plan.short} ${plan.level}`}</Text>
+          <Text style={styles.tagText}>{plan.maxLevel > 1 ? `${plan.short} ${plan.level}` : plan.short}</Text>
         </View>
         {children}
       </View>

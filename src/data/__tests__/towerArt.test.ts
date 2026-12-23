@@ -1,4 +1,5 @@
-import { FLAG_FRAMES, GUARD_COLS, GUARD_ROWS, WATCH_MS, aimCell, aimDir, flagFrame, watchCell } from '../towerArt';
+import { TOWER_SHOT_MS } from '../../game/towers';
+import { FLAG_FRAMES, GUARD_COLS, GUARD_ROWS, RELOAD_MS, WATCH_MS, aimCell, aimDir, flagFrame, watchCell } from '../towerArt';
 
 describe('tower archer frames', () => {
   it('turns to the nearest of eight directions, clockwise from the right', () => {
@@ -7,15 +8,25 @@ describe('tower archer frames', () => {
     expect(aimDir(10, -1)).toBe(0);
   });
 
-  it('looks both ways on watch and never leaves the first row', () => {
+  it('breathes and looks round on watch, and never leaves the first two rows', () => {
     const seen = new Set<number>();
     for (let t = -500; t < WATCH_MS * 2; t += 40) seen.add(watchCell(t));
-    expect([...seen].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect([...seen].sort((a, b) => a - b)).toEqual(Array.from({ length: 16 }, (_, i) => i));
   });
 
   it('looses, reaches for an arrow, draws and holds', () => {
-    expect([0, 150, 300, 400].map((t) => aimCell(2, t, 9999) - GUARD_COLS - 8)).toEqual([1, 2, 3, 0]);
-    expect(aimCell(7, 9999, 0)).toBe(GUARD_COLS * GUARD_ROWS - 1);
+    const row = 4 * GUARD_COLS;
+    expect([0, 100, 180, 240, 300, 360, 400].map((t) => aimCell(2, t, 9999) - row)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(aimCell(7, RELOAD_MS + 200, 9999)).toBe(GUARD_COLS * GUARD_ROWS - 1);
+  });
+
+  it('is at full draw again before a lone tower shoots', () => {
+    expect(RELOAD_MS).toBeLessThan(TOWER_SHOT_MS);
+  });
+
+  it('reaches for an arrow when a troll comes in range', () => {
+    expect(aimCell(0, 9999, 0) - 2 * GUARD_COLS).toBe(2);
+    expect(aimCell(0, 30, 200) - 2 * GUARD_COLS).toBe(0);
   });
 
   it('keeps the flag on its sheet', () => {

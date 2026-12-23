@@ -70,6 +70,7 @@ describe('story progress', () => {
     expect(isLevelMet(LEVELS[1], { ...everything, raidsShooed: 1 })).toBe(false);
     expect(isLevelMet(LEVELS[2], { ...everything, spotStage: 1 })).toBe(false);
     expect(isLevelMet(LEVELS[6], { ...everything, revealedMines: [] })).toBe(false);
+    expect(isLevelMet(LEVELS[6], { ...everything, revealedMines: ['gold-camp'] })).toBe(false);
     for (const level of LEVELS) {
       expect(levelGoals(level, snap()).length).toBeGreaterThan(0);
       expect(isLevelMet(level, snap())).toBe(false);

@@ -1,5 +1,5 @@
 import { MINI_GAMES, type MiniGame } from '../../data/miniGames';
-import { distAt, easier, makeCourse, startRun, steer, stepRun, type Run } from '../escapeRun';
+import { distAt, easier, jump, jumpPart, makeCourse, startRun, steer, stepRun, type Run } from '../escapeRun';
 import { followRoad, hintRoad, makeRoad, missedStops, roadDone, turnStone } from '../roadPuzzle';
 
 /** The same numbers every time, so a failure can be looked at. */
@@ -50,19 +50,39 @@ describe.each(of('run').map((g) => [g.how, g.rules] as const))('the escape: %s',
     while (run.status === 'running') run = stepRun(think(run), 1 / 60);
     return run;
   };
-  /** Steps out of the way of the next row, one lane at a time, half a second ahead. */
-  const careful = (run: Run) => {
+  /** Looks at the next row under half a second ahead, steps out of the way of tall things and jumps low ones. */
+  const careful = (jumps: boolean) => (run: Run) => {
+    const { speed, jump: air } = run.course.rules;
     const ahead = run.course.things.filter((t) => t.kind !== 'log' && t.at > run.dist);
-    const next = ahead.filter((t) => t.at === ahead[0]?.at);
-    if (!next.length || next[0].at - run.dist > run.course.rules.speed[1] * 0.5) return run;
-    const blocked = (lane: number) => next.some((t) => t.lane === lane);
-    if (!blocked(run.lane)) return run;
-    const free = [0, 1, 2].filter((l) => !blocked(l)).sort((a, b) => Math.abs(a - run.lane) - Math.abs(b - run.lane))[0];
-    return steer(run, free < run.lane ? -1 : 1);
+    const row = ahead.filter((t) => t.at === ahead[0]?.at);
+    if (!row.length) return run;
+    const now = speed[0] + ((speed[1] - speed[0]) * run.seconds) / run.course.rules.seconds;
+    const left = (row[0].at - run.dist) / now;
+    if (left > 0.45) return run;
+    const tall = (lane: number) => row.some((t) => t.lane === lane && ['rock', 'pine', 'troll'].includes(t.kind));
+    const free = [0, 1, 2].filter((l) => !tall(l)).sort((a, b) => Math.abs(a - run.lane) - Math.abs(b - run.lane))[0];
+    if (free !== run.lane) return steer(run, free < run.lane ? -1 : 1);
+    const low = row.some((t) => t.kind === 'bar' || t.lane === run.lane);
+    return jumps && low && left < air / 2 && jumpPart(run) === null ? jump(run) : run;
   };
 
   it('can always be won without a bump', () => {
-    for (const seed of SEEDS) expect(play(seed, careful)).toMatchObject({ status: 'won', logs: rules.logs });
+    for (const seed of SEEDS) expect(play(seed, careful(true))).toMatchObject({ status: 'won', logs: rules.logs });
+  });
+
+  it('can\'t be won without jumping', () => {
+    const won = SEEDS.filter((seed) => play(seed, careful(false)).status === 'won');
+    expect(won.length).toBeLessThan(SEEDS.length * 0.05);
+  });
+
+  it('jumps again on landing when asked just before', () => {
+    let run = jump(startRun({ ...makeCourse(rules, seeded(1)), things: [] }));
+    while ((jumpPart(run) ?? 1) < 0.5) run = stepRun(run, 1 / 60);
+    expect(jump(run).jumpNext).toBe(false);
+    while ((jumpPart(run) ?? 1) < 0.85) run = stepRun(run, 1 / 60);
+    run = jump(run);
+    for (let i = 0; i < 12; i++) run = stepRun(run, 1 / 60);
+    expect(jumpPart(run)).toBeLessThan(0.3);
   });
 
   it('is lost by standing still', () => {

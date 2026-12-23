@@ -2,18 +2,17 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, type ImageSourcePropType, StyleSheet, View } from 'react-native';
 import { FLAG_FRAMES, GUARD_COLS, GUARD_ROWS, aimCell, aimDir, flagFrame, towerArt, watchCell } from '../data/towerArt';
 import { ARROW_MS, type TowerShot, type TowerSlot } from '../game/towers';
-import { Arrow } from './Actor';
 
 /** A tower is drawn standing on its corner, so it rises above the slot. */
 export const TOWER_W = 78;
 export const TOWER_H = 134;
 export const TOWER_LIFT = 36;
 /** The bow, above the slot, and how far in front of the archer an arrow starts. */
-const BOW_UP = TOWER_LIFT + TOWER_H * 0.06;
-const BOW_OUT = 14;
+const BOW_UP = TOWER_LIFT + TOWER_H * 0.25;
+const BOW_OUT = 26;
 /** How long the archer keeps aiming after the last troll has gone. */
 const WARY_MS = 700;
-const FRAME_MS = 50;
+const FRAME_MS = 40;
 
 function Cell({ source, col, row, cols, rows, x, y, w, h }: {
   source: ImageSourcePropType; col: number; row: number; cols: number; rows: number; x: number; y: number; w: number; h: number;
@@ -77,6 +76,7 @@ export const GuardTower = memo(function GuardTower({ level, index, manned, aim, 
       <Image source={art.base} style={{ width: w, height: h }} resizeMode="stretch" />
       {manned ? (
         <>
+          <Cell source={art.flag} col={cells.flag} row={0} cols={FLAG_FRAMES} rows={1} x={flag.x * w} y={flag.y * h} w={flag.w * w} h={flag.h * h} />
           <Cell
             source={art.guard}
             col={cells.guard % GUARD_COLS}
@@ -88,7 +88,6 @@ export const GuardTower = memo(function GuardTower({ level, index, manned, aim, 
             w={guard.w * w}
             h={guard.h * h}
           />
-          <Cell source={art.flag} col={cells.flag} row={0} cols={FLAG_FRAMES} rows={1} x={flag.x * w} y={flag.y * h} w={flag.w * w} h={flag.h * h} />
         </>
       ) : null}
     </View>
@@ -108,21 +107,26 @@ export function aimFrom(slot: TowerSlot, foe: { x: number; y: number } | null, w
 
 const STEPS = [0, 0.2, 0.4, 0.6, 0.8, 1];
 
-/** One arrow from an archer's bow to a troll, and the puff where it lands. Give it a new key for each shot. */
-export function TowerArrow({ slot, shot, world }: { slot: TowerSlot; shot: TowerShot; world: Size }) {
+/** The streak behind an arrow and the sparks where it lands, for each tower level. The elf's are magic. */
+const TRAILS = ['#FFF3B8', '#E4F0FF', '#FF8A5C', '#6FE8FF'];
+const FLETCH = ['#F0442F', '#FFF8EA', '#F0442F', '#2AA7E0'];
+const SPARKS = [0, 1, 2, 3, 4, 5].map((i) => (i * Math.PI) / 3 + 0.3);
+
+/** One arrow from an archer's bow to a troll, and the burst where it lands. Give it a new key for each shot. */
+export function TowerArrow({ shot, world }: { shot: TowerShot; world: Size }) {
   const [fly] = useState(() => new Animated.Value(0));
   const [puff] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const run = Animated.sequence([
       Animated.timing(fly, { toValue: 1, duration: ARROW_MS, easing: Easing.linear, useNativeDriver: false }),
-      Animated.timing(puff, { toValue: 1, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: false }),
+      Animated.timing(puff, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: false }),
     ]);
     run.start();
     return () => run.stop();
   }, [fly, puff]);
 
   const [path] = useState(() => {
-    const from = px(slot, world);
+    const from = px(shot.from, world);
     const to = px(shot, world);
     from.y -= BOW_UP;
     const turn = Math.atan2(to.y - from.y, to.x - from.x);
@@ -139,6 +143,9 @@ export function TowerArrow({ slot, shot, world }: { slot: TowerSlot; shot: Tower
     };
   });
 
+  const at = Math.max(1, Math.min(TRAILS.length, shot.level)) - 1;
+  const trail = TRAILS[at];
+  const magic = at === TRAILS.length - 1;
   return (
     <View style={styles.sky} pointerEvents="none">
       <Animated.View
@@ -150,17 +157,26 @@ export function TowerArrow({ slot, shot, world }: { slot: TowerSlot; shot: Tower
               { translateX: fly.interpolate({ inputRange: STEPS, outputRange: path.x }) },
               { translateY: fly.interpolate({ inputRange: STEPS, outputRange: path.y }) },
               { rotate: fly.interpolate({ inputRange: STEPS, outputRange: path.turn }) },
-              { scale: 0.8 },
             ],
           },
         ]}
       >
-        <Arrow />
+        <Animated.View
+          style={[
+            styles.trail,
+            { backgroundColor: trail, height: magic ? 6 : 3, transform: [{ scaleX: fly.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.1, 1, 0.8] }) }] },
+          ]}
+        />
+        {magic ? <View style={[styles.halo, { backgroundColor: trail }]} /> : null}
+        <View style={[styles.shaft, magic && { backgroundColor: '#E9FCFF' }]} />
+        <View style={[styles.fletch, { backgroundColor: FLETCH[at] }]} />
+        <View style={[styles.tip, magic && { borderLeftColor: '#E9FCFF' }]} />
       </Animated.View>
       <Animated.View
         style={[
           styles.puff,
           {
+            borderColor: trail,
             left: path.to.x - 13,
             top: path.to.y - 13,
             opacity: puff.interpolate({ inputRange: [0, 0.01, 1], outputRange: [0, 0.95, 0] }),
@@ -168,6 +184,25 @@ export function TowerArrow({ slot, shot, world }: { slot: TowerSlot; shot: Tower
           },
         ]}
       />
+      {SPARKS.map((a) => (
+        <Animated.View
+          key={a}
+          style={[
+            styles.spark,
+            {
+              backgroundColor: trail,
+              left: path.to.x - 5,
+              top: path.to.y - 1.5,
+              opacity: puff.interpolate({ inputRange: [0, 0.01, 0.6, 1], outputRange: [0, 1, 0.9, 0] }),
+              transform: [
+                { translateX: puff.interpolate({ inputRange: [0, 1], outputRange: [Math.cos(a) * 5, Math.cos(a) * 24] }) },
+                { translateY: puff.interpolate({ inputRange: [0, 1], outputRange: [Math.sin(a) * 5, Math.sin(a) * 24] }) },
+                { rotate: `${a}rad` },
+              ],
+            },
+          ]}
+        />
+      ))}
     </View>
   );
 }
@@ -175,5 +210,14 @@ export function TowerArrow({ slot, shot, world }: { slot: TowerSlot; shot: Tower
 const styles = StyleSheet.create({
   sky: { position: 'absolute', left: 0, top: 0, width: 0, height: 0, zIndex: 7 },
   arrow: { position: 'absolute', left: -20, top: -10, width: 40, height: 20, alignItems: 'center', justifyContent: 'center' },
-  puff: { position: 'absolute', width: 26, height: 26, borderRadius: 13, borderWidth: 4, borderColor: '#FFF3B8' },
+  puff: { position: 'absolute', width: 26, height: 26, borderRadius: 13, borderWidth: 4 },
+  shaft: { position: 'absolute', left: 6, width: 24, height: 3, borderRadius: 1.5, backgroundColor: '#F4DFA8' },
+  fletch: { position: 'absolute', left: 4, width: 8, height: 7, borderRadius: 2 },
+  tip: {
+    position: 'absolute', left: 28, width: 0, height: 0, borderTopWidth: 4, borderBottomWidth: 4, borderLeftWidth: 9,
+    borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: '#D3DDE8',
+  },
+  trail: { position: 'absolute', right: 34, width: 34, borderRadius: 3, opacity: 0.75, transformOrigin: 'right' },
+  halo: { position: 'absolute', right: 0, width: 18, height: 18, borderRadius: 9, opacity: 0.45 },
+  spark: { position: 'absolute', width: 10, height: 3, borderRadius: 2 },
 });

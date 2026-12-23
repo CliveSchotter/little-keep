@@ -35,11 +35,11 @@ You are the young ruler of **Dragonhold**. Grow the castle, gather food and wood
 A **3×3** overworld (9 tiles). Center tile is **camp**. The eight around it are tall **pine forest**. Feel is Command & Conquer / Dune for mixed-age: start tiny, harvest, expand, hold the line.
 
 1. **Camp** — a small hut and a big Storage Hall, and four **squares** at the corners.  
-2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Wood stays **on you**. Outer tiles hide **gold mines** that pour coins faster than hordes.  
+2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Wood stays **on you**. Two **gold mines** lie hidden under pines that sparkle: one just south of the camp and one far out. See "The gold mine by the camp".  
 3. **Horde** — shoo trolls and they **turn into coins on the grass**. Walk over them. Wood and coins **stack on your back** in two piles, up to 20 each (`CARRY_MAX`), and full piles are the same height. A full wood pile doesn't stop you picking up coins, or the other way round. Two full piles slow the hero as much as one full back used to.  
 4. **Store and build** — the **Storage Hall** in the middle of the camp holds your wood and coins. Stand on the square in front of it and your back empties. Every plot and every building that can grow has its own **square showing what it still needs**. Stand on it and it fills, from your back first and then from the hall. Leave early and what went in stays in. When it is full the building goes up. One stop pays for one level: step off and on again for the next. Walking across a square takes nothing.  
 5. **Keep rank** — find and plant **all four towers**, then the wood wall comes up, then the hut can grow. After the hut grows, the towers can be upgraded again. After hut 2 the workshop pad opens; after hut 3 a mill pad opens **inside the west wall**. Camp buildings sit inside the ring so hordes must break a wall first.  
-6. **Towers** — each gold square is a security tower. Rank them one at a time up to the hut’s current level. When all four match, the wall ranks wood → stone → brick → cement. An archer stands on every tower: on watch, then aiming and shooting when a troll comes near. The towers take turns to shoot. A broken tower has no archer until it is repaired.  
+6. **Towers** — each gold square is a security tower. Rank them one at a time up to the hut’s current level. When all four match, the wall ranks wood → stone → brick → cement. An archer stands on top of every tower, a new one for each rank (ranger, knight, rogue, elf with a magic bow): on watch, then aiming and shooting when a troll comes near. The towers take turns to shoot. A broken tower has no archer until it is repaired.  
 7. **Defend** — walls block hordes. Buildings, towers, and each wall side have hit points. Trolls bash until a side gives way. Walk up to a damaged wall, tower or building and press **Repair**, or tap it, to patch it with wood from your back or the store. Each campaign chapter sends a set number of hordes, then small patrols keep coming, about 45 seconds after the last troll is gone. A troll that gets into the camp takes a little wood once and stays until it is shooed. Red markers lead to every troll out of view.  
 8. **Action button** — lights up gold beside anything the hero can use and names what it will do: Fight, Build, Upgrade, Store, Repair, Collect, Meet, Quest, Mine, Chop or Look in. It is dim when nothing is near. The bar under it shows how full the back is.  
 9. Swap Pip / Mira / Blink / Nana from the portrait strip.
@@ -79,7 +79,7 @@ Baddies are **trolls, ogres, and other lumpy mischief** — shoo, trick, or send
 A quest is played, not tapped. Which game a quest has, its words and its rules are in `src/data/miniGames.ts`; a quest that isn't listed there is still done with one tap. The supplies are paid only on a win, leaving or losing costs nothing, the field holds still meanwhile, and a finished game can be played again for fun without a reward.
 
 - **Path puzzle** (Help the Baker): turn stones until one path runs from the camp to the bakery past the flour and the firewood. It can't be lost, and a hint puts one stone right. Logic: `src/game/roadPuzzle.ts`.
-- **Escape** (Firewood Run, optional, from map 1): three lanes, about 30 seconds. Three bumps and the trolls have the wood. Every lost run makes the next one 10% slower, down to 60%. A free lane always leads on. Logic: `src/game/escapeRun.ts`.
+- **Escape** (Firewood Run, optional, from map 1): Pip rides a sled away from the camera on three lanes, for about 40 seconds. Swipe or tap to steer, swipe up or press Jump to jump. Rocks, pines and trolls have to be steered round; ice and fallen trees can be jumped, and a tree across the whole road must be. Three bumps and the trolls have the wood. Every lost run makes the next one 10% slower, down to 60%. A way through always exists, and the tests play 200 runs to prove it. Logic: `src/game/escapeRun.ts`. Pictures: `scripts/build-run-art.py`, sizes in `src/data/runArt.ts`.
 
 ### Old Quill's side quests
 
@@ -326,3 +326,10 @@ Home becomes the field. Do not invent a second economy.
 ## Home screen space
 
 The map gets the room. The header is one row, and the level goals and what to build next share one strip that rolls up (`GuideStrip`, saved as `goalsRolledUp`). Only recruited heroes have a portrait on the map, and the Camp button shows only away from the camp. Labels, squares and controls should not overlap on a phone 390 px wide or more.
+
+## The gold mine by the camp
+
+- `CAMP_MINE` in `src/game/world.ts` lies outside the south gate, under three pines that sparkle. The south wall never moves, so the mine is in the same place on every map. Once found it stays found.
+- A dig there pays 3 coins, against 10 for the far mine, because it is so close to the Storage Hall. The hero's coin pile still has to be emptied.
+- Two **mine towers** can be built beside it (`OUTPOST_SLOTS`, 9 wood and 9 coins each). Each one shoots trolls and adds 2 coins to every dig. They are built once, take the camp wall's material by themselves, and move on with the camp. Trolls don't attack them.
+- The far mine changes place on every map, and is the one map 7 asks for (`farGoldFound`).

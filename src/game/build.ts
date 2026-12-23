@@ -5,9 +5,9 @@ import { collectYield, scaleCost } from './economy';
 import { TOWER_MAX_RANK, keepCanGrow, towerCanGrow, towerRanks, type KeepSnap } from './keep';
 import { pace, withBonus, woodHeals } from './perks';
 import { inRing, townOf } from './town';
-import { FORT_NAMES, PLOTS, TOWER_COST } from './world';
+import { CAMP_MINE_ID, FORT_NAMES, OUTPOST_COINS, OUTPOST_COST, PLOTS, TOWER_COST } from './world';
 
-export type BuildSite = 'castle' | 'farm' | 'hut' | 'workshop' | 'mill' | TownBuildingId | `tower-${number}`;
+export type BuildSite = 'castle' | 'farm' | 'hut' | 'workshop' | 'mill' | TownBuildingId | `tower-${number}` | `outpost-${number}`;
 
 export type BuildSnap = KeepSnap & {
   resources: Resources;
@@ -16,6 +16,9 @@ export type BuildSnap = KeepSnap & {
   buildingFund: Record<string, Fund>;
   /** Maps won. Some plots wait for the story. Left out, nothing waits. */
   levelsSeen?: number;
+  /** Gold found, and which of the two watch towers at the camp's mine stand. */
+  revealedMines?: string[];
+  outposts?: boolean[];
 };
 
 /** `paid` is already in the square. `have` is that plus everything in the Storage Hall and on your back. */
@@ -39,6 +42,8 @@ export type BuildPlan = {
 };
 
 export const TOWER_SITES: BuildSite[] = ['tower-0', 'tower-1', 'tower-2', 'tower-3'];
+/** The watch towers at the camp's gold mine. */
+export const OUTPOST_SITES: BuildSite[] = ['outpost-0', 'outpost-1'];
 const FIRST_SITES: BuildSite[] = ['castle', 'farm', 'hut', 'workshop', 'mill'];
 /** In the order the maps bring them. */
 export const TOWN_SITES: TownBuildingId[] = ['bakery', 'cottage', 'mason', 'stable', 'fountain', 'archery', 'inn'];
@@ -57,12 +62,25 @@ export function onMap(site: BuildSite, n: number): boolean {
 }
 
 export function isBuildSite(target: string): target is BuildSite {
-  return CAMP_SITES.includes(target as BuildSite) || TOWER_SITES.includes(target as BuildSite);
+  return CAMP_SITES.includes(target as BuildSite) || TOWER_SITES.includes(target as BuildSite) || OUTPOST_SITES.includes(target as BuildSite);
 }
 
 export function towerIndex(site: string): number {
   const m = /^tower-([0-3])$/.exec(site);
   return m ? Number(m[1]) : -1;
+}
+
+export function outpostIndex(site: string): number {
+  return OUTPOST_SITES.indexOf(site as BuildSite);
+}
+
+export function campMineFound(state: Pick<BuildSnap, 'revealedMines'>): boolean {
+  return Boolean(state.revealedMines?.includes(CAMP_MINE_ID));
+}
+
+/** Built once. From then on a tower at the mine is made of whatever the camp's wall is. */
+export function outpostRank(state: Pick<BuildSnap, 'outposts'>, i: number, wall: number): number {
+  return state.outposts?.[i] ? Math.max(1, wall) : 0;
 }
 
 export function buildDiscount(state: KeepSnap): number {
@@ -130,6 +148,25 @@ export function buildPlan(state: BuildSnap, site: BuildSite): BuildPlan {
     };
   }
 
+  const post = outpostIndex(site);
+  if (post >= 0) {
+    const built = Boolean(state.outposts?.[post]);
+    const cost = built ? [] : costLines(state, scaleCost(OUTPOST_COST, 1, buildDiscount(state)), state.buildingFund[site]);
+    const found = campMineFound(state);
+    return {
+      site,
+      name: 'Mine Tower',
+      short: 'Mine Tower',
+      level: built ? 1 : 0,
+      maxLevel: 1,
+      status: built ? 'maxed' : !found ? 'locked' : cost.every((l) => l.have >= l.need) ? 'ready' : 'short',
+      reason: found ? '' : 'Find the gold mine first. Look for pines that sparkle, south of the camp.',
+      lock: '',
+      cost,
+      gain: built ? '' : `It shoos trolls away from the gold mine, and every dig there gives ${OUTPOST_COINS} more coins.`,
+    };
+  }
+
   const def = BUILDINGS.find((b) => b.id === site)!;
   const level = Math.max(site === 'castle' ? 1 : 0, state.buildingLevels[site as BuildingId] ?? 0);
   const maxed = level >= def.maxLevel;
@@ -172,11 +209,12 @@ export function shortText(plan: BuildPlan): string {
 }
 
 /** Where the missing piece comes from. */
-export function findText(plan: BuildPlan): string {
+export function findText(plan: BuildPlan, mine = false): string {
+  const coins = mine ? 'Dig at the gold mine for coins.' : 'Shoo trolls for coins.';
   const missing = plan.cost.filter((l) => l.have < l.need).map((l) => l.kind);
   if (!missing.length) return '';
-  if (missing.length === 2) return 'Chop pines for wood. Shoo trolls for coins.';
-  return missing[0] === 'wood' ? 'Chop pines to get wood.' : 'Shoo trolls to get coins.';
+  if (missing.length === 2) return `Chop pines for wood. ${coins}`;
+  return missing[0] === 'wood' ? 'Chop pines to get wood.' : mine ? coins : 'Shoo trolls to get coins.';
 }
 
 /** How full the square is, 0 to 1. */
@@ -185,7 +223,7 @@ export function paidShare(plan: Pick<BuildPlan, 'cost'>): number {
   return need ? plan.cost.reduce((n, l) => n + l.paid, 0) / need : 0;
 }
 
-/** The one thing to build next: corner towers, then empty plots, then the hut, then stronger towers. */
+/** The one thing to build next: corner towers, then empty plots, then the hut, then the towers at the mine, then stronger towers. */
 export function nextBuild(state: BuildSnap): BuildPlan | null {
   const open = (p: BuildPlan) => p.status === 'ready' || p.status === 'short';
   const towers = TOWER_SITES.map((s) => buildPlan(state, s)).filter(open);
@@ -196,6 +234,7 @@ export function nextBuild(state: BuildSnap): BuildPlan | null {
     empty(towers) ??
     empty(camp) ??
     camp.find((p) => p.site === 'castle') ??
+    OUTPOST_SITES.map((s) => buildPlan(state, s)).find(open) ??
     towers.sort((a, b) => a.level - b.level)[0] ??
     camp.sort((a, b) => a.level - b.level)[0] ??
     null
