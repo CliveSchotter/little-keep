@@ -32,8 +32,8 @@ import {
 import { forestOf, goalTree, nearestTree, pineById, treeOnWalk, type ForestPine } from '../game/forest';
 import { wallRank } from '../game/keep';
 import { ALL_SITES, HALL_PAD, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../game/pads';
-import { inRing, ringGrowth, townOf } from '../game/town';
-import { pace, towerReach, woodHeals } from '../game/perks';
+import { inRing, townOf } from '../game/town';
+import { pace, towerExtra, woodHeals } from '../game/perks';
 import { errandOf } from '../game/quests';
 import { nextRaidDelay, raidSize, raidsOut, spreadOut, trollMarks } from '../game/raids';
 import { campaignComplete, currentLevel, levelGoals, mapReached, storyWaits } from '../game/progress';
@@ -72,11 +72,13 @@ import {
   walkSpeed,
   type MineDef,
 } from '../game/world';
+import { TOWER_GAP, TOWER_SHOT_MS, landArrow, nextTowerShot, roundTower, towerTarget, type TowerShot } from '../game/towers';
 import { useKidsStore, useProgress, type KidsState } from '../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../theme/theme';
 import { Arrow, IDLE_MS, Sprite, Troll } from './Actor';
 import { ActionButton } from './ActionButton';
 import { BuildSpot } from './BuildSpot';
+import { GuardTower, TOWER_H, TOWER_LIFT, TOWER_W, TowerArrow, aimFrom } from './GuardTower';
 import { FillPad, HallPad, PayTag, SpotPad } from './FillPad';
 import { KITTEN_ART, SPOT_ART } from '../data/storyArt';
 import { canPaySpot, onSpotPad, spotCost, spotOf, spotReady } from '../game/spots';
@@ -107,12 +109,8 @@ const COLLECT_WAIT_MS = 4000;
 const HERO_SIZE = 64;
 /** How far below the hero's middle their feet are, in px. Trunks above that line paint behind. */
 const HERO_FEET = 16;
-/** A tower is drawn standing on its corner, so it rises above the slot. */
-const TOWER_W = 78;
-const TOWER_H = 122;
 /** Taps on a tower land anywhere on it. */
 const TOWER_TAP = 92;
-const TOWER_LIFT = 30;
 const MINE_SIZE = 72;
 const TROLL_SIZE = 56;
 const TAP_SLOP = 12;
@@ -144,7 +142,6 @@ function guardsOf(spot: SpotDef, n: number): Foe[] {
   });
 }
 
-const TOWER_RANGE = 12;
 /** The opening in the south wall, in % of the world. */
 const GATE_W = 5.94;
 const WEAPON: Record<HeroId, string> = {
@@ -347,6 +344,7 @@ export function KeepField() {
     key: number;
     arrow?: boolean;
   } | null>(null);
+  const [towerShot, setTowerShot] = useState<TowerShot | null>(null);
   const [loot, setLoot] = useState<{ x: number; y: number; n: number; key: number } | null>(null);
   const [drops, setDrops] = useState<Drop[]>([]);
   const [flies, setFlies] = useState<Fly[]>([]);
@@ -395,6 +393,9 @@ export function KeepField() {
   const dropsRef = useRef<Drop[]>([]);
   const lastHit = useRef(0);
   const lastTower = useRef(0);
+  const lastArcher = useRef(-1);
+  /** The tower arrow in the air. It lands before the next one leaves. */
+  const towerShotRef = useRef<TowerShot | null>(null);
   const lastFlush = useRef(0);
   const lastWave = useRef(0);
   const lastFoeSave = useRef(0);
@@ -752,7 +753,12 @@ export function KeepField() {
 
         let hit = null as ReturnType<typeof clampToWalls>['hit'];
         for (const slot of town.slots) {
-          if ((towersHpNow[slot.i] ?? 0) > 0 && distPct(nx, ny, slot.x, slot.y) < 4.4) {
+          if ((towersHpNow[slot.i] ?? 0) > 0 && distPct(nx, ny, slot.x, slot.y) < TOWER_GAP) {
+            const round = roundTower(f, slot, step);
+            if (round) {
+              trollsMoved = true;
+              return { ...f, ...round };
+            }
             hit = { kind: 'tower', i: slot.i };
             break;
           }
@@ -801,27 +807,23 @@ export function KeepField() {
       });
       foesRef.current = spreadOut(foesRef.current, HORDE_SPEED * dt, town.ring);
 
-      if (nowTick - lastTower.current > 480) {
+      const arrow = towerShotRef.current;
+      if (arrow && nowTick >= arrow.lands) {
+        towerShotRef.current = null;
+        const { foes: after, shooed: ran } = landArrow(foesRef.current, arrow);
+        foesRef.current = after;
+        if (ran) {
+          dropsRef.current = dropsRef.current.concat(burstDrops(ran.x, ran.y, ran.coins, 'coin', ran.id));
+          useKidsStore.getState().earnXp(XP.towerTroll);
+        }
+      }
+      if (nowTick - lastTower.current > TOWER_SHOT_MS) {
         lastTower.current = nowTick;
-        // Corners further apart have more wall between them to look after.
-        const range = TOWER_RANGE + ringGrowth(town.ring) * 0.5 + towerReach(snap.buildingLevels);
-        for (const slot of town.slots) {
-          const tlv = towerLvRef.current[slot.i] ?? 0;
-          if (tlv < 1) continue;
-          if ((useKidsStore.getState().towerHp[slot.i] ?? 1) <= 0) continue;
-          const foe = foesRef.current.find((f) => f.hp > 0 && distPct(slot.x, slot.y, f.x, f.y) <= range + tlv);
-          if (!foe) continue;
-          foesRef.current = foesRef.current.map((f) => {
-            if (f.id !== foe.id || f.hp <= 0) return f;
-            const { hp } = hurt(f, 1);
-            if (hp <= 0) {
-              dropsRef.current = dropsRef.current.concat(burstDrops(f.x, f.y, f.coins, 'coin', f.id));
-              useKidsStore.getState().earnXp(XP.towerTroll);
-            }
-            return { ...f, hp };
-          });
-          setShot({ x0: slot.x, y0: slot.y - 1.2, x1: foe.x, y1: foe.y, key: nowTick, arrow: true });
-          break;
+        const next = nextTowerShot(town.slots, lastArcher.current, towerLvRef.current, snap.towerHp, foesRef.current, nowTick, towerExtra(town.ring, snap.buildingLevels));
+        if (next) {
+          lastArcher.current = next.tower;
+          towerShotRef.current = next;
+          setTowerShot(next);
         }
       }
 
@@ -1610,6 +1612,15 @@ export function KeepField() {
                   h={lv > 0 ? TOWER_H : plotPx(world.w, CORNER_SIZE)}
                   active={under === plan}
                   faded={lv > 0 && hp <= 0}
+                  art={
+                    <GuardTower
+                      level={lv}
+                      index={slot.i}
+                      manned={hp > 0}
+                      aim={aimFrom(slot, towerTarget(slot, lv, hp, foes, towerExtra(town.ring, buildingLevels)), world)}
+                      shotAt={towerShot?.tower === slot.i ? towerShot.at : 0}
+                    />
+                  }
                 >
                   {lv > 0 ? <HpMark hp={hp} max={max} /> : null}
                 </BuildSpot>
@@ -1758,6 +1769,7 @@ export function KeepField() {
             <FallingPine key={felled.id} pine={felledPine} season={map.season} worldW={world.w} away={felled.away} />
           ) : null}
 
+          {towerShot ? <TowerArrow key={towerShot.at} slot={town.slots[towerShot.tower]} shot={towerShot} world={world} /> : null}
           {shot ? (
             <View
               style={[styles.shot, { left: `${shotX}%`, top: `${shotY}%`, transform: [{ rotate: `${shot.arrow ? shotDeg : 0}deg` }] }]}

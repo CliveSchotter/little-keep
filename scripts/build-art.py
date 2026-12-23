@@ -35,7 +35,7 @@ C = dict(
     dirt="#C99A5B", soil="#8A5A34", grass="#63B04F", leaf="#4FA83D", wheat="#F6C83F", pumpkin="#F28A25",
     iron="#4B5665", steel="#C3CEDA", gold="#FFC93A", rope="#EBD3A0", sack="#DDB77A", glass="#FFD76A", door="#8A4E25",
     black="#2A1D18", smoke="#FFFFFF", ogre="#93A6C4", ogrepale="#B9C6DB", fur="#F39A45", furpale="#FFE3BE", ember="#E8632E",
-    emberpale="#FFB347", pink="#EF8FA0", purple="#7C5BA8",
+    emberpale="#FFB347", pink="#EF8FA0", purple="#7C5BA8", skin="#F5C294",
 )
 
 
@@ -355,11 +355,49 @@ def cone_roof(r, h, z, m="roofblue", x=0.0, y=0.0, rows=5, n=16):
     ball("gold", x, y, z + h + 0.03, 0.07)
 
 
-def flag(x, y, z, h=0.7, m="blue", s=1.0):
+def flag(x, y, z, h=0.7, m="blue", s=1.0, wave=0.6):
     cyl("beam", x, y, z, 0.025, h, seg=8)
     ball("gold", x, y, z + h + 0.02, 0.045)
-    prism(m, [(0, 0), (0.42 * s, 0.04), (0.32 * s, 0.14 * s), (0.42 * s, 0.26 * s), (0, 0.28 * s)], 0.03,
-          (x + 0.02, y, z + h - 0.32 * s), (0, 0, math.pi / 4))
+    cloth(x + 0.02, y, z + h - 0.32 * s, m, s, wave=wave)
+
+
+def cloth(x, y, z, m="blue", s=1.0, wave=0.6):
+    """A swallowtail flag blowing to the right. `wave` goes from 0 to 1 for one full ripple."""
+    n = 14
+    bm = bmesh.new()
+    rows = ((0.0, 0.42), (0.14, 0.32), (0.28, 0.42))
+    grid = []
+    for back in (0, 1):
+        side = []
+        for h, long in rows:
+            line = []
+            for i in range(n + 1):
+                t = i / n
+                a = math.tau * (t * 1.05 - wave)
+                loose = min(1, t * 1.6)
+                line.append(bm.verts.new((
+                    long * t * s,
+                    (0.09 * loose * math.sin(a) + 0.03 * back) * s,
+                    (h + 0.035 * loose * math.sin(a + 0.7) + 0.02 * t) * s,
+                )))
+            side.append(line)
+        grid.append(side)
+    for back, side in enumerate(grid):
+        for r in range(2):
+            for i in range(n):
+                q = (side[r][i], side[r][i + 1], side[r + 1][i + 1], side[r + 1][i])
+                bm.faces.new(q[::-1] if back else q)
+    f, b = grid
+    for r in (0, 2):
+        for i in range(n):
+            bm.faces.new((f[r][i], f[r][i + 1], b[r][i + 1], b[r][i]))
+    for i in (0, n):
+        for r in range(2):
+            bm.faces.new((f[r][i], f[r + 1][i], b[r + 1][i], b[r][i]))
+    ob = add(bm, m, (x, y, z), (0, 0, math.pi / 4), bevel=0)
+    for q in ob.data.polygons:
+        q.use_smooth = abs(q.normal.y) > 0.5
+    return ob
 
 
 def chimney(x, y, z, h, w=0.3, smoke=True, m="stone"):
@@ -759,21 +797,108 @@ def mill3():
     flag(0, 0, 2.85, 0.4, "red", 0.9)
 
 
-def tower_top(z, w, roof, trim, wall):
+def guard(z, look=0.0, turn=None, pull=0.0, arrow=True, nock=False, breath=0.0, cap="leaf", band="gold", coat="leaf", helmet=False):
+    """The archer on a tower, standing at height `z`.
+
+    On watch `look` turns the head, -1 to 1. With `turn` set, the archer aims that way: 0 faces the
+    viewer and a quarter turn faces the right of the picture. `pull` draws the string, 0 to 1.
+    """
+    aiming = turn is not None
+    yaw = turn if aiming else look * 0.45
+    x, y = at(0, 0.36)
+    base = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi / 4 + yaw, 4, "Z") @ Matrix.Scale(1.22, 4)
+
+    def lump(m, r, f, up, rr, rf, ru, line=0.012, frame=base):
+        o = ball(m, 0, 0, 0, 1, line=line / max(rr, rf, ru))
+        o.matrix_world = frame @ Matrix.Translation((r, -f, up)) @ Matrix.Diagonal((rr, rf, ru, 1))
+
+    def rod(m, a, b, r, line=0.01, r2=None):
+        a, b = Vector((a[0], -a[1], a[2])), Vector((b[0], -b[1], b[2]))
+        o = cyl(m, 0, 0, 0, r, 1, r2, seg=10, bevel=0, line=0)
+        if line:
+            mod = o.modifiers.new("ink", "SOLIDIFY")
+            mod.thickness, mod.offset, mod.use_flip_normals, mod.material_offset, mod.use_rim = line, 1, True, 1, False
+        o.data.transform(Matrix.Diagonal((1, 1, (b - a).length, 1)))
+        o.matrix_world = base @ Matrix.Translation((a + b) / 2) @ (b - a).to_track_quat("Z", "Y").to_matrix().to_4x4()
+
+    up = 0.012 * breath
+    lump("dark", 0, 0, 0.14, 0.15, 0.13, 0.16)
+    lump(coat, 0, 0, 0.32 + up, 0.19, 0.155, 0.2)
+    lump("dark", 0, 0, 0.25 + up, 0.195, 0.165, 0.035, 0)
+    rod("beam", (0.06, -0.17, 0.26 + up), (0.14, -0.19, 0.56 + up), 0.05)
+    for k in (-0.03, 0.03):
+        rod("red", (0.14 + k, -0.19, 0.56 + up), (0.16 + k, -0.2, 0.65 + up), 0.018, 0.006)
+
+    head = base @ Matrix.Translation((0, 0, 0.62 + up)) @ Matrix.Rotation(0 if aiming else look * 0.75, 4, "Z")
+    skin = "skin"
+    lump(skin, 0, 0, 0, 0.2, 0.19, 0.185, frame=head)
+    for s in (-1, 1):
+        lump("black", s * 0.075, 0.175, 0.0, 0.026, 0.02, 0.042, 0, head)
+        lump("pink", s * 0.125, 0.145, -0.06, 0.035, 0.02, 0.022, 0, head)
+        lump(skin, s * 0.2, 0.0, -0.02, 0.04, 0.035, 0.05, 0.01, head)
+    lump(skin, 0, 0.19, -0.035, 0.03, 0.025, 0.025, 0.006, head)
+    if helmet:
+        lump(cap, 0, -0.02, 0.085, 0.222, 0.215, 0.15, frame=head)
+        lump(band, 0, -0.01, 0.07, 0.235, 0.23, 0.035, 0.008, head)
+        lump(band, 0, -0.02, 0.25, 0.035, 0.035, 0.045, 0.008, head)
+    else:
+        lump(cap, 0, -0.03, 0.08, 0.225, 0.22, 0.14, frame=head)
+        lump(cap, 0, -0.16, 0.13, 0.1, 0.16, 0.08, frame=head)
+        lump("red", 0.17, -0.09, 0.2, 0.025, 0.07, 0.11, 0.008, head)
+
+    # The bow leans over a little, so its curve shows when the archer faces the viewer.
+    if aiming:
+        lean, grip, size = 0.6, (-0.04, 0.36, 0.44 + up), 0.36
+    else:
+        lean, grip, size = 0.25, (-0.24, 0.16, 0.36 + up), 0.36
+    hand = (0.05, 0.3 - 0.27 * pull, 0.45 + up)
+
+    def on_bow(t):
+        rise = size * math.sin(t * 1.15)
+        back = (0.17 + 0.07 * pull) * (1 - math.cos(t * 1.15)) / (1 - math.cos(1.15))
+        return (grip[0] + rise * math.sin(lean), grip[1] - back, grip[2] + rise * math.cos(lean))
+
+    curve = [on_bow(-1 + i / 5) for i in range(11)]
+    for a, b in zip(curve, curve[1:]):
+        rod("dark", a, b, 0.026, 0.008)
+    tied = hand if aiming and pull > 0 else tuple((curve[0][i] + curve[-1][i]) / 2 for i in range(3))
+    for tip in (curve[0], curve[-1]):
+        rod("white", tip, tied, 0.008, 0)
+    rod(coat, (-0.17, 0.02, 0.42 + up), grip, 0.05)
+    lump(skin, *grip, 0.05, 0.05, 0.05, 0.01)
+    if nock:
+        rod(coat, (0.17, 0, 0.42 + up), (0.24, -0.1, 0.56 + up), 0.05)
+        lump(skin, 0.22, -0.16, 0.64 + up, 0.05, 0.05, 0.05, 0.01)
+    elif aiming:
+        elbow = (0.27, hand[1] - 0.12, 0.45 + up)
+        rod(coat, (0.17, 0, 0.42 + up), elbow, 0.05)
+        rod(coat, elbow, hand, 0.045)
+        lump(skin, *hand, 0.05, 0.05, 0.05, 0.01)
+        if arrow:
+            tip = (grip[0], grip[1] + 0.16, grip[2])
+            rod("pale", hand, tip, 0.014, 0.006)
+            rod("steel", tip, (tip[0], tip[1] + 0.09, tip[2]), 0.04, 0.006, 0.002)
+    else:
+        rod(coat, (0.17, 0, 0.42 + up), (0.24, 0.1, 0.28 + up), 0.05)
+        lump(skin, 0.23, 0.14, 0.25 + up, 0.05, 0.05, 0.05, 0.01)
+
+
+def tower_top(z, w, roof, trim, wall, **kit):
+    """The lookout: a railing, an open front corner for the archer, and a roof held up at the other three."""
+    tall = 1.18
     box(trim, 0, 0, z, w + 0.3, w + 0.3, 0.1)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            box(trim, sx * w / 2, sy * w / 2, z + 0.1, 0.11, 0.11, 0.66)
+    for sx, sy in ((-1, -1), (1, 1), (-1, 1)):
+        box(trim, sx * w / 2, sy * w / 2, z + 0.1, 0.1, 0.1, tall)
     for f in (Face("F", -w / 2 - 0.06), Face("R", w / 2 + 0.06)):
         for i in range(5):
             f.box(wall, (i - 2) * (w + 0.1) / 5, z + 0.1, (w + 0.1) / 5 - 0.01, 0.27, 0.06)
-    box("black", 0, 0, z + 0.1, w * 0.7, w * 0.7, 0.6, line=0)
-    s = (w / 2 + 0.24) * math.sqrt(2)
-    rows, h = 5, 0.72
+    s = (w / 2 + 0.12) * math.sqrt(2)
+    rows, h = 5, 0.66
     for k in range(rows):
         a, b = 1 - k / rows, 1 - (k + 1.25) / rows
-        cyl(roof, 0, 0, z + 0.74 + h * k / rows, s * a, h / rows * 1.25, s * max(b, 0.02), seg=4, bevel=0.02).rotation_euler[2] = math.pi / 4
-    flag(0, 0, z + 1.42, 0.5)
+        cyl(roof, 0, 0, z + tall + 0.08 + h * k / rows, s * a, h / rows * 1.25, s * max(b, 0.02), seg=4, bevel=0.02).rotation_euler[2] = math.pi / 4
+    guard(z + 0.1, **kit)
+    flag(0, 0, z + tall + 0.7, 0.5)
 
 
 def tower1():
@@ -793,7 +918,7 @@ def tower1():
     tower_top(1.5, 0.92, "thatch", "beam", "plank")
 
 
-def stone_tower(m, roof, trim, big=False):
+def stone_tower(m, roof, trim, big=False, **kit):
     ground(1.0)
     stones(1.25, 1.25, 0.5, m=m)
     stones(1.0, 1.0, 1.1, 0.5, m)
@@ -805,7 +930,7 @@ def stone_tower(m, roof, trim, big=False):
             f.box("gold", 0, 1.42, 1.06, 0.08, 0.05)
         Face("F", -0.68).box("blue", 0, 0.08, 0.34, 0.36, 0.03)
         Face("F", -0.68).disc("gold", 0, 0.27, 0.1, 0.03, 0.03)
-    tower_top(1.6, 0.98, roof, trim, m)
+    tower_top(1.6, 0.98, roof, trim, m, **kit)
 
 
 def hall():
@@ -1409,9 +1534,9 @@ ALL = {
     "workshop": workshop1, "workshop-2": workshop2, "workshop-3": workshop3,
     "mill": mill1, "mill-2": mill2, "mill-3": mill3,
     "tower": tower1,
-    "tower-stone": lambda: stone_tower("stone", "roofblue", "beam"),
-    "tower-brick": lambda: stone_tower("brick", "stonedark", "beam"),
-    "tower-cement": lambda: stone_tower("cement", "blue", "stonedark", True),
+    "tower-stone": lambda: stone_tower("stone", "roofblue", "beam", cap="steel", band="iron", coat="roofblue", helmet=True),
+    "tower-brick": lambda: stone_tower("brick", "stonedark", "beam", cap="steel", band="red", coat="red", helmet=True),
+    "tower-cement": lambda: stone_tower("cement", "blue", "stonedark", True, cap="gold", band="blue", coat="blue", helmet=True),
     **{name + (f"-{n}" if n > 1 else ""): (lambda f=f, n=n: f(n)) for n in (1, 2, 3) for name, f in (
         ("bakery", bakery), ("cottage", cottages), ("mason", mason), ("stable", stable),
         ("fountain", fountain), ("archery", archery), ("inn", inn))},
@@ -1450,8 +1575,8 @@ def stage():
     return sc
 
 
-def shoot(sc, name):
-    size = 640 if name.startswith(("hut", "hall")) else 256 if name in ("kitten", "drum") else 512
+def frame_up(sc, size):
+    """Points the camera at everything in the scene. Tight, so the app can stand it on the ground by its bottom edge."""
     view = Vector((1, -1, 0.92)).normalized()
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cam.data.type = "ORTHO"
@@ -1464,25 +1589,37 @@ def shoot(sc, name):
     lo = Vector([min(p[i] for p in pts) for i in range(3)])
     hi = Vector([max(p[i] for p in pts) for i in range(3)])
     w, h = hi.x - lo.x + 0.06, hi.y - lo.y + 0.06
-    # Tight on the drawing, so the app can stand it on the ground by its bottom edge.
     big = max(w, h)
     sc.render.resolution_x, sc.render.resolution_y = round(size * w / big), round(size * h / big)
     cam.data.ortho_scale = big
     mid = (lo + hi) / 2
     cam.location = cam.rotation_euler.to_matrix() @ Vector((mid.x, mid.y, hi.z + 5))
+
+
+def snap(sc, path):
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGBA"
     sc.render.image_settings.compression = 95
-    sc.render.filepath = str(OUT / f"{name}.png")
+    sc.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
 
 
-OUT.mkdir(parents=True, exist_ok=True)
-unknown = [n for n in args if n not in ALL]
-if unknown:
-    sys.exit(f"No such building: {', '.join(unknown)}. Pick from {', '.join(ALL)}.")
-for name in args or ALL:
-    rng.seed(name)
-    scene = stage()
-    ALL[name]()
-    shoot(scene, name)
+def shoot(sc, name):
+    frame_up(sc, 640 if name.startswith(("hut", "hall")) else 256 if name in ("kitten", "drum") else 512)
+    snap(sc, OUT / f"{name}.png")
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    unknown = [n for n in args if n not in ALL]
+    if unknown:
+        sys.exit(f"No such building: {', '.join(unknown)}. Pick from {', '.join(ALL)}.")
+    for name in args or ALL:
+        rng.seed(name)
+        scene = stage()
+        ALL[name]()
+        shoot(scene, name)
+
+
+if __name__ == "__main__":
+    main()
