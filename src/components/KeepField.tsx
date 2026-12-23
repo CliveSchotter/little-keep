@@ -99,6 +99,7 @@ import { Gate } from './Gate';
 import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
+import { QuillCamp } from './Quill';
 import { TrollMarkers } from './TrollMarkers';
 import { DOOR_POST, WallSide } from './WallSide';
 import { Weather } from './Weather';
@@ -1238,7 +1239,7 @@ export function KeepField() {
       setSelected(helper.id);
       return;
     }
-    // The flag stands beside the hut, so it gets the tap before the buildings.
+    // The flag stands close to the hut, so it gets the tap before the buildings.
     if (hitPct(px, py, FLAG.x, FLAG.y, 40, world.w, world.h)) {
       setSelected('flag');
       return;
@@ -1761,10 +1762,7 @@ export function KeepField() {
             );
           })}
 
-          <View style={[styles.mark, { left: `${FLAG.x}%`, top: `${FLAG.y}%` }]}>
-            <Text style={styles.flag}>🚩</Text>
-            <Image source={QUILL_ART} style={styles.quill} resizeMode="contain" />
-          </View>
+          <QuillCamp worldW={world.w} telling={!!errand && errand.at === FLAG} />
 
           {pinesBack.map(renderPine)}
 
@@ -2033,18 +2031,7 @@ const styles = StyleSheet.create({
     borderColor: '#2F7FD0',
     backgroundColor: 'rgba(47, 127, 208, 0.12)',
   },
-  mark: {
-    position: 'absolute',
-    width: 40,
-    height: 40,
-    marginLeft: -20,
-    marginTop: -20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   sparkle: { position: 'absolute', top: -18, fontSize: 22 },
-  flag: { fontSize: 28 },
-  quill: { position: 'absolute', left: -40, top: 4, width: 60, height: 48 },
   charge: { position: 'absolute', top: -10, fontSize: 12 },
   needStar: { position: 'absolute', top: -8, fontSize: 14, opacity: 0.7 },
   towerHold: { position: 'absolute', width: 0, height: 0 },

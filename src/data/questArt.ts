@@ -1,7 +1,23 @@
 import type { ImageSourcePropType } from 'react-native';
 
+/** Old Quill, drawn by scripts/build-quill.py: sheets of eight frames across. The camp has two rows of music, then two of a tale; the face has the tale. */
+export const QUILL_CAMP = { source: require('../../assets/game/quests/quill.webp') as ImageSourcePropType, w: 280, h: 312, rows: 4 };
+export const QUILL_FACE = { source: require('../../assets/game/quests/quill-face.webp') as ImageSourcePropType, w: 400, h: 340, rows: 2 };
+/** One still of the face, for the goal strip. */
+export const QUILL_ART = require('../../assets/game/quests/quill-still.webp') as ImageSourcePropType;
+export const QUILL_COLS = 8;
+/** Frames in each act, and how long it takes. */
+export const QUILL_FRAMES = 16;
+export const MUSIC_MS = 2600;
+export const TALE_MS = 3600;
+
+/** The cell of the camp or face sheet to show `elapsed` ms into an act that starts at row `row`. */
+export function quillCell(row: number, elapsed: number, ms: number): number {
+  const turn = Math.max(0, elapsed) / ms;
+  return row * QUILL_COLS + (Math.floor((turn - Math.floor(turn)) * QUILL_FRAMES) % QUILL_FRAMES);
+}
+
 /** Drawn by scripts/build-art.py. */
-export const QUILL_ART = require('../../assets/game/quests/quill.webp') as ImageSourcePropType;
 export const DIE_ART = require('../../assets/game/quests/die.webp') as ImageSourcePropType;
 
 export const GEM_ART: ImageSourcePropType[] = [

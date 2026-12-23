@@ -61,8 +61,12 @@ export const PLOTS = {
   inn: { x: 32.4, y: 41.6, w: 6.4 },
 } as const;
 
-/** The quest flag: inside the walls on every map, on the grass beside the hut. Clear of the start, every square and the friends. */
-export const FLAG = { x: 44.2, y: 45.9 };
+/**
+ * Old Quill, by the campfire under the quest flag: on the village square in front of the hut, across from where the hero starts.
+ * It is the only gap in the first camp that is big enough, so `w` and `h` are all the ground Quill's picture covers, in % of the
+ * world, and `FLAG` is its middle. The tests keep it off every square, building and gate on every map.
+ */
+export const FLAG = { x: 53.87, y: 49.75, w: 4.8, h: 5.7 };
 
 /** The corners of the first camp. Later maps have theirs further out, see `townOf`. */
 export const TOWER_SLOTS = [
@@ -82,7 +86,8 @@ export const PADS = {
   mill: { x: 40.9, y: 47.3 },
   workshop: { x: 59.1, y: 47.3 },
   farm: { x: 40.9, y: 59.2 },
-  castle: { x: 50, y: 50.2 },
+  // A step west of the middle, to leave Old Quill room on the east side of the square.
+  castle: { x: 49.5, y: 50.2 },
   hut: { x: 59.1, y: 59.2 },
   // Beside the hall and inside the wall. Right below the hall it would lie under the gate.
   store: { x: 55.2, y: 58 },
@@ -95,11 +100,11 @@ export const PADS = {
   inn: { x: 32.4, y: 47.3 },
 } as const;
 
-/** Courtyard invite pads for unrecruited friends, clear of the hall, every square, and the joystick and action button on short screens. */
+/** Courtyard invite pads for unrecruited friends, clear of the hall, every square, Old Quill, and the joystick and action button on short screens. */
 export const COURT_PADS: { id: 'mira' | 'blink' | 'nana'; x: number; y: number }[] = [
-  { id: 'mira', x: 54.2, y: 50.4 },
+  { id: 'mira', x: 44.9, y: 46.4 },
   { id: 'blink', x: 45, y: 55.4 },
-  { id: 'nana', x: 55.6, y: 46 },
+  { id: 'nana', x: 55.6, y: 44.4 },
 ];
 
 /** Early / mid / late look. Size stays the plot — art changes, it does not grow out of tile. */

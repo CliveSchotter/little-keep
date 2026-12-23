@@ -101,13 +101,13 @@ A quest is played, not tapped. Which game a quest has, its words and its rules a
 
 Asked for by Daniel on 2026-12-23: one mini game per level, some of them jewel games that save somebody, handed out like a dungeon master's side quests, and needed to finish the level. The plan for maps 1 to 10 is the Claude Doc "Dragonhold: a mini game for each level". Maps 2, 3 and 4 are built. Who Quill is, the die, and the numbers are first choices.
 
-- **Old Quill**, the Quest Master, sits by the red flag (`FLAG`). A side quest is a quest in `winQuests` with no cost. While one is open, the strip and the gold arrow lead to it before anything else (`first` in `errandOf`).
+- **Old Quill**, the Quest Master, is an old bard: feathered hat, long white beard, a lute, the big book of tales and a campfire under the red flag. Quill plays music, and tells a tale with the die floating over one hand while a quest can be started (`src/components/Quill.tsx`). The place is the village square in front of the hut, across from where the hero starts (`FLAG`). Daniel asked for both on 2026-12-23: Quill used to cover the mill's square, just above the farm. The tests keep the picture off every square on every map. A side quest is a quest in `winQuests` with no cost. While one is open, the strip and the gold arrow lead to it before anything else (`first` in `errandOf`).
 - **The die** (`src/game/luck.ts`): a game with `die` texts rolls 1 to 20 before every try. 1 to 5 is a twist, 6 to 15 helps, 16 to 20 helps a lot. No roll can lose the game.
 - **Free Mira** (map 2, `src/game/jewels.ts`): match three to break the rune locks before the moves run out. Four in a row makes a star that clears its row and column. Winning is the only way Mira joins (`frees` and `heldBy`). Every lost try adds 3 moves.
 - **Save the Scarecrow** (map 3, `src/game/strawThieves.ts`): 40 seconds of trolls popping up. A pot needs two taps, a squashed carrot costs straw. Every lost try gives 10% more time for each troll. The wood it pays is what the fence costs.
 - **Free the Dragon Stone** (map 4, `src/game/rockSlide.ts`): slide rocks along their long side. Piles take 8 to 12 slides, or 13 to 17 after a low roll. It can't be lost, and there is a hint every 8 seconds.
 - Older saves: a map that is already won stays won, its side quest is offered as an extra, and a save with Mira in the party counts her as freed.
-- Pictures: `quill`, `die`, the jewels and the rest in `scripts/build-art.py`, kept in `assets/game/quests`.
+- Pictures: Old Quill in `scripts/build-quill.py`; `die`, the jewels and the rest in `scripts/build-art.py`, kept in `assets/game/quests`.
 
 ## Visual direction
 
@@ -231,7 +231,7 @@ The camp, the party and the stores go along from map to map. The woods around th
 
 Daniel asked for this on 2026-12-23. Which buildings, what they do and how far the walls move are first choices, easy to change.
 
-- `townOf` in `src/game/town.ts` says where the walls stand on each map. They move out to the west on map 2, the east on map 3 and the north on map 4. The south side stays, with the gate. The quest flag stands beside the hut on every map (`FLAG`). The first camp in the middle never changes, so nothing gets crowded: new buildings stand in yards off the edge of the screen, and the view follows the hero there.
+- `townOf` in `src/game/town.ts` says where the walls stand on each map. They move out to the west on map 2, the east on map 3 and the north on map 4. The south side stays, with the gate. Old Quill and the quest flag are on the square in front of the hut on every map (`FLAG`). The first camp in the middle never changes, so nothing gets crowded: new buildings stand in yards off the edge of the screen, and the view follows the hero there.
 - Each new building opens on its map (`fromMap` in `src/data/catalog.ts`), and its square is marked out one map early. None of them is needed to win a map. What they do is in `src/game/perks.ts` and in `produces`.
 
 | map | new | per level (up to 3) |

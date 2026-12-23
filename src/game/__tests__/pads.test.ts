@@ -75,8 +75,28 @@ it('keeps the square of the Storage Hall inside the wall of every map, above its
   for (const x of [-half, 0, half]) for (const y of [-half, 0, half]) expect(nearHall({ x: HALL_PAD.x + x, y: HALL_PAD.y + y - 0.8 })).toBe(true);
 });
 
-it('keeps the quest flag inside the walls of every map', () => {
-  for (let n = 1; n <= 10; n++) expect(inRing(townOf(n).ring, FLAG)).toBe(true);
+describe('Old Quill', () => {
+  type Box = { x: number; y: number; w: number; h: number };
+  const clear = (a: Box, b: Box) => Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2;
+  const square = ({ x, y, size }: Pad): Box => ({ x, y, w: size, h: size });
+
+  it.each(Array.from({ length: 10 }, (_, i) => i + 1))('covers no square on map %i, whatever is built, and sits inside its walls', (n) => {
+    const town = townOf(n);
+    const pads = [HALL_PAD, ...ALL_SITES.flatMap((s) => [0, 1, 2].map((level) => padFor(s, s === 'castle' ? Math.max(1, level) : level, town)))];
+    expect(pads.filter((pad) => !clear(FLAG, square(pad)))).toEqual([]);
+    for (const dx of [-0.5, 0.5]) for (const dy of [-0.5, 0.5]) expect(inRing(town.ring, { x: FLAG.x + dx * FLAG.w, y: FLAG.y + dy * FLAG.h })).toBe(true);
+    // The gate is in the south wall.
+    expect(town.ring.b - (FLAG.y + FLAG.h / 2)).toBeGreaterThan(5);
+  });
+
+  it('is told from the squares and the start by the big button', () => {
+    expect(nextAction(around({ hero: FLAG }))).toMatchObject({ kind: 'quest' });
+    for (const site of ALL_SITES) {
+      const pad = padFor(site, 1, town);
+      expect(nextAction(around({ hero: { x: pad.x, y: pad.y } })).kind).not.toBe('quest');
+    }
+    expect(nextAction(around({ hero: HOME })).kind).not.toBe('quest');
+  });
 });
 
 describe('the big button', () => {

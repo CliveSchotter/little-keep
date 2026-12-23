@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import { MINI_GAMES } from '../data/miniGames';
 import type { HeroId, QuestId, Resources } from '../data/types';
@@ -12,12 +12,12 @@ import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { nextWall, WALL_MAX_RANK, WALL_NAMES, WALL_POWERS } from '../game/walls';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
-import { QUILL_ART } from '../data/questArt';
 import { BigButton } from './BigButton';
 import { BuildPanel } from './BuildPanel';
 import { CostRow } from './CostRow';
 import { HeroGrowth } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
+import { QuillFace } from './Quill';
 
 export type FieldTarget = BuildSite | HeroId | 'wall' | 'mine' | 'store' | 'flag';
 
@@ -177,7 +177,7 @@ export function FieldSheet({ target, onClose }: Props) {
           </View>
         ) : (
           <>
-            {target === 'flag' ? <Image source={QUILL_ART} style={styles.quill} resizeMode="contain" /> : null}
+            {target === 'flag' ? <QuillFace width={190} /> : null}
             <Text style={styles.title}>{title}</Text>
             {meta ? <Text style={styles.meta}>{meta}</Text> : null}
           </>
@@ -234,7 +234,6 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   heroCopy: { flex: 1, gap: 4 },
-  quill: { width: 150, height: 120, alignSelf: 'center' },
   title: {
     fontFamily: fonts.display,
     fontSize: 24,

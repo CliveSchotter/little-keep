@@ -1474,7 +1474,7 @@ def bumble_awake():
     nightcap(0, 0.02, 2.15, 0.5)
 
 
-# ---- the side quests: Old Quill and what the games are played with ----------------
+# ---- the side quests: what the games are played with ----------------
 
 
 VIEW = Vector((1, -1, 0.92)).normalized()
@@ -1524,54 +1524,6 @@ GEMS = {
     "amethyst": ("amethyst", [(-0.98, 0.72), (0.98, 0.72), (0.86, 0.2), (0, -1.0), (-0.86, 0.2)]),
     "pearl": ("pearl", ngon(16, 0.92)),
 }
-
-
-def quill():
-    """Old Quill, the Quest Master: a hooded storyteller on a log by a small fire, with a huge book."""
-    blob("grass", 0.1, 0.1, 0, 1.5, 0.95, 0.06)
-    x, y = at(-0.35, -0.1)
-    cyl("log", x, y, 0.2, 0.2, 1.3, rot=(math.pi / 2, 0, 3 * math.pi / 4), seg=14)
-    blob("purple", -0.35, 0, 0.55, 0.56, 0.48, 0.55)
-    blob("purple", -0.35, 0.3, 0.26, 0.62, 0.42, 0.26)
-    for u in (-0.6, -0.12):
-        blob("dark", u, 0.68, 0.1, 0.13, 0.2, 0.1)
-    # Hood, with the point falling back.
-    blob("purple", -0.35, -0.06, 1.3, 0.44, 0.42, 0.46)
-    horn("purple", -0.28, -0.12, 1.55, 0.3, 0.6, 0.6)
-    blob("gold", -0.35, 0.2, 1.24, 0.37, 0.2, 0.39)
-    blob("skin", -0.35, 0.3, 1.24, 0.31, 0.2, 0.33, 0)
-    for s in (-1, 1):
-        blob("gold", -0.35 + s * 0.13, 0.49, 1.29, 0.115, 0.03, 0.115, 0)
-        blob("white", -0.35 + s * 0.13, 0.515, 1.29, 0.088, 0.03, 0.088, 0)
-        blob("black", -0.35 + s * 0.12, 0.54, 1.29, 0.036, 0.03, 0.05, 0)
-        facing("smoke", -0.35 + s * 0.14, 0.5, 1.45, 0.17, 0.045, 0.05, tilt=s * 0.25)
-    blob("pink", -0.35, 0.53, 1.18, 0.06, 0.06, 0.05, 0)
-    for s in (-1, 1):
-        facing("dark", -0.35 + s * 0.055, 0.5, 1.085, 0.12, 0.03, tilt=s * 0.4)
-    # A long feather in the hood.
-    blob("white", -0.8, -0.05, 1.72, 0.07, 0.03, 0.3, turn=-0.45)
-    # The book, open on the lap.
-    for s in (-1, 1):
-        o = box("red", 0, 0, 0, 0.46, 0.56, 0.05)
-        p = box("furpale", 0, 0, 0, 0.42, 0.5, 0.08)
-        x, y = at(-0.35 + s * 0.23, 0.55)
-        for part, up in ((o, 0.0), (p, 0.06)):
-            part.matrix_world = (Matrix.Translation((x, y, 0.62 + up)) @ Matrix.Rotation(math.pi / 4, 4, "Z")
-                                 @ Matrix.Rotation(-0.55, 4, "X") @ Matrix.Rotation(-s * 0.16, 4, "Y"))
-        for k in range(3):
-            q = box("dark", 0, 0, 0, 0.28, 0.02, 0.01, line=0, bevel=0)
-            q.matrix_world = part.matrix_world @ Matrix.Translation((0, 0.12 - k * 0.11, 0.045))
-        blob("purple", -0.35 + s * 0.5, 0.38, 0.72, 0.15, 0.27, 0.16)
-        blob("skin", -0.35 + s * 0.47, 0.62, 0.68, 0.09, 0.09, 0.08)
-    # The fire.
-    for i in range(7):
-        a = i / 7 * math.tau
-        blob("stone", 0.85 + 0.33 * math.cos(a), 0.45 + 0.33 * math.sin(a), 0.07, 0.11, 0.1, 0.09)
-    for t in (-0.9, 0.9):
-        horn("log", 0.85 - math.copysign(0.2, t), 0.45, 0.1, 0.06, 0.45, t)
-    horn("ember", 0.85, 0.42, 0.1, 0.2, 0.62, 0.06)
-    horn("fire", 0.8, 0.5, 0.1, 0.14, 0.44, -0.08)
-    horn("glass", 0.88, 0.56, 0.1, 0.08, 0.28, 0.05)
 
 
 def die():
@@ -1674,7 +1626,7 @@ def dragon_block():
 
 
 ALL = {
-    "quill": quill, "die": die, "gate": rune_gate, "gate-open": lambda: rune_gate(False), "straw-man": straw_man,
+    "die": die, "gate": rune_gate, "gate-open": lambda: rune_gate(False), "straw-man": straw_man,
     "carrot": carrot, "mound": mound, "dragon-block": dragon_block,
     **{f"rock-{w}x{h}": (lambda w=w, h=h: cracked(w, h)) for w, h in ((2, 1), (3, 1), (1, 2), (1, 3))},
     **{name: (lambda m=m, pts=pts: gem(m, pts)) for name, (m, pts) in GEMS.items()},

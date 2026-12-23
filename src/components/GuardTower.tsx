@@ -14,7 +14,8 @@ const BOW_OUT = 26;
 const WARY_MS = 700;
 const FRAME_MS = 40;
 
-function Cell({ source, col, row, cols, rows, x, y, w, h }: {
+/** One cell of a sheet of frames. */
+export function Cell({ source, col, row, cols, rows, x, y, w, h }: {
   source: ImageSourcePropType; col: number; row: number; cols: number; rows: number; x: number; y: number; w: number; h: number;
 }) {
   return (

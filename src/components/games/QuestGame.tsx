@@ -1,10 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QUESTS } from '../../data/catalog';
 import { MINI_GAMES, type MiniGame } from '../../data/miniGames';
-import { QUILL_ART } from '../../data/questArt';
 import type { QuestDef } from '../../data/types';
 import { easier } from '../../game/escapeRun';
 import { XP } from '../../game/heroes';
@@ -12,6 +11,7 @@ import { luckOf, rollDie } from '../../game/luck';
 import { useKidsStore } from '../../store/kidsStore';
 import { colors, fonts } from '../../theme/theme';
 import { BigButton } from '../BigButton';
+import { QuillFace } from '../Quill';
 import { DieRoll } from './DieRoll';
 import { EscapeRun } from './EscapeRun';
 import { JewelMatch } from './JewelMatch';
@@ -90,7 +90,7 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
             <ScrollView style={styles.card} contentContainerStyle={styles.body}>
               {phase === 'story' ? (
                 <>
-                  {game.die ? <Image source={QUILL_ART} style={styles.quill} resizeMode="contain" /> : null}
+                  {game.die ? <QuillFace width={190} /> : null}
                   <Text style={styles.title}>{quest.name}</Text>
                   {game.die ? <Text style={styles.says}>Old Quill opens the big book and says:</Text> : null}
                   <Text style={styles.text}>{game.story}</Text>
@@ -163,7 +163,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.cream,
   },
   body: { padding: 20, gap: 12 },
-  quill: { width: '100%', height: 92 },
   says: { fontFamily: fonts.bodyBold, fontSize: 14, textAlign: 'center', color: colors.inkSoft },
   title: { fontFamily: fonts.display, fontSize: 28, textAlign: 'center', color: colors.ink },
   text: { fontFamily: fonts.bodySemi, fontSize: 17, lineHeight: 23, color: colors.ink },
