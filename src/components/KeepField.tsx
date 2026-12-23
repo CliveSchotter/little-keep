@@ -69,7 +69,7 @@ import {
   type MineDef,
 } from '../game/world';
 import { useKidsStore, type KidsState } from '../store/kidsStore';
-import { colors, fonts } from '../theme/theme';
+import { colors, fonts, HOLD_STILL } from '../theme/theme';
 import { Arrow, IDLE_MS, Sprite, Troll } from './Actor';
 import { ActionButton } from './ActionButton';
 import { BuildGuide } from './BuildGuide';
@@ -545,14 +545,13 @@ export function KeepField() {
     let raf = 0;
     let last = Date.now();
     const tick = () => {
+      // Ask for the next frame first, so one bad frame can't stop the hero for good.
+      raf = requestAnimationFrame(tick);
       const nowTick = Date.now();
       const dt = Math.min(0.05, (nowTick - last) / 1000);
       last = nowTick;
       // Hold everything still behind a story card.
-      if (storyWaits(useKidsStore.getState())) {
-        raf = requestAnimationFrame(tick);
-        return;
-      }
+      if (storyWaits(useKidsStore.getState())) return;
       const who = avatarRef.current;
       const reachNow = heroReach(who);
       const chopping = nowTick < chopUntil.current;
@@ -944,7 +943,6 @@ export function KeepField() {
       }
 
       syncAvatar();
-      raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -1201,6 +1199,7 @@ export function KeepField() {
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 4,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
           dragged.current = false;
         },
@@ -1332,7 +1331,7 @@ export function KeepField() {
         setBox((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
       }}
     >
-      <View style={styles.viewport} {...panResponder.panHandlers}>
+      <View style={[styles.viewport, HOLD_STILL]} {...panResponder.panHandlers}>
         <View style={[styles.world, { width: world.w, height: world.h, left: camXY.x, top: camXY.y }]}>
           <Ground worldW={world.w} revealed={revealedSet} map={map} />
 
