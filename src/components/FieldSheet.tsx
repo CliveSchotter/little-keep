@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { HeroId, QuestId, Resources } from '../data/types';
-import { buildPlan, isBuildSite } from '../game/build';
+import { buildPlan, isBuildSite, type CostLine } from '../game/build';
 import { currentLevel, mapReached } from '../game/progress';
+import { questCost } from '../game/quests';
 import { heroPower } from '../game/heroes';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { FORT_NAMES } from '../game/world';
@@ -11,6 +12,7 @@ import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { BigButton } from './BigButton';
 import { BuildPanel } from './BuildPanel';
+import { CostRow } from './CostRow';
 import { HeroGrowth } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 
@@ -104,6 +106,7 @@ export function FieldSheet({ target, onClose }: Props) {
   let title = '';
   let sentence = '';
   let meta: string | null = null;
+  let cost: CostLine[] = [];
   let heroId: HeroId | null = null;
   let raceLine: string | null = null;
   let primary: { label: string; tone: 'gold' | 'green' | 'coral'; onPress: () => void } | null = null;
@@ -138,6 +141,7 @@ export function FieldSheet({ target, onClose }: Props) {
       title = quest.name;
       sentence = quest.blurb;
       meta = `Needs power ${quest.powerNeeded}`;
+      cost = questCost({ resources, carryingWood, carryingCoins }, quest);
       primary = { label: 'Go Adventure', tone: 'green', onPress: () => runQuest(quest.id) };
     }
   } else {
@@ -187,6 +191,7 @@ export function FieldSheet({ target, onClose }: Props) {
           </>
         )}
         {plan ? <BuildPanel plan={plan} /> : <Text style={styles.sentence}>{sentence}</Text>}
+        {cost.length ? <CostRow cost={cost} /> : null}
         {heroId && recruited.includes(heroId) ? <HeroGrowth id={heroId} /> : null}
         {repairCost ? <Text style={styles.meta}>{`Health ${health} of ${healthMax}`}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}

@@ -13,8 +13,9 @@ import { campaignComplete, currentLevel, levelsCleared, mapReached, mapsWonByOld
 import { emptySpotFund, firstStage, spotCost, spotOf, type SpotFund } from '../game/spots';
 import { forestOf } from '../game/forest';
 import { canAfford, collectYield, gain, pay } from '../game/economy';
+import { questBlock } from '../game/quests';
 import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
-import { OLD_SAVE_MAP_XP, XP, joinXp, partyPower, shareXp, type HeroXp, type LevelUpNews } from '../game/heroes';
+import { OLD_SAVE_MAP_XP, XP, joinXp, shareXp, type HeroXp, type LevelUpNews } from '../game/heroes';
 
 export type Payment = {
   ok: boolean;
@@ -344,28 +345,14 @@ export const useKidsStore = create<KidsState>()(
 
       doQuest: (id) => {
         const state = get();
-        if (state.questsDone.includes(id)) {
-          return { ok: false, message: 'You already finished this one!' };
-        }
         const quest = QUESTS.find((q) => q.id === id);
         if (!quest) return { ok: false, message: 'Quest missing.' };
-        if (mapReached(state) < quest.fromMap) return { ok: false, message: 'That comes later in the story.' };
-        if (quest.onField) return { ok: false, message: 'This one is out in the woods. Follow the gold arrow on Home.' };
-        if (state.buildingLevels.castle < quest.unlockCastle) {
-          return { ok: false, message: `Need Castle ${quest.unlockCastle}.` };
-        }
-        if (!canAfford(state.resources, quest.cost)) {
-          return { ok: false, message: 'Pack more supplies first.' };
-        }
-        const power = partyPower(state.recruited, state.heroXp);
-        if (power < quest.powerNeeded) {
-          return {
-            ok: false,
-            message: `Need ${quest.powerNeeded} power (you have ${power}). Recruit friends or level up!`,
-          };
-        }
-        let resources = pay(state.resources, quest.cost);
-        resources = gain(resources, {
+        const block = questBlock(state, quest);
+        if (block) return { ok: false, message: block };
+        // From your back first, like the squares.
+        const { wood = 0, coins = 0, ...rest } = quest.cost;
+        const pulled = pullLoot(state, wood, coins);
+        const resources = gain(pay(state.resources, { ...rest, wood: pulled.takeBankW, coins: pulled.takeBankC }), {
           stars: quest.rewardStars,
           food: quest.rewardFood ?? 0,
           wood: quest.rewardWood ?? 0,
@@ -373,6 +360,8 @@ export const useKidsStore = create<KidsState>()(
         const message = `Quest complete! +${quest.rewardStars} stars ⭐ +${XP.quest} XP`;
         set({
           resources,
+          carryingWood: state.carryingWood - pulled.takeCarryW,
+          carryingCoins: state.carryingCoins - pulled.takeCarryC,
           questsDone: [...state.questsDone, id],
           ...gainXp(state, XP.quest),
           lastMessage: message,

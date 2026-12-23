@@ -1,14 +1,19 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useShallow } from 'zustand/react/shallow';
 import { BigButton } from '../../src/components/BigButton';
 import { Bubble } from '../../src/components/Bubble';
+import { CostRow } from '../../src/components/CostRow';
 import { Shell } from '../../src/components/Shell';
 import { Toast } from '../../src/components/Toast';
 import { TopBar } from '../../src/components/TopBar';
 import { QUESTS } from '../../src/data/catalog';
 import { XP, partyPower } from '../../src/game/heroes';
 import { mapReached } from '../../src/game/progress';
+import { questBlock, questCost } from '../../src/game/quests';
+import type { QuestId } from '../../src/data/types';
 import { useKidsStore } from '../../src/store/kidsStore';
 import { colors, fonts } from '../../src/theme/theme';
 
@@ -17,10 +22,24 @@ export default function QuestsScreen() {
   const castle = useKidsStore((s) => s.buildingLevels.castle);
   const questsDone = useKidsStore((s) => s.questsDone);
   const doQuest = useKidsStore((s) => s.doQuest);
-  const say = useKidsStore((s) => s.say);
   const reset = useKidsStore((s) => s.reset);
   const lastMessage = useKidsStore((s) => s.lastMessage);
   const power = useKidsStore((s) => partyPower(s.recruited, s.heroXp));
+
+  const snap = useKidsStore(
+    useShallow((s) => ({
+      resources: s.resources,
+      carryingWood: s.carryingWood,
+      carryingCoins: s.carryingCoins,
+      recruited: s.recruited,
+      heroXp: s.heroXp,
+      questsDone: s.questsDone,
+      levelsSeen: s.levelsSeen,
+      buildingLevels: s.buildingLevels,
+    }))
+  );
+  /** The quest that was tapped but can't start yet. Its card says why until that changes. */
+  const [tried, setTried] = useState<QuestId | null>(null);
 
   const reached = useKidsStore((s) => mapReached(s));
   const available = QUESTS.filter((q) => questsDone.includes(q.id) || (reached >= q.fromMap && (q.onField || castle >= q.unlockCastle)));
@@ -38,9 +57,7 @@ export default function QuestsScreen() {
 
         {available.map((q) => {
           const done = questsDone.includes(q.id);
-          const cost = Object.entries(q.cost)
-            .map(([k, v]) => `${v} ${k}`)
-            .join(' · ');
+          const block = tried === q.id ? questBlock(snap, q) : null;
           const rewardBits = [`${q.rewardStars} stars`];
           if (q.rewardFood) rewardBits.push(`${q.rewardFood} food`);
           if (q.rewardWood) rewardBits.push(`${q.rewardWood} wood`);
@@ -57,8 +74,14 @@ export default function QuestsScreen() {
                 </View>
               </View>
               <Text style={styles.meta}>
-                {q.onField ? '' : `Needs power ${q.powerNeeded} · Costs ${cost || 'nothing'} · `}Reward {rewardBits.join(' · ')}
+                {q.onField ? '' : `Needs power ${q.powerNeeded} · `}Reward {rewardBits.join(' · ')}
               </Text>
+              {done || q.onField ? null : (
+                <View style={styles.cost}>
+                  <CostRow cost={questCost(snap, q)} />
+                </View>
+              )}
+              {block ? <Text style={styles.block}>{block}</Text> : null}
               {done ? (
                 <Text style={styles.done}>Finished — the keep is safer</Text>
               ) : (
@@ -70,8 +93,7 @@ export default function QuestsScreen() {
                       router.navigate('/home');
                       return;
                     }
-                    const result = doQuest(q.id);
-                    if (!result.ok) say(result.message);
+                    setTried(doQuest(q.id).ok ? null : q.id);
                   }}
                   style={{ marginTop: 10 }}
                 />
@@ -117,6 +139,8 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.displaySemi, fontSize: 20, color: colors.ink },
   blurb: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, marginTop: 4 },
   meta: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.inkSoft, marginTop: 10 },
+  cost: { marginTop: 10 },
+  block: { marginTop: 10, fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20, color: '#B8431F' },
   done: {
     marginTop: 10,
     fontFamily: fonts.displayMed,
