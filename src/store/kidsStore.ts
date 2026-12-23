@@ -610,8 +610,9 @@ export const useKidsStore = create<KidsState>()(
         if (!takeW) return { ok: false, done: false, message: 'You need wood to repair this.' };
         const hp = applyRepair(parts, takeW, heals);
         const left = need - takeW;
-        const message = left ? `Patched with ${takeW} wood. ${left} more to finish.` : 'Good as new!';
         const tower = /^tower-(\d)$/.exec(target);
+        const what = target === 'wall' ? 'wall' : tower ? 'tower' : (BUILDINGS.find((b) => b.id === target)?.name ?? 'building');
+        const message = left ? `Patched the ${what} with ${takeW} wood. ${left} more to finish.` : `The ${what} is good as new!`;
         set({
           carryingWood: state.carryingWood - takeCarryW,
           resources: { ...state.resources, wood: state.resources.wood - takeBankW },

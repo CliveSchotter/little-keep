@@ -62,9 +62,14 @@ export function nextAction(a: Around): Action {
   if (a.carrying > 0 && nearHall(a.hero)) return { kind: 'store', at: PLOTS.store };
 
   const near: { d: number; act: Action }[] = [];
-  for (const target of a.damaged) {
-    const at = target === 'wall' ? wallPoint(a.town, a.hero) : siteAt(target as BuildPlan['site'], a.town);
-    if (far(at) <= (target === 'wall' ? WALL_REACH : SITE_REACH)) near.push({ d: far(at), act: { kind: 'repair', target, at } });
+  const mends = a.damaged
+    .map((target) => ({ target, at: target === 'wall' ? wallPoint(a.town, a.hero) : siteAt(target as BuildPlan['site'], a.town) }))
+    .filter(({ target, at }) => far(at) <= (target === 'wall' ? WALL_REACH : SITE_REACH));
+  // The towers stand on the wall, so the wall is never farther away. At a broken tower, the tower is what is meant.
+  const atTower = mends.some(({ target }) => target.startsWith('tower-'));
+  for (const { target, at } of mends) {
+    if (target === 'wall' && atTower) continue;
+    near.push({ d: far(at), act: { kind: 'repair', target, at } });
   }
   if (a.farmReady && far(PLOTS.farm) <= SITE_REACH) near.push({ d: far(PLOTS.farm), act: { kind: 'collect', at: PLOTS.farm } });
   for (const pad of COURT_PADS) {

@@ -70,8 +70,9 @@ describe('playing', () => {
       carryingWood: 5,
       resources: { ...s.resources, wood: 10 },
     }));
-    expect(useKidsStore.getState().repair('tower-0')).toMatchObject({ ok: true, done: true });
+    expect(useKidsStore.getState().repair('tower-0')).toMatchObject({ ok: true, done: true, message: 'The tower is good as new!' });
     const state = useKidsStore.getState();
+    expect(state.towerLevels).toEqual([4, 4, 4, 4]);
     expect(state.towerHp).toEqual([66, 66, 66, 66]);
     expect(state.carryingWood).toBe(0);
     expect(state.resources.wood).toBe(8);

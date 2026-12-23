@@ -105,6 +105,16 @@ describe('the big button', () => {
     expect(nextAction(around({ hero: siteAt('tower-0', town), under, treeId: 'g1-1' }))).toEqual({ kind: 'chop', id: 'g1-1' });
   });
 
+  it('repairs the tower the hero stands at before the wall it stands on', () => {
+    for (const [i, corner] of town.slots.entries()) {
+      for (const [dx, dy] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [1.5, 1.5], [-1.5, -1.5]]) {
+        const hero = { x: corner.x + dx, y: corner.y + dy };
+        expect(nextAction(around({ hero, damaged: ['wall', `tower-${i}`] }))).toMatchObject({ kind: 'repair', target: `tower-${i}` });
+        expect(nextAction(around({ hero, damaged: ['wall'] }))).toMatchObject({ kind: 'repair', target: 'wall' });
+      }
+    }
+  });
+
   it('offers the friend, the farm and repairs beside the hero', () => {
     expect(nextAction(around({ hero: COURT_PADS[0], waiting: ['mira'] }))).toMatchObject({ kind: 'meet', who: 'mira' });
     expect(nextAction(around({ hero: PLOTS.farm, farmReady: true })).kind).toBe('collect');
