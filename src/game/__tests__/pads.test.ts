@@ -1,7 +1,7 @@
 import { NOTHING_BUILT } from '../../data/catalog';
-import { townOf } from '../town';
+import { inRing, townOf } from '../town';
 import { nextAction, type Around } from '../action';
-import { buildPlan, onMap, type BuildSnap } from '../build';
+import { buildPlan, onMap, outpostIndex, type BuildSnap } from '../build';
 import { ALL_SITES, HALL_PAD, onPad, padFor, planUnder, siteAt, type Pad } from '../pads';
 import { COURT_PADS, FLAG, HOME, PLOTS } from '../world';
 
@@ -23,7 +23,8 @@ const around = (over: Partial<Around> = {}): Around => ({
   trollInReach: false,
   under: undefined,
   carrying: 0,
-  full: false,
+  fullWood: false,
+  fullCoins: false,
   damaged: [],
   farmReady: false,
   waiting: [],
@@ -45,7 +46,8 @@ describe('squares', () => {
   });
 
   it('never lie under a building, so the hero is not standing on the next one when it goes up', () => {
-    for (const site of ALL_SITES) {
+    // The towers at the mine have one level, so there is no next one.
+    for (const site of ALL_SITES.filter((s) => outpostIndex(s) < 0)) {
       const at = siteAt(site, town);
       expect(onPad({ x: at.x, y: at.y }, padFor(site, 1, town))).toBe(false);
     }
@@ -64,10 +66,14 @@ describe('squares', () => {
   });
 });
 
+it('keeps the quest flag inside the walls of every map', () => {
+  for (let n = 1; n <= 10; n++) expect(inRing(townOf(n).ring, FLAG)).toBe(true);
+});
+
 describe('the big button', () => {
   it('chops a tree the goal asks for even with a full back', () => {
-    expect(nextAction(around({ full: true, carrying: 20, treeId: 'a', goalTreeId: 'b' }))).toEqual({ kind: 'chop', id: 'b' });
-    expect(nextAction(around({ full: true, carrying: 20, treeId: 'a' })).kind).toBe('full');
+    expect(nextAction(around({ fullWood: true, carrying: 20, treeId: 'a', goalTreeId: 'b' }))).toEqual({ kind: 'chop', id: 'b' });
+    expect(nextAction(around({ fullWood: true, carrying: 20, treeId: 'a' })).kind).toBe('full');
   });
 
   it('fights first, then pays, then stores', () => {
@@ -91,8 +97,14 @@ describe('the big button', () => {
     expect(nextAction(around({ hero: { x: 45, y: 36 }, damaged: ['wall'] }))).toMatchObject({ kind: 'repair', target: 'wall' });
   });
 
-  it('says so when the back is full, and rests when nothing is near', () => {
-    expect(nextAction(around({ carrying: 20, full: true, treeId: 'g1-1' })).kind).toBe('full');
+  it('goes on digging with a full wood pile, and on chopping with a full coin pile', () => {
+    expect(nextAction(around({ fullWood: true, carrying: 20, mineId: 'm', treeId: 'a' }))).toEqual({ kind: 'mine', id: 'm' });
+    expect(nextAction(around({ fullCoins: true, carrying: 20, mineId: 'm', treeId: 'a' }))).toEqual({ kind: 'chop', id: 'a' });
+    expect(nextAction(around({ fullCoins: true, carrying: 20, mineId: 'm' })).kind).toBe('full');
+  });
+
+  it('says so when the pile is full, and rests when nothing is near', () => {
+    expect(nextAction(around({ carrying: 20, fullWood: true, treeId: 'g1-1' })).kind).toBe('full');
     expect(nextAction(around()).kind).toBe('idle');
   });
 });

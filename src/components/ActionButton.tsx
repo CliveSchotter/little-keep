@@ -9,13 +9,14 @@ type Props = {
   label: string;
   /** There is something here to act on. */
   lit: boolean;
-  /** 0 to 1, how full the hero's back is. */
-  load: number;
+  /** 0 to 1, how full each pile on the hero's back is. */
+  wood: number;
+  coins: number;
   onPress: () => void;
 };
 
 /** The big button. It glows and names what it will do near anything usable, and goes quiet otherwise. */
-export function ActionButton({ glyph, label, lit, load, onPress }: Props) {
+export function ActionButton({ glyph, label, lit, wood, coins, onPress }: Props) {
   const pulse = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(1)).current;
 
@@ -74,11 +75,13 @@ export function ActionButton({ glyph, label, lit, load, onPress }: Props) {
           </Text>
         </Pressable>
       </Animated.View>
-      {load > 0 ? (
-        <View style={styles.load}>
-          <View style={[styles.loadFill, { width: `${Math.min(1, load) * 100}%` }, load >= 1 && styles.loadFull]} />
-        </View>
-      ) : null}
+      {([['wood', wood], ['coins', coins]] as const).map(([kind, load]) =>
+        load > 0 ? (
+          <View key={kind} style={styles.load}>
+            <View style={[styles.loadFill, kind === 'wood' && styles.loadWood, { width: `${Math.min(1, load) * 100}%` }, load >= 1 && styles.loadFull]} />
+          </View>
+        ) : null
+      )}
     </View>
   );
 }
@@ -94,7 +97,7 @@ const styles = StyleSheet.create({
   glyphDim: { opacity: 0.55 },
   label: { fontFamily: fonts.displaySemi, fontSize: 15, lineHeight: 18, color: colors.ink },
   load: {
-    marginTop: 6,
+    marginTop: 4,
     width: 72,
     height: 8,
     borderRadius: 4,
@@ -103,5 +106,6 @@ const styles = StyleSheet.create({
     pointerEvents: 'none',
   },
   loadFill: { height: 8, borderRadius: 4, backgroundColor: colors.gold },
+  loadWood: { backgroundColor: '#B9793F' },
   loadFull: { backgroundColor: colors.coral },
 });

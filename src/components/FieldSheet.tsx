@@ -52,9 +52,11 @@ export function FieldSheet({ target, onClose }: Props) {
   const carryingWood = useKidsStore((s) => s.carryingWood);
   const carryingCoins = useKidsStore((s) => s.carryingCoins);
   const buildingFund = useKidsStore((s) => s.buildingFund);
+  const revealedMines = useKidsStore((s) => s.revealedMines);
+  const outposts = useKidsStore((s) => s.outposts);
   const plan = isBuildSite(target)
     ? buildPlan(
-        { buildingLevels, towerLevels, fortLevel, resources, carryingWood, carryingCoins, buildingFund, levelsSeen },
+        { buildingLevels, towerLevels, fortLevel, resources, carryingWood, carryingCoins, buildingFund, levelsSeen, revealedMines, outposts },
         target
       )
     : null;
@@ -114,7 +116,7 @@ export function FieldSheet({ target, onClose }: Props) {
     sentence = 'Stand on the square in front to empty your back. Every square in the camp fills from here and from your back.';
   } else if (target === 'mine') {
     title = 'Gold Mine';
-    sentence = 'Chop the pines hiding this vein, then walk in to gather coins.';
+    sentence = 'Walk up to it and stand still to dig for coins. Then carry them to the Storage Hall.';
   } else if (target === 'flag') {
     const chapter = currentLevel({ levelsSeen });
     const open = QUESTS.filter((q) => mapReached({ levelsSeen }) >= q.fromMap && !q.onField && !questsDone.includes(q.id));

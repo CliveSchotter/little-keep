@@ -60,7 +60,8 @@ export const PLOTS = {
   inn: { x: 32.4, y: 41.6, w: 6.4 },
 } as const;
 
-export const FLAG = { x: 54.2, y: 66 };
+/** The quest flag: inside the walls on every map, on the grass beside the hut. Clear of the start, every square and the friends. */
+export const FLAG = { x: 44.2, y: 45.9 };
 
 /** The corners of the first camp. Later maps have theirs further out, see `townOf`. */
 export const TOWER_SLOTS = [
@@ -143,19 +144,48 @@ const FOREST_TREES: TreeDef[] = FOREST_LAYOUT.flatMap((tile, ti) =>
 );
 
 /** Trees stacked on the gold vein — chop them to uncover the mine. */
-export function mineCover(at: { x: number; y: number }): TreeDef[] {
+export function mineCover(at: { x: number; y: number }, name = 'n'): TreeDef[] {
   const tree = (id: string, dx: number, dy: number, wood: number) => {
     const p = { x: at.x + dx / MAP, y: at.y + dy / MAP };
     const t = tileOf(p.x, p.y);
     return { id, ...p, wood, tile: cellKey(t.c, t.r) };
   };
-  return [tree('cover-n0', 0, -4, 4), tree('cover-n1', 6, 2, 3), tree('cover-n2', -5, 3, 4)];
+  return [tree(`cover-${name}0`, 0, -4, 4), tree(`cover-${name}1`, 6, 2, 3), tree(`cover-${name}2`, -5, 3, 4)];
 }
 
 const FIRST_MINE = localToWorld(1, 0, 0.5, 0.44);
 
+/**
+ * The gold mine just outside the south gate. The south wall never moves, so it is in the same place on every map,
+ * and once it is found it stays found, like the rest of the camp.
+ */
+export const CAMP_MINE_ID = 'gold-camp';
+const CAMP_MINE_AT = { x: 60, y: 76.3 };
+const CAMP_MINE_COVER = mineCover(CAMP_MINE_AT, 'c');
+export const CAMP_MINE: MineDef = {
+  id: CAMP_MINE_ID,
+  ...CAMP_MINE_AT,
+  coins: 3,
+  tile: cellKey(1, 2),
+  cover: CAMP_MINE_COVER.map((t) => t.id),
+};
+
+/** Where the watch towers at the camp's mine stand, one on each side of it. */
+export const OUTPOST_SLOTS = [
+  { i: 4, x: 54.2, y: 76.3 },
+  { i: 5, x: 65.8, y: 76.3 },
+];
+export const OUTPOST_COST = { wood: 9, coins: 9 };
+/** What each of those towers adds to every dig at that mine. */
+export const OUTPOST_COINS = 2;
+
+/** Coins one dig pays. */
+export function digCoins(mine: MineDef, outposts: boolean[]): number {
+  return mine.coins + (mine.id === CAMP_MINE_ID ? OUTPOST_COINS * outposts.filter(Boolean).length : 0);
+}
+
 /** The big pines. `FOREST` adds the smaller ones around them; every pine there can be chopped. */
-export const TREES: TreeDef[] = [...FOREST_TREES, ...mineCover(FIRST_MINE)];
+export const TREES: TreeDef[] = [...FOREST_TREES, ...mineCover(FIRST_MINE), ...CAMP_MINE_COVER];
 
 /** The gold vein of map 1, hidden under the north-woods cluster. Other maps have theirs elsewhere, see `forestOf`. */
 export const MINES: MineDef[] = [
@@ -166,6 +196,7 @@ export const MINES: MineDef[] = [
     tile: cellKey(1, 0),
     cover: ['cover-n0', 'cover-n1', 'cover-n2'],
   },
+  CAMP_MINE,
 ];
 
 export function mineIsOpen(mine: MineDef, chopped: Record<string, boolean> | string[]) {
@@ -196,8 +227,27 @@ export const CHOP_REACH = 5.2;
 /** A small pine is only cut on the walk when its trunk is this close to the path. */
 export const PATH_REACH = 1.6;
 export const HUT_REACH = 7;
-/** Total wood + coins that can sit on your back before you must empty it at the Storage Hall. */
+/** How much wood, and how many coins, fit on your back before you must go to the Storage Hall. Each has its own pile, and full piles are the same height. */
 export const CARRY_MAX = 20;
+
+export type Load = { carryingWood: number; carryingCoins: number };
+
+/** Room left on each pile. */
+export function carryRoom(s: Load) {
+  return { wood: Math.max(0, CARRY_MAX - s.carryingWood), coins: Math.max(0, CARRY_MAX - s.carryingCoins) };
+}
+
+/** 0 to 1, how much of everything the hero can carry is on their back. Two full piles weigh what one full back did. */
+export function carryLoad(s: Load): number {
+  return Math.min(1, (s.carryingWood + s.carryingCoins) / (CARRY_MAX * 2));
+}
+
+/** What to say when a pile is full, or null while both have room. */
+export function fullText(s: Load): string | null {
+  const { wood, coins } = carryRoom(s);
+  if (wood && coins) return null;
+  return `${!wood && !coins ? 'Both your piles are' : wood ? 'Your coin pile is' : 'Your wood pile is'} full.`;
+}
 export const PICK_REACH = 3.4;
 export const MAGNET_REACH = 6.5;
 export const STACK_MS = 140;

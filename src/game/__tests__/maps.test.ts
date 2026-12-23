@@ -2,7 +2,7 @@ import { LEVELS } from '../../data/campaign';
 import { forestOf, inCampClearing } from '../forest';
 import { onSpotPad } from '../spots';
 import { townOf } from '../town';
-import { CHOP_REACH, distPct, mineIsOpen } from '../world';
+import { CAMP_MINE, CHOP_REACH, OUTPOST_SLOTS, distPct, mineIsOpen } from '../world';
 
 describe.each(LEVELS.map((l) => [l.n, l] as const))('the woods of map %i', (n, level) => {
   const woods = forestOf(n);
@@ -15,10 +15,21 @@ describe.each(LEVELS.map((l) => [l.n, l] as const))('the woods of map %i', (n, l
   });
 
   it('hide the gold under trees that are really there', () => {
-    expect(woods.mines).toHaveLength(1);
+    expect(woods.mines).toHaveLength(2);
     expect(woods.mines[0]).toMatchObject(mine.x === 50 && n === 1 ? { id: 'gold-n' } : mine);
-    expect(woods.mines[0].cover.every((id) => woods.byId.has(id))).toBe(true);
-    expect(mineIsOpen(woods.mines[0], woods.mines[0].cover)).toBe(true);
+    expect(woods.mines[1]).toEqual(CAMP_MINE);
+    for (const m of woods.mines) {
+      expect(m.cover.every((id) => woods.byId.has(id))).toBe(true);
+      expect(mineIsOpen(m, m.cover)).toBe(true);
+    }
+  });
+
+  it('leave room for the watch towers at the mine by the camp', () => {
+    for (const at of OUTPOST_SLOTS) {
+      expect(woods.pines.filter((p) => distPct(p.x, p.y, at.x, at.y) < 2)).toEqual([]);
+      for (const t of trail) expect(distPct(t.x, t.y, at.x, at.y)).toBeGreaterThan(3);
+      if (spot?.pad) expect(onSpotPad(at, spot)).toBe(false);
+    }
   });
 
   it('leave the trail and the square of the place open', () => {

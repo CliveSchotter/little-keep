@@ -6,7 +6,7 @@ import { Shell } from '../../src/components/Shell';
 import { Toast } from '../../src/components/Toast';
 import { TopBar } from '../../src/components/TopBar';
 import { BUILDINGS } from '../../src/data/catalog';
-import { CAMP_SITES, TOWER_SITES, buildPlan, towerIndex } from '../../src/game/build';
+import { CAMP_SITES, OUTPOST_SITES, TOWER_SITES, buildPlan, outpostIndex, towerIndex } from '../../src/game/build';
 import { useKidsStore } from '../../src/store/kidsStore';
 import { colors, fonts } from '../../src/theme/theme';
 
@@ -18,6 +18,9 @@ export default function BuildScreen() {
   const built = towers.filter((t) => t.level > 0).length;
   // One card for all four corners: it always offers the one furthest behind.
   const tower = [...towers].sort((a, b) => a.level - b.level)[0];
+  // One card for both towers at the gold mine, once it is found.
+  const posts = OUTPOST_SITES.map((site) => buildPlan(state, site)).filter((p) => p.status !== 'locked');
+  const post = posts.find((p) => p.level === 0) ?? posts[0];
   const [castle, ...rest] = CAMP_SITES.map((site) => buildPlan(state, site));
 
   return (
@@ -30,13 +33,15 @@ export default function BuildScreen() {
         <Text style={styles.sub}>
           Chop pines for wood and shoo trolls for coins. Then stand on a square in your camp and it fills up.
         </Text>
-        {[castle, tower, ...rest].map((plan) => {
+        {[castle, tower, ...(post ? [post] : []), ...rest].map((plan) => {
           const corner = towerIndex(plan.site) >= 0;
           const def = BUILDINGS.find((b) => b.id === (corner ? 'lookout' : plan.site));
           return (
             <Bubble key={corner ? 'tower' : plan.site}>
               <Text style={styles.name}>{corner ? `${plan.name}s · ${built} of 4 built` : plan.name}</Text>
-              <Text style={styles.blurb}>{def?.blurb}</Text>
+              <Text style={styles.blurb}>
+                {outpostIndex(plan.site) >= 0 ? 'Two towers can stand beside the gold mine. They keep trolls away and help you dig up more coins.' : def?.blurb}
+              </Text>
               <BuildPanel plan={plan} />
             </Bubble>
           );

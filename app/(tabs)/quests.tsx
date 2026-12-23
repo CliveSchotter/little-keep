@@ -54,7 +54,7 @@ export default function QuestsScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={styles.title}>Quests</Text>
         <Text style={styles.sub}>
-          Party power {power}. Shoo trolls and ogres — never slay them. The gate flag on Home opens the next adventure too.
+          Party power {power}. Shoo trolls and ogres — never slay them. The red flag on Home opens the next adventure too.
         </Text>
 
         {available.map((q) => {

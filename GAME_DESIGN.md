@@ -35,8 +35,8 @@ You are the young ruler of **Dragonhold**. Grow the castle, gather food and wood
 A **3×3** overworld (9 tiles). Center tile is **camp**. The eight around it are tall **pine forest**. Feel is Command & Conquer / Dune for mixed-age: start tiny, harvest, expand, hold the line.
 
 1. **Camp** — a small hut and a big Storage Hall, and four **squares** at the corners.  
-2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Wood stays **on you**. Outer tiles hide **gold mines** that pour coins faster than hordes.  
-3. **Horde** — shoo trolls and they **turn into coins on the grass**. Walk over them. Wood and coins **stack on your back** like a chimney; when the pile is full you must empty it before picking more.  
+2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Wood stays **on you**. Two **gold mines** lie hidden under pines that sparkle: one just south of the camp and one far out. See "The gold mine by the camp".  
+3. **Horde** — shoo trolls and they **turn into coins on the grass**. Walk over them. Wood and coins **stack on your back** in two piles, up to 20 each (`CARRY_MAX`), and full piles are the same height. A full wood pile doesn't stop you picking up coins, or the other way round. Two full piles slow the hero as much as one full back used to.  
 4. **Store and build** — the **Storage Hall** in the middle of the camp holds your wood and coins. Stand on the square in front of it and your back empties. Every plot and every building that can grow has its own **square showing what it still needs**. Stand on it and it fills, from your back first and then from the hall. Leave early and what went in stays in. When it is full the building goes up. One stop pays for one level: step off and on again for the next. Walking across a square takes nothing.  
 5. **Keep rank** — find and plant **all four towers**, then the wood wall comes up, then the hut can grow. After the hut grows, the towers can be upgraded again. After hut 2 the workshop pad opens; after hut 3 a mill pad opens **inside the west wall**. Camp buildings sit inside the ring so hordes must break a wall first.  
 6. **Towers** — each gold square is a security tower. Rank them one at a time up to the hut’s current level. When all four match, the wall ranks wood → stone → brick → cement. An archer stands on top of every tower, a new one for each rank (ranger, knight, rogue, elf with a magic bow): on watch, then aiming and shooting when a troll comes near. The towers take turns to shoot. A broken tower has no archer until it is repaired.  
@@ -203,7 +203,7 @@ The camp, the party and the stores go along from map to map. The woods around th
 
 Daniel asked for this on 2026-12-23. Which buildings, what they do and how far the walls move are first choices, easy to change.
 
-- `townOf` in `src/game/town.ts` says where the walls stand on each map. They move out to the west on map 2, the east on map 3 and the north on map 4. The south side stays, with the gate and the flag. The first camp in the middle never changes, so nothing gets crowded: new buildings stand in yards off the edge of the screen, and the view follows the hero there.
+- `townOf` in `src/game/town.ts` says where the walls stand on each map. They move out to the west on map 2, the east on map 3 and the north on map 4. The south side stays, with the gate. The quest flag stands beside the hut on every map (`FLAG`). The first camp in the middle never changes, so nothing gets crowded: new buildings stand in yards off the edge of the screen, and the view follows the hero there.
 - Each new building opens on its map (`fromMap` in `src/data/catalog.ts`), and its square is marked out one map early. None of them is needed to win a map. What they do is in `src/game/perks.ts` and in `produces`.
 
 | map | new | per level (up to 3) |
@@ -314,3 +314,10 @@ Home becomes the field. Do not invent a second economy.
 ## Home screen space
 
 The map gets the room. The header is one row, and the level goals and what to build next share one strip that rolls up (`GuideStrip`, saved as `goalsRolledUp`). Only recruited heroes have a portrait on the map, and the Camp button shows only away from the camp. Labels, squares and controls should not overlap on a phone 390 px wide or more.
+
+## The gold mine by the camp
+
+- `CAMP_MINE` in `src/game/world.ts` lies outside the south gate, under three pines that sparkle. The south wall never moves, so the mine is in the same place on every map. Once found it stays found.
+- A dig there pays 3 coins, against 10 for the far mine, because it is so close to the Storage Hall. The hero's coin pile still has to be emptied.
+- Two **mine towers** can be built beside it (`OUTPOST_SLOTS`, 9 wood and 9 coins each). Each one shoots trolls and adds 2 coins to every dig. They are built once, take the camp wall's material by themselves, and move on with the camp. Trolls don't attack them.
+- The far mine changes place on every map, and is the one map 7 asks for (`farGoldFound`).

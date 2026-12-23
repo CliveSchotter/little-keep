@@ -13,7 +13,7 @@ export type Town = {
 const CAMP_RING: Ring = { l: TOWER_SLOTS[0].x, r: TOWER_SLOTS[1].x, t: TOWER_SLOTS[0].y, b: TOWER_SLOTS[2].y };
 
 /**
- * How far the wall reaches from each map on. The south side stays, with the gate and the flag.
+ * How far the wall reaches from each map on. The south side stays, with the gate.
  * The yards inside are drawn clear of trees by scripts/build-ground.py (`--town`), so keep the two in step.
  */
 const GROWTH: { from: number; ring: Partial<Ring> }[] = [
