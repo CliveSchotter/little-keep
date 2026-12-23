@@ -497,7 +497,7 @@ export function KeepField() {
   };
 
   const revealed = revealedCells.length ? revealedCells : startRevealed();
-  const revealedSet = useMemo(() => new Set([...revealed, ...town.tiles]), [revealed, town]);
+  const revealedSet = useMemo(() => new Set([...revealed, ...townOf(currentLevel({ levelsSeen }).n).tiles]), [revealed, levelsSeen]);
 
   useEffect(() => {
     const stale = revealedCells.some((k) => {

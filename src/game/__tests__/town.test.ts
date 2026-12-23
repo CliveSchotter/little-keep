@@ -4,10 +4,11 @@ import { CAMP_SITES, TOWN_SITES, buildPlan, newOnMap, nextBuild, onMap, type Bui
 import { clampToWalls } from '../combat';
 import { collectYield } from '../economy';
 import { padFor, siteAt } from '../pads';
-import { pace, withBonus, woodHeals } from '../perks';
+import { pace, towerExtra, withBonus, woodHeals } from '../perks';
 import { levelGoals, type ProgressSnap } from '../progress';
 import { errandOf, type QuestSnap } from '../quests';
 import { inRing, ringArea, townOf } from '../town';
+import { towerTarget } from '../towers';
 import { COURT_PADS, FLAG, PLOTS } from '../world';
 
 const snap = (over: Partial<BuildSnap> = {}): BuildSnap => ({
@@ -69,6 +70,15 @@ describe('the growing town', () => {
     expect(clampToWalls(50, 24, 50, 26, walls, 1, ring)).toMatchObject({ y: ring.t - 0.6, hit: { kind: 'wall', i: 0 } });
     expect(clampToWalls(27, 50, 28, 50, walls, 1, ring)).toMatchObject({ x: ring.l - 0.6, hit: { kind: 'wall', i: 1 } });
     expect(siteAt('tower-3', townOf(4))).toMatchObject({ x: ring.r, y: ring.b });
+  });
+
+  it('lets towers cover the longer walls as well as the first ones', () => {
+    const troll = (y: number) => ({ id: 'a', x: 0, y, hp: 3, max: 3, coins: 8, nextBash: 0 });
+    for (const n of [1, 2, 4, 10]) {
+      const { ring, slots } = townOf(n);
+      const at = { ...troll(ring.t), x: (ring.l + ring.r) / 2 };
+      expect(towerTarget(slots[0], 2, 46, [at], towerExtra(ring, NOTHING_BUILT))).toBe(at);
+    }
   });
 
   it('gives each building something to do', () => {

@@ -199,6 +199,28 @@ The camp, the party and the stores go along from map to map. The woods around th
 - Friends, quests, the workshop and hut levels wait for their map (`fromMap`, `HUT_FROM`), so nobody finishes a map before reaching it. After map 10 the camp stays open to play in, and Nana can join.
 - The goal's trees can be chopped with a full back, or a player with a full back would be stuck.
 
+### The town grows from map to map
+
+Daniel asked for this on 2026-12-23. Which buildings, what they do and how far the walls move are first choices, easy to change.
+
+- `townOf` in `src/game/town.ts` says where the walls stand on each map. They move out to the west on map 2, the east on map 3 and the north on map 4. The south side stays, with the gate and the flag. The first camp in the middle never changes, so nothing gets crowded: new buildings stand in yards off the edge of the screen, and the view follows the hero there.
+- Each new building opens on its map (`fromMap` in `src/data/catalog.ts`), and its square is marked out one map early. None of them is needed to win a map. What they do is in `src/game/perks.ts` and in `produces`.
+
+| map | new | per level (up to 3) |
+|-----|-----|---------------------|
+| 2 | Bakery | 5 more food from the farm |
+| 3 | Cottages | 1 coin from the farm |
+| 4 | Stonecutter | each piece of wood mends 5 more health |
+| 5 | Workshop | builds cost less |
+| 6 | Stable | heroes walk 8% faster |
+| 7 | Fairy Fountain | 25% more XP |
+| 8 | Archery Range | towers shoot farther |
+| 9 | Mill (hut 3) | 3 more food from the farm |
+| 10 | Inn | 3 more food and 1 coin from the farm |
+
+- The valley turns from green (map 1) to gold (2, 3), autumn (4 to 6), frost (7, 8) and snow (9, 10): `season` in `src/data/campaign.ts`. Ground: `scripts/build-ground.py --season --town`. Pines: `scripts/build-seasons.py`. If the walls move, redraw the ground with a clearing to match.
+- When all a map still needs is a quest or a friend, the strip and the gold arrow lead there (`errandOf` in `src/game/quests.ts`) and not to the next building.
+
 ### Not on the field this sprint
 
 - Home’s current dashboard: hero title, power/goals line, **Collect Supplies** button, **Star Goals** checklist, “Last:” hint.  

@@ -51,9 +51,10 @@ export function inRing(ring: Ring, p: { x: number; y: number }): boolean {
   return p.x >= ring.l && p.x <= ring.r && p.y >= ring.t && p.y <= ring.b;
 }
 
-/** How much further out the wall is than around the first camp, on the side that grew most. */
-export function ringGrowth(ring: Ring): number {
-  return Math.max(CAMP_RING.l - ring.l, ring.r - CAMP_RING.r, CAMP_RING.t - ring.t);
+/** How much further the middle of the longest wall is from its corners than around the first camp. */
+export function wallGrowth(ring: Ring): number {
+  const half = (r: Ring) => Math.max(r.r - r.l, r.b - r.t) / 2;
+  return half(ring) - half(CAMP_RING);
 }
 
 /** Room inside the walls, to tell whether they move out on a map. */
