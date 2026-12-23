@@ -5,8 +5,12 @@ let player: AudioPlayer | null = null;
 /** Clips are part of the app here, so there is nothing to fetch. The browser version loads them. */
 export function getClipsReady(_clips: number[]) {}
 
-/** Only a browser has to be woken by a touch before it speaks by itself. */
+/** Only a browser has to be woken by a tap before it speaks by itself. */
 export function wakeClipsOnTouch() {}
+export function wakeClips() {}
+export function clipsAwake() {
+  return true;
+}
 
 /** Plays a clip from its start, and stops the one before it. */
 export function playClip(clip: number) {

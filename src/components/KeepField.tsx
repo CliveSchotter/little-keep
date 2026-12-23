@@ -11,6 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { wakeClips } from '../audio/clip';
 import type { SpotDef } from '../data/campaign';
 import { HEROES } from '../data/catalog';
 import type { BuildingId, HeroId } from '../data/types';
@@ -1265,6 +1266,7 @@ export function KeepField() {
     }
     // Tapping the dragon stone tells how it came up again.
     if (stoneUp && hitPct(px, py, STONE.x, STONE.y - STONE.h / 2, stonePx, world.w, world.h)) {
+      wakeClips();
       playScene('stone');
       return;
     }

@@ -2,12 +2,13 @@ import { router } from 'expo-router';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, type ImageSourcePropType, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getClipsReady, playClip, stopClip, wakeClipsOnTouch } from '../audio/clip';
+import { clipsAwake, getClipsReady, playClip, stopClip, wakeClips, wakeClipsOnTouch } from '../audio/clip';
 import { SCENE_LEAD, STONE_VOICE } from '../data/quillVoice';
 import lines from '../data/sceneLines.json';
 import { STONE, STONE_SCENE as T, sceneDue } from '../game/scenes';
 import { useKidsStore, useProgress } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
+import { BigButton } from './BigButton';
 
 /** Drawn by scripts/dragon-stone: under its moss, bare, and with the flame and the letters alight. */
 const MOSSY = require('../../assets/game/story/stone-moss.webp') as ImageSourcePropType;
@@ -367,6 +368,8 @@ export function StoneSceneCover() {
   const [curtain] = useState(() => new Animated.Value(0));
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const closing = useRef(false);
+  /** The browser would keep Old Quill silent, so the scene waits for a tap. */
+  const [held, setHeld] = useState(false);
 
   useEffect(() => {
     getClipsReady(STONE_VOICE);
@@ -390,6 +393,10 @@ export function StoneSceneCover() {
     closing.current = false;
     router.navigate('/home');
     clock.setValue(0);
+    if (useKidsStore.getState().sound && !clipsAwake()) {
+      setHeld(true);
+      return;
+    }
     curtain.setValue(1);
     Animated.timing(curtain, {
       toValue: 0,
@@ -404,7 +411,15 @@ export function StoneSceneCover() {
     });
     run.start(({ finished }) => finished && useKidsStore.getState().endScene());
     timers.current = [T.line1[0], T.line2[0]].map((at, i) =>
-      setTimeout(() => useKidsStore.getState().sound && playClip(STONE_VOICE[i]), (at - SCENE_LEAD) * 1000)
+      setTimeout(
+        () => {
+          if (!useKidsStore.getState().sound) return;
+          // The browser took back its yes, so begin again behind the button.
+          if (i === 0 && !clipsAwake()) setHeld(true);
+          else playClip(STONE_VOICE[i]);
+        },
+        (at - SCENE_LEAD) * 1000
+      )
     );
     return () => {
       run.stop();
@@ -412,9 +427,23 @@ export function StoneSceneCover() {
       stopClip();
       clock.setValue(0);
     };
-  }, [scene, curtain]);
+  }, [scene, curtain, held]);
 
   if (scene !== 'stone') return null;
+
+  if (held) {
+    return (
+      <View style={[styles.cover, styles.wait]} accessibilityViewIsModal>
+        <BigButton
+          label="▶ Watch the scene"
+          onPress={() => {
+            wakeClips();
+            setHeld(false);
+          }}
+        />
+      </View>
+    );
+  }
 
   /** A tap skips: a quick curtain, and the story card or the game is behind it. */
   const skip = () => {
@@ -565,6 +594,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1E3B8',
   },
   cover: { ...StyleSheet.absoluteFill, zIndex: 70, overflow: 'hidden' },
+  wait: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(13, 21, 18, 0.6)' },
   dusk: { backgroundColor: '#3B2C66', pointerEvents: 'none' },
   black: { backgroundColor: '#0D1512', pointerEvents: 'none' },
   bar: { position: 'absolute', left: 0, right: 0, backgroundColor: '#0D1512' },

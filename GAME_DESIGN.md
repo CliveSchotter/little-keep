@@ -238,7 +238,7 @@ A map can end on a scene that is watched on the field itself, before its story c
 - **Where things are**: `src/game/scenes.ts` has which map ends on which scene, where the stone stands and the time of each beat. `src/components/StoneScene.tsx` has one clock that the field's camera, the stone and the cover (bars, words, name, skip) all read, so they can't drift apart. `KeepField` holds still and hides its buttons, squares and name tags while `scene` is set in the store.
 - **The save** keeps nothing of it: `scene` and `sceneSeenAt` start empty on every load, so a scene whose card was not closed plays again.
 - **The pictures** (`assets/game/story/stone-*.webp`) are made by the two scripts in `scripts/dragon-stone`.
-- A browser on an iPhone only lets a sound start by itself after a touch has started one, so the first touch of a session starts the audio element on silence (`wakeClipsOnTouch`).
+- A browser on an iPhone only lets a sound start by itself after a tap has started one. Touches start the audio element on silence until one is accepted (`wakeClipsOnTouch`; a drag on the joystick is not). If none has been when the scene should start, as after opening it by its link, the scene waits behind a "Watch the scene" button. With the voice off it doesn't wait.
 
 ### The town grows from map to map
 

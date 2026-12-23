@@ -17,8 +17,12 @@ export async function getClipsReady(clips: number[]) {
   }
 }
 
-/** A hundredth of a second of silence. */
-const HUSH = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+/** A tenth of a second of silence, as an mp3 like the clips. */
+const HUSH =
+  'data:audio/mpeg;base64,//tQxAADwAABpAAAACAAADSAAAAETEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7UsRdg8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tSxKGDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+1LEoYPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7UsShg8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
+
+/** A tap has started the element, so it may start by itself from now on. */
+let awake = false;
 
 function element() {
   if (!audio) {
@@ -28,28 +32,52 @@ function element() {
   return audio;
 }
 
-/**
- * For a clip that can't start in a tap, such as a line in a scene: the next touch anywhere starts the element on silence,
- * and from then on iPhone browsers let it speak by itself.
- */
-export function wakeClipsOnTouch() {
-  if (audio) return;
-  const wake = () => {
-    for (const kind of ['touchend', 'click'] as const) document.removeEventListener(kind, wake, true);
-    if (audio) return;
-    const el = element();
-    el.src = HUSH;
-    el.play().catch(() => undefined);
-  };
-  for (const kind of ['touchend', 'click'] as const) document.addEventListener(kind, wake, true);
+function start(src: string) {
+  const el = element();
+  el.src = src;
+  el.play().then(
+    () => {
+      awake = true;
+    },
+    (why: DOMException) => {
+      // Refused without a tap, or stopped before it began. The words are on the screen either way.
+      if (why.name === 'NotAllowedError') awake = false;
+    }
+  );
 }
 
-/** Plays a clip from its start, and stops the one before it. Call it during a tap, or after wakeClipsOnTouch. */
+/** False while the browser would keep a clip silent that starts without a tap. */
+export function clipsAwake() {
+  return awake;
+}
+
+/** Starts the element on silence, so clips can start by themselves later. Only works during a tap. */
+export function wakeClips() {
+  if (awake) return;
+  start(HUSH);
+  // The answer comes a moment later, and what the tap opens asks at once. A refusal still sets it back.
+  awake = true;
+}
+
+let listening = false;
+
+/**
+ * For a clip that can't start in a tap, such as a line in a scene: touches anywhere wake the clips. It goes on listening,
+ * because a drag doesn't count as a tap, and the first touch of a game is often on the joystick.
+ */
+export function wakeClipsOnTouch() {
+  if (listening) return;
+  listening = true;
+  for (const kind of ['touchend', 'click'] as const) {
+    document.addEventListener(kind, () => !awake && !playing() && start(HUSH), true);
+  }
+}
+
+const playing = () => Boolean(audio && !audio.paused);
+
+/** Plays a clip from its start, and stops the one before it. Call it during a tap, or once clipsAwake. */
 export function playClip(clip: number) {
-  const audio = element();
-  audio.src = ready.get(clip) ?? Asset.fromModule(clip).uri;
-  // Refused without a tap, or stopped before it began. The words are on the card either way.
-  audio.play().catch(() => undefined);
+  start(ready.get(clip) ?? Asset.fromModule(clip).uri);
 }
 
 export function stopClip() {
