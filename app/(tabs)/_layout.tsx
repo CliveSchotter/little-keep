@@ -1,7 +1,9 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
+import { useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LevelComplete } from '../../src/components/LevelComplete';
 import { LevelUpBanner } from '../../src/components/LevelUpBanner';
+import { useKidsStore } from '../../src/store/kidsStore';
 import { colors, fonts } from '../../src/theme/theme';
 
 const TINT = {
@@ -26,6 +28,12 @@ function TabMark({ tone, focused }: { tone: keyof typeof TINT; focused: boolean 
 }
 
 export default function TabsLayout() {
+  const started = useKidsStore((s) => s.started);
+  const loaded = useSyncExternalStore(useKidsStore.persist.onFinishHydration, useKidsStore.persist.hasHydrated, () => false);
+
+  // A bookmark or an open page can land here with no game started. No story card opens then, so the field would stay frozen.
+  if (loaded && !started) return <Redirect href="/" />;
+
   return (
     <View style={styles.root}>
       <Tabs

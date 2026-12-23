@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
-import { colors } from '../theme/theme';
+import { colors, HOLD_STILL } from '../theme/theme';
 
 const SIZE = 128;
 const KNOB = 52;
@@ -20,6 +20,8 @@ export function Joystick({ onVector }: Props) {
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
+        // Keep the stick once a thumb is on it, whatever else the browser would like to do with the touch.
+        onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
           setKnob({ x: 0, y: 0 });
         },
@@ -44,7 +46,7 @@ export function Joystick({ onVector }: Props) {
   );
 
   return (
-    <View style={styles.base} {...pan.panHandlers}>
+    <View style={[styles.base, HOLD_STILL]} {...pan.panHandlers}>
       <View
         style={[
           styles.knob,
