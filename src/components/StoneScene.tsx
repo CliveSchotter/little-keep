@@ -53,17 +53,19 @@ const DUSK_ZOOM = 1.9;
 /**
  * Moves the whole field for the scene. `stone` is the middle of the stone and `gate` the south gate as the field shows
  * them before the scene, and `pivot` the middle of the world, all in px of the field's box.
- * The view closes in on the stone, comes back, and ends close to the gate at dusk.
+ * `camp` is the hut and Old Quill. The view closes in on the stone, comes back to the camp, and ends close to the gate at dusk.
  */
 export function stoneShot(
   stone: { x: number; y: number },
   gate: { x: number; y: number },
+  camp: { x: number; y: number },
   stonePx: number,
   box: { width: number; height: number },
   pivot: { x: number; y: number }
 ) {
   const close = Math.min(4.2, (box.width * CLOSE_FILL) / Math.max(1, stonePx));
   const near = { x: box.width / 2, y: box.height * 0.4 };
+  const mid = { x: box.width / 2, y: box.height * 0.46 };
   const gateAt = { x: box.width / 2, y: box.height * 0.5 };
   // Each shot: when, how big, and which point of the field is shown where on the screen.
   const shots: { at: number; zoom: number; look: { x: number; y: number }; put: { x: number; y: number } }[] = [
@@ -72,8 +74,8 @@ export function stoneShot(
     { at: T.close[0], zoom: 1.5, look: stone, put: stone },
     { at: T.close[1], zoom: close, look: stone, put: near },
     { at: T.wide[0], zoom: close * 1.06, look: stone, put: near },
-    { at: T.wide[1], zoom: 1, look: stone, put: stone },
-    { at: T.dusk - 0.01, zoom: 1, look: stone, put: stone },
+    { at: T.wide[1], zoom: 1, look: camp, put: mid },
+    { at: T.dusk - 0.01, zoom: 1, look: camp, put: mid },
     { at: T.dusk, zoom: DUSK_ZOOM, look: gate, put: gateAt },
     { at: T.end, zoom: DUSK_ZOOM * 1.08, look: gate, put: gateAt },
   ];

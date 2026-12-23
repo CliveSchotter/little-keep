@@ -1,10 +1,10 @@
 import { LEVELS } from '../../data/campaign';
-import { ALL_SITES, HALL_PAD, padFor } from '../pads';
+import { ALL_SITES, HALL_PAD, onPad, padFor, siteAt } from '../pads';
 import { inRing, townOf } from '../town';
 import { forestOf } from '../forest';
 import { currentLevel, storyWaits } from '../progress';
-import { SCENE_AFTER, STONE, STONE_SCENE, sceneDue, stoneStands, type SceneState } from '../scenes';
-import { COURT_PADS, FLAG, HOME, PAD_SIZE } from '../world';
+import { SCENE_AFTER, STONE, STONE_SCENE, STONE_STAND, sceneDue, stoneStands, type SceneState } from '../scenes';
+import { CORNER_SIZE, COURT_PADS, FLAG, HOME, PAD_SIZE, PLOTS, PLOT_SIZE } from '../world';
 import lines from '../../data/sceneLines.json';
 import { useKidsStore } from '../../store/kidsStore';
 
@@ -110,26 +110,75 @@ describe('the dragon stone scene', () => {
 });
 
 describe('where the dragon stone stands', () => {
-  /** The foot of the stone, which is what the hero has to walk round. */
-  const foot = { x: STONE.x, y: STONE.y - 0.6, half: STONE.w / 2 };
-  const clear = (p: { x: number; y: number }, half: number) => Math.abs(p.x - foot.x) >= foot.half + half || Math.abs(p.y - foot.y) >= 0.6 + half;
+  type Box = { l: number; r: number; t: number; b: number };
+  const around = (p: { x: number; y: number }, w: number, h = w): Box => ({ l: p.x - w / 2, r: p.x + w / 2, t: p.y - h / 2, b: p.y + h / 2 });
+  const apart = (a: Box, b: Box) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
+  /** The whole picture, with the shadow under its foot. */
+  const stone: Box = { l: STONE.x - STONE.w / 2, r: STONE.x + STONE.w / 2, t: STONE.y - STONE.h, b: STONE.y + 0.4 };
+  const maps = LEVELS.filter((l) => l.n >= 4);
+  /** Every town there can be on a map: without and with the mine yard. */
+  const towns = (n: number) => [townOf(n), townOf(n, [0])];
 
-  it('is off the hero’s starting place and the quest flag', () => {
-    expect(clear(HOME, 0.8)).toBe(true);
-    expect(clear(FLAG, FLAG.w / 2)).toBe(true);
+  /**
+   * The dirt tracks painted on the ground (scripts/build-ground.py), measured on the picture, in % of the world.
+   * Half the maps show the ground mirrored, so each track is here both ways round.
+   */
+  const TRACKS: Box[] = [
+    { l: 37, r: 59, t: 34.5, b: 38.5 },
+    { l: 44, r: 48.5, t: 34.5, b: 64 },
+    { l: 40, r: 64, t: 46, b: 50.5 },
+    { l: 46, r: 58, t: 48, b: 57 },
+    { l: 40, r: 64, t: 56, b: 60.5 },
+    { l: 45, r: 55, t: 57, b: 68 },
+  ].flatMap((box) => [box, { ...box, l: 100 - box.r, r: 100 - box.l }]);
+
+  it('is off every plot, built or empty, and every square, on every map from 4 on', () => {
+    for (const { n } of maps) {
+      for (const town of towns(n)) {
+        for (const site of ALL_SITES) {
+          const camp = PLOTS[site as keyof typeof PLOTS] as { w: number } | undefined;
+          const plot = around(siteAt(site, town), Math.max(camp?.w ?? 0, PLOT_SIZE, CORNER_SIZE));
+          expect({ n, site, apart: apart(stone, plot) }).toEqual({ n, site, apart: true });
+          for (const built of [0, 1, 2, 3]) {
+            const pad = padFor(site, built, town);
+            expect({ n, site, built, apart: apart(stone, around(pad, pad.size)) }).toEqual({ n, site, built, apart: true });
+          }
+        }
+      }
+    }
+    expect(apart(stone, around(HALL_PAD, HALL_PAD.size))).toBe(true);
+    for (const pad of COURT_PADS) expect(apart(stone, around(pad, PAD_SIZE))).toBe(true);
   });
 
-  it('is off every square a building is paid on, on every map from 4 on', () => {
-    for (const level of LEVELS.filter((l) => l.n >= 4)) {
-      const town = townOf(level.n);
-      const pads = [HALL_PAD, ...ALL_SITES.flatMap((s) => [1, 2, 3].map((built) => padFor(s, built, town)))];
-      for (const pad of pads) expect({ map: level.n, pad, clear: clear(pad, pad.size / 2) }).toEqual({ map: level.n, pad, clear: true });
-      expect(inRing(town.ring, { x: STONE.x, y: STONE.y })).toBe(true);
-      expect(inRing(town.ring, { x: STONE.x, y: STONE.y - STONE.h })).toBe(true);
+  it('is off Old Quill, the hero’s starting place and the gate, and inside the walls', () => {
+    expect(apart(stone, around(FLAG, FLAG.w, FLAG.h))).toBe(true);
+    expect(apart(stone, around(HOME, 3))).toBe(true);
+    for (const { n } of maps) {
+      for (const { ring } of towns(n)) {
+        expect(apart(stone, around({ x: 50, y: ring.b }, 12, 8))).toBe(true);
+        // Clear of the walls themselves, too.
+        for (const corner of [{ x: stone.l - 1.5, y: stone.t - 1.5 }, { x: stone.r + 1.5, y: stone.b + 1.5 }]) expect(inRing(ring, corner)).toBe(true);
+      }
     }
   });
 
-  it('leaves the friends’ squares of Blink and Nana free', () => {
-    for (const pad of COURT_PADS.filter((p) => p.id !== 'mira')) expect(clear(pad, PAD_SIZE / 2)).toBe(true);
+  it('is off every path: the camp’s dirt tracks, each map’s trail and its place in the woods', () => {
+    for (const track of TRACKS) expect({ track, apart: apart(stone, track) }).toEqual({ track, apart: true });
+    for (const { n, map } of maps) {
+      for (const p of map.trail) expect({ n, p, apart: apart(stone, around(p, 4.6)) }).toEqual({ n, p, apart: true });
+      if (map.spot) expect(apart(stone, around(map.spot, map.spot.w * 1.7))).toBe(true);
+    }
+  });
+
+  it('has room beside it for the hero to watch from, on no square', () => {
+    expect(STONE_STAND.y + 0.8).toBeGreaterThan(STONE.y);
+    expect(Math.hypot(STONE_STAND.x - STONE.x, STONE_STAND.y - STONE.y)).toBeLessThan(4);
+    for (const { n } of maps) {
+      for (const town of towns(n)) {
+        expect(inRing(town.ring, STONE_STAND)).toBe(true);
+        for (const site of ALL_SITES) for (const built of [0, 1, 2, 3]) expect({ n, site, built, on: onPad(STONE_STAND, padFor(site, built, town)) }).toEqual({ n, site, built, on: false });
+      }
+    }
+    expect(onPad(STONE_STAND, HALL_PAD)).toBe(false);
   });
 });

@@ -79,7 +79,7 @@ import {
   type MineDef,
 } from '../game/world';
 import { TOWER_GAP, TOWER_SHOT_MS, landArrow, nextTowerShot, roundTower, towerRange, towerTarget, type TowerShot } from '../game/towers';
-import { STONE, sceneDue, stoneStands } from '../game/scenes';
+import { CAMP_VIEW, STONE, STONE_STAND, sceneDue, stoneStands } from '../game/scenes';
 import { RUNE_DAZE_MS, gateOpen, gateways, nextWall, runesFlash, thornPrick, wallBash, wallLook, wallPoint, wallRuns, wallSides } from '../game/walls';
 import { useKidsStore, useProgress, type KidsState } from '../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../theme/theme';
@@ -611,10 +611,10 @@ export function KeepField() {
     if (hordeLevelN === chapter.n) waveRef.current = hordeWave;
   }, [hordeLevelN, hordeWave, chapter.n]);
 
-  // The stone scene is watched from the square, with the hero beside the stone and looking at it.
+  // The stone scene is watched with the hero beside the stone and looking at it.
   useEffect(() => {
     if (scene !== 'stone') return;
-    posRef.current = { ...HOME };
+    posRef.current = { ...STONE_STAND };
     stickRef.current = { x: 0, y: 0 };
     setSelected(null);
     setFace(-1);
@@ -1382,6 +1382,7 @@ export function KeepField() {
         ? stoneShot(
             { x: camXY.x + (world.w * STONE.x) / 100, y: camXY.y + (world.h * (STONE.y - STONE.h / 2)) / 100 },
             { x: camXY.x + (world.w * GATE.x) / 100, y: camXY.y + (world.h * GATE.y) / 100 },
+            { x: camXY.x + (world.w * CAMP_VIEW.x) / 100, y: camXY.y + (world.h * CAMP_VIEW.y) / 100 },
             stonePx,
             box,
             { x: camXY.x + world.w / 2, y: camXY.y + world.h / 2 }

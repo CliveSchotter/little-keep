@@ -9,10 +9,18 @@ export type SceneId = 'stone';
 export const SCENE_AFTER: Partial<Record<number, SceneId>> = { 4: 'stone' };
 
 /**
- * The dragon stone of map 4: the middle of its foot, and its size, in % of the world.
- * It stands on the square between the mill and the hut, above where the hero starts. The tests keep it off every square.
+ * The dragon stone of map 4: the middle of its foot, and the size of its whole picture, in % of the world.
+ * It stands in the north west of the yard that map 4 opens, on grass above the inn's plot and left of the mason's.
+ * The camp's middle has no gap this big: every square, plot and dirt track there is in use. The tests keep the whole
+ * picture off all of them on every map.
  */
-export const STONE = { x: 45, y: 48.2, w: 4, h: 5.86 };
+export const STONE = { x: 34.5, y: 37.4, w: 4, h: 5.86 };
+
+/** Where the hero watches the scene from: beside the stone, between the inn's plot and the mill's, on neither. */
+export const STONE_STAND = { x: 36.65, y: 39 };
+
+/** What the scene shows when the view comes back: the hut and Old Quill, in % of the world. */
+export const CAMP_VIEW = { x: 50, y: 47 };
 
 /** Seconds into the stone scene. Old Quill's lines are in src/data/sceneLines.json. */
 export const STONE_SCENE = {
