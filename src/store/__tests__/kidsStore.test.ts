@@ -229,3 +229,15 @@ describe('playing', () => {
     expect(game()).toMatchObject({ levelsSeen: 1, revealedMines: ['gold-camp'], outposts: [true, false] });
   });
 });
+
+describe("Old Quill's voice", () => {
+  it('is on at first, and starting over leaves it the way it was', () => {
+    useKidsStore.setState(useKidsStore.getInitialState());
+    expect(useKidsStore.getState().sound).toBe(true);
+    useKidsStore.getState().toggleSound();
+    useKidsStore.getState().reset();
+    expect(useKidsStore.getState().sound).toBe(false);
+    useKidsStore.getState().startGame('Ada');
+    expect(useKidsStore.getState().sound).toBe(false);
+  });
+});

@@ -28,6 +28,14 @@
       "expo-router",
       "expo-font",
       [
+        "expo-audio",
+        {
+          "microphonePermission": "Dragonhold does not use the microphone.",
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",

@@ -79,6 +79,8 @@ export interface KidsState {
   levelUps: LevelUpNews[];
   /** The quest whose mini game is open. The field holds still behind it. */
   playing: QuestId | null;
+  /** Old Quill reads his tales aloud. */
+  sound: boolean;
 
   startGame: (name: string) => void;
   collect: () => { ok: boolean; message: string };
@@ -87,6 +89,7 @@ export interface KidsState {
   startQuest: (id: QuestId) => { ok: boolean; message: string };
   /** Closes the mini game. Nothing is paid or won by leaving. */
   leaveQuest: () => void;
+  toggleSound: () => void;
   /** Pays for the quest and gives its reward, once. */
   doQuest: (id: QuestId) => { ok: boolean; message: string };
   pickWood: (n: number, quiet?: boolean) => { ok: boolean; message: string; taken: number; leftover: number };
@@ -162,6 +165,7 @@ const initial = (): Omit<
   | 'recruit'
   | 'startQuest'
   | 'leaveQuest'
+  | 'toggleSound'
   | 'doQuest'
   | 'pickWood'
   | 'pickCoins'
@@ -220,6 +224,7 @@ const initial = (): Omit<
   avatar: 'pip',
   levelUps: [],
   playing: null,
+  sound: true,
   ...freshMap(1),
 });
 
@@ -339,6 +344,7 @@ export const useKidsStore = create<KidsState>()(
       startGame: (name) => {
         set({
           ...initial(),
+          sound: get().sound,
           playerName: name.trim() || 'Ruler',
           started: true,
           lastCollectAt: 0,
@@ -399,6 +405,8 @@ export const useKidsStore = create<KidsState>()(
       },
 
       leaveQuest: () => set({ playing: null }),
+
+      toggleSound: () => set({ sound: !get().sound }),
 
       doQuest: (id) => {
         const state = get();
@@ -785,7 +793,7 @@ export const useKidsStore = create<KidsState>()(
         if (changed) set({ revealedCells: [...have] });
       },
 
-      reset: () => set({ ...initial() }),
+      reset: () => set({ ...initial(), sound: get().sound }),
     }),
     {
       // Save key keeps the old Little Keep name so existing saved games still load.

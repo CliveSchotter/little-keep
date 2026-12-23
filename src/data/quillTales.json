@@ -1,0 +1,14 @@
+{
+  "gate": "Mira followed the trolls through an old gate, and it slammed shut behind her. Rune locks hold it, and more trolls are on their way back.",
+  "gate-twist": "A twig snaps! The trolls heard you, so you have 2 fewer moves.",
+  "gate-help": "The trolls stop for a snack. You have 2 extra moves.",
+  "gate-great": "The trolls take a wrong turn! You have 5 extra moves.",
+  "scarecrow": "It is a cold night, and the garden trolls want the scarecrow's straw for their beds. They have dug holes all over the carrot bed.",
+  "scarecrow-twist": "A windy night. One bundle of straw has blown away already.",
+  "scarecrow-help": "The farmer left a spare bundle of straw.",
+  "scarecrow-great": "The barn door is open! You have three spare bundles of straw.",
+  "stone": "Under the grass lies a stone with a dragon carved in it. Whoever buried it did not want it found: rocks are packed in all around it.",
+  "stone-twist": "It rained last night and the rocks have settled. This is a tricky pile.",
+  "stone-help": "The ground is dry, so the rocks slide well.",
+  "stone-great": "Pip brought the big hammer! You may smash one rock."
+}

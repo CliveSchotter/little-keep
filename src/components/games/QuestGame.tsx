@@ -1,9 +1,11 @@
 import * as Haptics from 'expo-haptics';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getClipsReady, playClip, stopClip } from '../../audio/clip';
 import { QUESTS } from '../../data/catalog';
 import { MINI_GAMES, type MiniGame } from '../../data/miniGames';
+import { DIE_VOICE, TALE_VOICE } from '../../data/quillVoice';
 import type { QuestDef } from '../../data/types';
 import { easier } from '../../game/escapeRun';
 import { XP } from '../../game/heroes';
@@ -23,6 +25,19 @@ import { StrawThieves } from './StrawThieves';
 export function QuestGame() {
   const playing = useKidsStore((s) => s.playing);
   const quest = QUESTS.find((q) => q.id === playing);
+
+  // A phone's browser only starts a sound during a tap. The store tells its listeners while the tap that opens the
+  // quest is still going, and an effect could come too late.
+  useEffect(() => {
+    getClipsReady([...Object.values(TALE_VOICE), ...Object.values(DIE_VOICE).flatMap((d) => Object.values(d))]);
+    return useKidsStore.subscribe((now, was) => {
+      if (now.playing === was.playing) return;
+      const tale = now.playing ? TALE_VOICE[now.playing] : undefined;
+      if (tale && now.sound) playClip(tale);
+      else stopClip();
+    });
+  }, []);
+
   const game = playing ? MINI_GAMES[playing] : undefined;
   return quest && game ? <Played key={quest.id} quest={quest} game={game} /> : null;
 }
@@ -36,20 +51,35 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
   const doQuest = useKidsStore((s) => s.doQuest);
   /** Already finished when it was opened, so this time it is only for fun. */
   const [forFun] = useState(() => useKidsStore.getState().questsDone.includes(quest.id));
+  const sound = useKidsStore((s) => s.sound);
+  const toggleSound = useKidsStore((s) => s.toggleSound);
   const [phase, setPhase] = useState<'story' | 'roll' | 'play' | 'won' | 'lost'>('story');
   const [losses, setLosses] = useState(0);
   const [round, setRound] = useState(0);
   const [roll, setRoll] = useState(rollDie);
   const luck = luckOf(roll);
 
+  /** What Quill says on the card that is open now. */
+  const speech = phase === 'story' ? TALE_VOICE[quest.id] : phase === 'roll' ? DIE_VOICE[quest.id]?.[luck] : undefined;
+  const switchSound = () => {
+    if (sound) stopClip();
+    else if (speech) playClip(speech);
+    toggleSound();
+  };
+
   const play = () => {
+    stopClip();
     setRound((n) => n + 1);
     setPhase('play');
   };
   /** Quill's die comes first, when the quest has one. */
   const begin = () => {
     if (!game.die) return play();
-    setRoll(rollDie());
+    const next = rollDie();
+    // Starts on the tap, with lute until the die lies still.
+    const says = DIE_VOICE[quest.id]?.[luckOf(next)];
+    if (says && sound) playClip(says);
+    setRoll(next);
     setPhase('roll');
   };
   const win = () => {
@@ -69,6 +99,17 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
     <View style={[styles.cover, { paddingTop: insets.top, paddingBottom: insets.bottom }]} accessibilityViewIsModal>
       <View style={styles.bar}>
         <Text style={styles.name} numberOfLines={1}>{`${quest.emoji} ${quest.name}`}</Text>
+        {game.die ? (
+          <Pressable
+            onPress={switchSound}
+            style={styles.leave}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: sound }}
+            accessibilityLabel="Old Quill's voice"
+          >
+            <Text style={styles.leaveText}>{sound ? '🔊' : '🔇'}</Text>
+          </Pressable>
+        ) : null}
         <Pressable onPress={leave} style={styles.leave} accessibilityRole="button" accessibilityLabel="Leave the quest">
           <Text style={styles.leaveText}>Leave</Text>
         </Pressable>

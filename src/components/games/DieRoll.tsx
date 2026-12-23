@@ -6,6 +6,7 @@ import { rollDie, type Luck } from '../../game/luck';
 import { colors, fonts } from '../../theme/theme';
 import { BigButton } from '../BigButton';
 
+/** Quill's clips start with this much lute and a little more, see LEAD_DIE in scripts/build-quill-voice.py. */
 const ROLL_MS = 1100;
 const TITLE: Record<Luck, string> = { twist: 'A twist!', help: 'A good roll!', great: 'A great roll!' };
 
