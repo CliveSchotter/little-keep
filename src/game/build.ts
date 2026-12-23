@@ -19,6 +19,8 @@ export type BuildSnap = KeepSnap & {
   /** Gold found, and which of the two watch towers at the camp's mine stand. */
   revealedMines?: string[];
   outposts?: boolean[];
+  /** Health of the corner towers. Left out, they all stand. */
+  towerHp?: number[];
 };
 
 /** `paid` is already in the square. `have` is that plus everything in the Storage Hall and on your back. */
@@ -133,6 +135,8 @@ export function buildPlan(state: BuildSnap, site: BuildSite): BuildPlan {
     const level = towerRanks(state)[i];
     const grow = towerCanGrow(state, i);
     const maxed = level >= TOWER_MAX_RANK;
+    // A fallen tower takes no wood for its next level, or there may be none left to repair it with.
+    const down = level > 0 && grow.ok && (state.towerHp?.[i] ?? 1) <= 0;
     const cost = maxed ? [] : costLines(state, scaleCost(TOWER_COST, level + 1, buildDiscount(state)), state.buildingFund[site]);
     return {
       site,
@@ -140,9 +144,9 @@ export function buildPlan(state: BuildSnap, site: BuildSite): BuildPlan {
       short: 'Tower',
       level,
       maxLevel: TOWER_MAX_RANK,
-      status: maxed ? 'maxed' : !grow.ok ? 'locked' : cost.every((l) => l.have >= l.need) ? 'ready' : 'short',
-      reason: grow.ok ? '' : grow.message,
-      lock: '',
+      status: maxed ? 'maxed' : !grow.ok || down ? 'locked' : cost.every((l) => l.have >= l.need) ? 'ready' : 'short',
+      reason: down ? 'Repair this tower first. Then you can upgrade it.' : grow.ok ? '' : grow.message,
+      lock: down ? 'Repair' : '',
       cost,
       gain: maxed ? '' : gainText(state, site, level),
     };

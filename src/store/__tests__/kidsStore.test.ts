@@ -78,6 +78,21 @@ describe('playing', () => {
     expect(state.resources.wood).toBe(8);
   });
 
+  it('takes nothing for the next level of a fallen tower until it is repaired', () => {
+    useKidsStore.setState((s) => ({
+      buildingLevels: { ...s.buildingLevels, castle: 3 },
+      towerLevels: [2, 2, 2, 2],
+      towerHp: [0, 46, 46, 46],
+      resources: { ...s.resources, wood: 50, coins: 50 },
+    }));
+    expect(useKidsStore.getState().payInto('tower-0')).toMatchObject({ ok: false, message: 'Repair this tower first. Then you can upgrade it.' });
+    expect(useKidsStore.getState().resources).toMatchObject({ wood: 50, coins: 50 });
+    expect(useKidsStore.getState().payInto('tower-1').ok).toBe(true);
+    useKidsStore.getState().repair('tower-0');
+    expect(useKidsStore.getState().payInto('tower-0').ok).toBe(true);
+    expect(useKidsStore.getState().towerLevels[0]).toBe(2);
+  });
+
   it('spends what wood there is, and says so when there is none', () => {
     useKidsStore.setState((s) => ({
       buildingHp: { ...s.buildingHp, castle: 0 },

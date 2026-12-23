@@ -57,7 +57,7 @@ export function FieldSheet({ target, onClose }: Props) {
   const outposts = useKidsStore((s) => s.outposts);
   const plan = isBuildSite(target)
     ? buildPlan(
-        { buildingLevels, towerLevels, fortLevel, resources, carryingWood, carryingCoins, buildingFund, levelsSeen, revealedMines, outposts },
+        { buildingLevels, towerLevels, fortLevel, resources, carryingWood, carryingCoins, buildingFund, levelsSeen, revealedMines, outposts, towerHp },
         target
       )
     : null;
