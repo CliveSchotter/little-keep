@@ -98,3 +98,19 @@ describe('the camp jobs', () => {
     expect(game().carryingWood).toBe(0);
   });
 });
+
+describe('the hero being played', () => {
+  it('is kept, and only somebody in the party can be', async () => {
+    await load({ started: true, levelsSeen: 3, spotStage: 0, recruited: ['pip', 'mira'] });
+    expect(game().avatar).toBe('pip');
+    game().playAs('nana');
+    expect(game().avatar).toBe('pip');
+    game().playAs('mira');
+    game().startGame('Sam');
+    expect(game().avatar).toBe('pip');
+    await load({ started: true, levelsSeen: 3, spotStage: 0, recruited: ['pip', 'mira'], avatar: 'mira' });
+    expect(game().avatar).toBe('mira');
+    await load({ started: true, levelsSeen: 3, spotStage: 0, recruited: ['pip'], avatar: 'mira' });
+    expect(game().avatar).toBe('pip');
+  });
+});
