@@ -1,7 +1,7 @@
 import { LEVELS, type LevelDef } from '../data/campaign';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { BuildingId, HeroId, QuestId } from '../data/types';
-import { FORT_NAMES } from './world';
+import { CAMP_MINE_ID, FORT_NAMES } from './world';
 
 export type ProgressSnap = {
   questsDone: QuestId[];
@@ -14,6 +14,11 @@ export type ProgressSnap = {
   spotStage: number;
   revealedMines: string[];
 };
+
+/** The hidden gold out in the woods. The mine at the camp is found once for the whole story, so it doesn't count. */
+export function farGoldFound(s: Pick<ProgressSnap, 'revealedMines'>): boolean {
+  return s.revealedMines.some((id) => id !== CAMP_MINE_ID);
+}
 
 export function isLevelMet(level: LevelDef, s: ProgressSnap): boolean {
   return levelGoals(level, s).every((g) => g.done);
@@ -125,7 +130,7 @@ export function levelGoals(level: LevelDef, s: ProgressSnap): LevelGoal[] {
       id: 'mine',
       text: 'Find the hidden gold under the pines',
       short: 'Find the gold',
-      done: s.revealedMines.length > 0,
+      done: farGoldFound(s),
       tab: 'home',
     });
   }

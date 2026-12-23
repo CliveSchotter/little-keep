@@ -8,8 +8,8 @@ import type { BuildingId, Fund, HeroId, QuestId, Resources } from '../data/types
 import { MINI_GAMES } from '../data/miniGames';
 import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
-import { CARRY_MAX, carryRoom, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
-import { buildPlan, shortText, towerIndex, type BuildSite } from '../game/build';
+import { CAMP_MINE, CAMP_MINE_ID, CARRY_MAX, carryRoom, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
+import { buildPlan, campMineFound, outpostIndex, shortText, towerIndex, type BuildSite } from '../game/build';
 import { campaignComplete, currentLevel, levelsCleared, mapReached, mapsWonByOldSave, type ProgressSnap } from '../game/progress';
 import { emptySpotFund, firstStage, spotCost, spotOf, type SpotFund } from '../game/spots';
 import { forestOf } from '../game/forest';
@@ -54,6 +54,8 @@ export interface KidsState {
   hordeLevelN: number;
   choppedTrees: string[];
   revealedMines: string[];
+  /** Which watch towers stand at the camp's gold mine. They stay from map to map. */
+  outposts: boolean[];
   /** Trolls on the field, saved so a reload doesn't clear a battle. */
   foes: Foe[];
   /** How many maps are won and left behind, so the map being played is the next one. */
@@ -134,6 +136,13 @@ function freshMap(n: number) {
   };
 }
 
+/** The gold mine at the camp stays found when the camp moves on, with its trees gone and its ground in view. */
+function keepMine(state: KidsState) {
+  return campMineFound(state)
+    ? { revealedMines: [CAMP_MINE_ID], choppedTrees: [...CAMP_MINE.cover], revealedCells: [...startRevealed(), CAMP_MINE.tile] }
+    : {};
+}
+
 const initial = (): Omit<
   KidsState,
   | 'startGame'
@@ -184,6 +193,7 @@ const initial = (): Omit<
   buildingFund: {},
   towerLevels: [0, 0, 0, 0],
   fortLevel: 0,
+  outposts: [false, false],
   towerCharge: [0, 0, 0, 0],
   buildingHp: { ...NOTHING_BUILT, castle: maxBuildingHp('castle', 1) },
   towerHp: [0, 0, 0, 0],
@@ -246,6 +256,14 @@ function syncFort(towerLevels: number[], buildingLevels: Record<BuildingId, numb
 
 function keepGrewMessage(level: number): string {
   return `The hut grew to level ${level}! Now the towers can grow too.`;
+}
+
+function raiseOutpost(state: KidsState, post: number): Grown {
+  const outposts = [0, 1].map((n) => n === post || Boolean(state.outposts[n]));
+  return {
+    message: outposts.every(Boolean) ? 'Both towers watch over the gold mine now!' : 'A watch tower stands at the gold mine!',
+    patch: { outposts },
+  };
 }
 
 type Grown = { message: string; patch: Partial<KidsState> };
@@ -448,13 +466,13 @@ export const useKidsStore = create<KidsState>()(
           if (mine.cover.every((t) => choppedTrees.includes(t))) {
             revealedMines.push(mine.id);
             revealedMine = true;
-            message = 'A gold vein under the stumps!';
-          }
+            message = `You found a gold mine! Stand beside it to dig for coins.${mine.id === CAMP_MINE_ID ? ' You can build watch towers there.' : ''}`;
+          } else if (mine.cover.includes(id)) message = 'Something glitters under these pines! Chop the ones that sparkle.';
         }
         set({
           choppedTrees,
           revealedMines,
-          lastMessage: revealedMine ? message : state.lastMessage,
+          ...(message ? { lastMessage: message, messageAt: Date.now() } : {}),
         });
         return { ok: true, message, revealedMine };
       },
@@ -484,10 +502,13 @@ export const useKidsStore = create<KidsState>()(
         // Tools can make a half-paid square cheaper, and old saves can hold more than it costs. The rest goes to the hall.
         const spare = full ? { wood: fund.wood - need('wood'), coins: fund.coins - need('coins') } : emptyFund();
         const i = towerIndex(site);
+        const post = outpostIndex(site);
         const grown = !full
           ? null
           : i >= 0
             ? raiseTower(state, i)
+            : post >= 0
+              ? raiseOutpost(state, post)
             : raiseBuilding(state, site as BuildingId, plan.name, plan.level + 1);
         set({
           carryingWood: state.carryingWood - pulled.takeCarryW,
@@ -591,7 +612,7 @@ export const useKidsStore = create<KidsState>()(
         const won = levelsCleared(state);
         if (won <= state.levelsSeen) set({ introSeen: true });
         // The last map stays as it is, to play on in.
-        else set({ introSeen: true, levelsSeen: won, ...gainXp(state, XP.map * (won - state.levelsSeen)), ...(campaignComplete({ levelsSeen: won }) ? {} : freshMap(won + 1)) });
+        else set({ introSeen: true, levelsSeen: won, ...gainXp(state, XP.map * (won - state.levelsSeen)), ...(campaignComplete({ levelsSeen: won }) ? {} : { ...freshMap(won + 1), ...keepMine(state) }) });
       },
 
       rollGoals: (up) => set({ goalsRolledUp: up }),
@@ -797,6 +818,7 @@ export const useKidsStore = create<KidsState>()(
           hordeLevelN: p.hordeLevelN ?? 1,
           choppedTrees: p.choppedTrees ?? current.choppedTrees,
           revealedMines: p.revealedMines ?? current.revealedMines,
+          outposts: p.outposts?.length === 2 ? p.outposts : current.outposts,
           foes: (p.foes ?? []).filter((f) => f.hp > 0),
           ...moved,
         };

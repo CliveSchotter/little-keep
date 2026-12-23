@@ -1,21 +1,24 @@
-import { CAMP_SITES, TOWER_SITES, towerIndex, type BuildPlan, type BuildSite } from './build';
-import { CORNER_SIZE, PADS, PAD_SIZE, PLOTS, PLOT_SIZE, distPct } from './world';
+import { CAMP_SITES, OUTPOST_SITES, TOWER_SITES, outpostIndex, towerIndex, type BuildPlan, type BuildSite } from './build';
+import { CORNER_SIZE, OUTPOST_SLOTS, PADS, PAD_SIZE, PLOTS, PLOT_SIZE, distPct } from './world';
 import type { Town } from './town';
 
 export type Spot = { x: number; y: number };
 export type Pad = Spot & { size: number };
 
-export const ALL_SITES: BuildSite[] = [...CAMP_SITES, ...TOWER_SITES];
+export const ALL_SITES: BuildSite[] = [...CAMP_SITES, ...TOWER_SITES, ...OUTPOST_SITES];
 
 /** Where a building or its empty plot stands. */
 export function siteAt(site: BuildSite, town: Town): Spot {
   const i = towerIndex(site);
+  const post = outpostIndex(site);
+  if (post >= 0) return { x: OUTPOST_SLOTS[post].x, y: OUTPOST_SLOTS[post].y };
   return i >= 0 ? town.slots[i] : PLOTS[site as keyof typeof PLOTS];
 }
 
 /** The square you stand on to pay: the whole plot while it is empty, then a smaller one in front of the building. */
 export function padFor(site: BuildSite, level: number, town: Town): Pad {
   const i = towerIndex(site);
+  if (outpostIndex(site) >= 0) return { ...siteAt(site, town), size: CORNER_SIZE };
   if (level <= 0) return { ...siteAt(site, town), size: i >= 0 ? CORNER_SIZE : PLOT_SIZE };
   if (i < 0) return { ...PADS[site as keyof typeof PADS], size: PAD_SIZE };
   // Outside the ring, so the walls never run through it.

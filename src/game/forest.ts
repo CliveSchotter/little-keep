@@ -1,9 +1,11 @@
 import { LEVELS, type MapDef, type Point } from '../data/campaign';
 import {
   CAMP_COL,
+  CAMP_MINE,
   CAMP_ROW,
   CHOP_REACH,
   MINES,
+  OUTPOST_SLOTS,
   PATH_REACH,
   TREES,
   cellKey,
@@ -70,6 +72,11 @@ function hidesMine(mines: MineDef[], x: number, y: number) {
   return mines.some((m) => distPct(x, y, m.x, m.y) < 2.6 || (Math.abs(x - m.x) < 4.6 && y > m.y && y < m.y + 9));
 }
 
+/** Keeps the ground clear for the watch towers at the camp's mine. */
+function onOutpost(x: number, y: number) {
+  return OUTPOST_SLOTS.some((o) => Math.abs(x - o.x) < 3.2 && y > o.y - 2 && y < o.y + 7);
+}
+
 function crowdsTree(trees: TreeDef[], x: number, y: number) {
   return trees.some(
     (t) => distPct(x, y, t.x, t.y) < TRUNK_GAP || (Math.abs(x - t.x) < FRONT_X && y > t.y && y < t.y + FRONT_Y)
@@ -115,8 +122,8 @@ function mapTrees(n: number, map: MapDef): { trees: TreeDef[]; mines: MineDef[];
     const t = tileOf(p.x, p.y);
     return cellKey(t.c, t.r);
   };
-  const over = mineCover(map.mine);
-  const mines = [{ id: 'gold-n', ...map.mine, coins: 10, tile: tileAt(map.mine), cover: over.map((t) => t.id) }];
+  const over = [...mineCover(map.mine), ...mineCover(CAMP_MINE, 'c')];
+  const mines = [{ id: 'gold-n', ...map.mine, coins: 10, tile: tileAt(map.mine), cover: mineCover(map.mine).map((t) => t.id) }, CAMP_MINE];
   const spot = map.spot;
   const { ring } = townOf(n);
   const cover: TreeDef[] = (spot?.cover ?? []).map(([dx, dy], i) => {
@@ -128,7 +135,7 @@ function mapTrees(n: number, map: MapDef): { trees: TreeDef[]; mines: MineDef[];
     const x = Math.max(4, Math.min(96, t.x + (noise(i, n, 11) - 0.5) * 9));
     const y = Math.max(6, Math.min(97, t.y + (noise(i, n, 12) - 0.5) * 8));
     if (inCampClearing(x, y, ring) || nearTrail(map.trail, x, y) || nearSpot(map, x, y)) return;
-    if (distPct(x, y, map.mine.x, map.mine.y) < 6.5 || hidesMine(mines, x, y)) return;
+    if (mines.some((m) => distPct(x, y, m.x, m.y) < 6.5) || hidesMine(mines, x, y) || onOutpost(x, y)) return;
     if (trees.some((o) => distPct(o.x, o.y, x, y) < 4)) return;
     trees.push({ ...t, x, y, tile: tileAt({ x, y }) });
   });
@@ -157,7 +164,7 @@ function buildForest(n: number): Forest {
       const x = (c + (r % 2) * 0.5 + (noise(c, r, salt + 1) - 0.5) * 0.7) * STEP_X;
       const y = (r + (noise(c, r, salt + 2) - 0.5) * 0.7) * STEP_Y;
       if (inCampClearing(x, y, ring)) continue;
-      if (hidesMine(mines, x, y) || crowdsTree(trees, x, y)) continue;
+      if (hidesMine(mines, x, y) || onOutpost(x, y) || crowdsTree(trees, x, y)) continue;
       if (nearTrail(map.trail, x, y) || nearSpot(map, x, y)) continue;
       pines.push({
         id: `g${r}-${c}`,

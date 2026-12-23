@@ -1,7 +1,7 @@
 import { NOTHING_BUILT } from '../../data/catalog';
 import { inRing, townOf } from '../town';
 import { nextAction, type Around } from '../action';
-import { buildPlan, onMap, type BuildSnap } from '../build';
+import { buildPlan, onMap, outpostIndex, type BuildSnap } from '../build';
 import { ALL_SITES, HALL_PAD, onPad, padFor, planUnder, siteAt, type Pad } from '../pads';
 import { COURT_PADS, FLAG, HOME, PLOTS } from '../world';
 
@@ -46,7 +46,8 @@ describe('squares', () => {
   });
 
   it('never lie under a building, so the hero is not standing on the next one when it goes up', () => {
-    for (const site of ALL_SITES) {
+    // The towers at the mine have one level, so there is no next one.
+    for (const site of ALL_SITES.filter((s) => outpostIndex(s) < 0)) {
       const at = siteAt(site, town);
       expect(onPad({ x: at.x, y: at.y }, padFor(site, 1, town))).toBe(false);
     }
