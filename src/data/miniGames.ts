@@ -12,19 +12,25 @@ export type RoadRules = {
   stops: ('flour' | 'wood')[];
 };
 
-/** Run from the trolls on three lanes. */
+/** Ride a sled away from the trolls on three lanes. */
 export type RunRules = {
   /** How long a run lasts when it goes well. */
   seconds: number;
   /** Screens per second, at the start and at the end. */
   speed: [number, number];
-  /** Seconds between two rows of things in the way, at the start and at the end. */
+  /** Seconds between two rows of things in the way, at the start and at the end. A jump takes `jump` of them. */
   gap: [number, number];
   /** Chance that a row blocks two lanes and not one, at the start and at the end. */
   double: [number, number];
+  /** Chance that something low lies in the free lane too, so steering is not enough. */
+  low: [number, number];
+  /** Chance that a row is a fallen tree across the whole road, which has to be jumped. */
+  bar: [number, number];
+  /** Seconds in the air. */
+  jump: number;
   /** Logs on the sled. Every bump costs one, and the last one ends the run. */
   logs: number;
-  /** A lost log lies on the path after every so many rows. */
+  /** A lost log lies on the road after every so many rows. */
   logEvery: number;
 };
 
@@ -51,11 +57,21 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
   },
   sled: {
     kind: 'run',
-    story: 'You are pulling a sled of firewood to the village, and trolls have smelled the wood. Run!',
-    how: 'Tap left or right to change lanes. Every bump costs a log. Lose them all and the trolls catch you.',
+    story: 'You are riding a sled of firewood down to the village, and trolls have smelled the wood. Go!',
+    how: 'Swipe left or right to steer and up to jump, or use the buttons. Steer round rocks, pines and trolls. Jump over ice and fallen trees. Every bump costs a log, and with none left the trolls catch you.',
     won: 'You made it! The village has firewood for tonight.',
     lost: 'The trolls ran off with the wood, very pleased. Nobody is hurt, and there is more wood in the shed.',
-    rules: { seconds: 30, speed: [0.42, 0.7], gap: [1.25, 0.8], double: [0.2, 0.75], logs: 3, logEvery: 8 },
+    rules: {
+      seconds: 40,
+      speed: [1.15, 2.3],
+      gap: [1.1, 0.68],
+      double: [0.4, 0.95],
+      low: [0.1, 0.4],
+      bar: [0.12, 0.3],
+      jump: 0.6,
+      logs: 3,
+      logEvery: 9,
+    },
   },
 };
 

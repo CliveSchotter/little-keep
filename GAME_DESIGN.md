@@ -79,7 +79,7 @@ Baddies are **trolls, ogres, and other lumpy mischief** — shoo, trick, or send
 A quest is played, not tapped. Which game a quest has, its words and its rules are in `src/data/miniGames.ts`; a quest that isn't listed there is still done with one tap. The supplies are paid only on a win, leaving or losing costs nothing, the field holds still meanwhile, and a finished game can be played again for fun without a reward.
 
 - **Path puzzle** (Help the Baker): turn stones until one path runs from the camp to the bakery past the flour and the firewood. It can't be lost, and a hint puts one stone right. Logic: `src/game/roadPuzzle.ts`.
-- **Escape** (Firewood Run, optional, from map 1): three lanes, about 30 seconds. Three bumps and the trolls have the wood. Every lost run makes the next one 10% slower, down to 60%. A free lane always leads on. Logic: `src/game/escapeRun.ts`.
+- **Escape** (Firewood Run, optional, from map 1): Pip rides a sled away from the camera on three lanes, for about 40 seconds. Swipe or tap to steer, swipe up or press Jump to jump. Rocks, pines and trolls have to be steered round; ice and fallen trees can be jumped, and a tree across the whole road must be. Three bumps and the trolls have the wood. Every lost run makes the next one 10% slower, down to 60%. A way through always exists, and the tests play 200 runs to prove it. Logic: `src/game/escapeRun.ts`. Pictures: `scripts/build-run-art.py`, sizes in `src/data/runArt.ts`.
 
 ## Visual direction
 
