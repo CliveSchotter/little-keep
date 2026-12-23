@@ -52,7 +52,7 @@ export function GuideStrip({ plan, quest, wall, hint, onPlan }: Props) {
           {up ? (
             <>
               <Text style={styles.nextText} numberOfLines={1}>
-                {forWall ? `Tower for ${wall.name} wall` : plan ? plan.short : (title ?? hint)}
+                {forWall ? `Tower for ${wall.name}` : plan ? plan.short : (title ?? hint)}
               </Text>
               {costs}
             </>

@@ -9,7 +9,7 @@ import { questCost } from '../game/quests';
 import { heroPower } from '../game/heroes';
 import { woodHeals } from '../game/perks';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
-import { nextWall, WALL_MAX_RANK, WALL_NAMES } from '../game/walls';
+import { nextWall, WALL_MAX_RANK, WALL_NAMES, WALL_POWERS } from '../game/walls';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { QUILL_ART } from '../data/questArt';
@@ -82,7 +82,7 @@ export function FieldSheet({ target, onClose }: Props) {
   const canBreak = target === 'wall' || target.startsWith('tower-') || BUILDINGS.some((b) => b.id === target);
   const repairTarget = canBreak ? (target as RepairTarget) : null;
   const parts = repairTarget
-    ? repairParts({ buildingLevels, towerLevels, buildingHp, towerHp, wallHp }, repairTarget)
+    ? repairParts({ buildingLevels, towerLevels, buildingHp, towerHp, wallHp, outposts }, repairTarget)
     : [];
   const repairCost = repairWood(parts, woodHeals(buildingLevels));
   const health = parts.reduce((n, p) => n + p.hp, 0);
@@ -106,9 +106,11 @@ export function FieldSheet({ target, onClose }: Props) {
     title = plan.name;
   } else if (target === 'wall') {
     const next = nextWall({ buildingLevels, towerLevels, fortLevel, levelsSeen });
-    title = 'Camp Wall';
-    meta = fortLevel > 0 ? `Made of ${WALL_NAMES[fortLevel]} · level ${fortLevel} of ${WALL_MAX_RANK}` : null;
-    sentence = next ? `Next: a ${next.name} wall. ${next.text} The wall costs nothing and changes by itself.` : 'This wall is as strong as it gets.';
+    const name = WALL_NAMES[fortLevel] || 'camp wall';
+    title = name[0].toUpperCase() + name.slice(1);
+    meta = fortLevel > 0 ? `Wall ${fortLevel} of ${WALL_MAX_RANK}` : null;
+    const power = WALL_POWERS[fortLevel];
+    sentence = `${power ? `${power} ` : ''}${next ? `Next: the ${next.name}. ${next.text} The wall costs nothing and changes by itself.` : 'This wall is as strong as it gets.'}`;
   } else if (target === 'store') {
     title = 'Storage Hall';
     meta = `Inside: ${resources.wood} wood · ${resources.coins} coins`;
@@ -180,10 +182,10 @@ export function FieldSheet({ target, onClose }: Props) {
             {meta ? <Text style={styles.meta}>{meta}</Text> : null}
           </>
         )}
-        {plan ? <BuildPanel plan={plan} /> : <Text style={styles.sentence}>{sentence}</Text>}
+        {plan ? <BuildPanel plan={plan} wall={fortLevel} /> : <Text style={styles.sentence}>{sentence}</Text>}
         {cost.length ? <CostRow cost={cost} /> : null}
         {heroId && recruited.includes(heroId) ? <HeroGrowth id={heroId} /> : null}
-        {repairCost ? <Text style={styles.meta}>{`Health ${health} of ${healthMax}`}</Text> : null}
+        {repairCost ? <Text style={styles.meta}>{`Health ${Math.ceil(health)} of ${healthMax}`}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {repairTarget && repairCost ? (
           <BigButton label={`Repair · ${repairCost} wood`} tone="green" onPress={() => runRepair(repairTarget)} />

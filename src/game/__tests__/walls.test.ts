@@ -1,7 +1,9 @@
 import type { BuildingId } from '../../data/types';
 import { clampToWalls } from '../combat';
 import { MINE_YARDS, inWalls, openYards, townOf } from '../town';
-import { nextWall, wallLook, wallPieces, wallPoint, wallRuns, WALL_MAX_RANK, WALL_NAMES } from '../walls';
+import {
+  WALL_MAX_RANK, WALL_NAMES, fullWallHp, nextWall, runesFlash, savedWallHp, sidesToMend, thornPrick, wallBash, wallLook, wallPieces, wallPoint, wallRuns, wallSides,
+} from '../walls';
 
 const snap = (towerLevels: number[], castle: number, levelsSeen?: number) => ({
   towerLevels,
@@ -46,8 +48,6 @@ it('says what the next wall takes', () => {
 
 describe('the yard round the mine', () => {
   const yard = MINE_YARDS[0].ring;
-  const full = [46, 46, 46, 46];
-  const broken = [46, 46, 46, 0];
 
   it('opens once both mine towers and a wall stand', () => {
     expect(openYards([true, true], 0)).toEqual([]);
@@ -56,28 +56,57 @@ describe('the yard round the mine', () => {
     expect(openYards([true, true], 1)).toEqual([0]);
   });
 
-  it.each([1, 2, 3, 4, 10])('joins the camp on map %i, with no wall between them', (n) => {
+  it.each([1, 2, 3, 4, 10])('hangs under the south wall of map %i, with a door to it', (n) => {
     const town = townOf(n, [0]);
-    const runs = wallRuns(town, 3);
-    const south = runs.filter((r) => r.flat && r.y === town.ring.b);
-    expect(south.some((r) => r.x + r.length > yard.l + 0.01 && r.x < yard.r - 0.01)).toBe(false);
-    expect(runs.filter((r) => !r.flat).map((r) => r.x)).toEqual([yard.l, yard.r]);
-    expect(runs.every((r) => r.length > 0)).toBe(true);
+    expect(wallSides(town)).toEqual([0, 1, 2, 3, 4]);
+    const south = wallRuns(town, 3);
+    for (const x of [50, 57]) expect(south.some((r) => x > r.x && x < r.x + r.length)).toBe(false);
+    expect(south[south.length - 1].x + south[south.length - 1].length).toBeCloseTo(town.ring.r);
+    expect([...south, ...wallRuns(town, 4)].every((r) => r.length > 0)).toBe(true);
     expect(inWalls(town.ring, town.yards, { x: 60, y: 76.3 })).toBe(true);
     expect(town.tiles).toContain('1,2');
     expect(wallPoint(town, { x: 60, y: 83 })).toEqual({ x: 60, y: yard.b });
   });
 
-  it('stops trolls from every side until the south side breaks', () => {
+  it('stops trolls from every side, and keeps the camp shut when it breaks', () => {
     const { ring, yards } = townOf(1, [0]);
     const step = (x: number, y: number, nx: number, ny: number, hp: number[]) => clampToWalls(x, y, nx, ny, hp, 1, ring, yards).hit;
+    const full = fullWallHp(1);
+    const broken = [46, 46, 46, 46, 0];
+    const mine = { kind: 'wall', i: 4 };
     const south = { kind: 'wall', i: 3 };
-    expect(step(60, 83, 60, 82, full)).toEqual(south);
-    expect(step(53, 72, 54, 71.5, full)).toEqual(south);
-    expect(step(67, 72, 66, 71.5, full)).toEqual(south);
+    expect(step(60, 83, 60, 82, full)).toEqual(mine);
+    expect(step(53, 72, 54, 71.5, full)).toEqual(mine);
+    expect(step(67, 72, 66, 71.5, full)).toEqual(mine);
     expect(step(45, 65, 45, 64, full)).toEqual(south);
     expect(step(60, 83, 60, 82, broken)).toBeNull();
-    // One that got in before a repair walks on into the camp.
-    expect(step(58, 65, 57.6, 63.9, full)).toBeNull();
+    expect(step(58, 65, 57.6, 64, broken)).toEqual(south);
   });
+
+  it('is only there to mend while it stands', () => {
+    expect(sidesToMend([true, true], 1)).toEqual([0, 1, 2, 3, 4]);
+    expect(sidesToMend([true, false], 1)).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe('what each wall does', () => {
+  it('gets stronger and keeps the powers before it', () => {
+    expect([1, 2, 3, 4].map((r) => fullWallHp(r)[0])).toEqual([46, 70, 100, 140]);
+    expect([1, 2, 3, 4].map((r) => wallBash(r, 'goblin', 1))).toEqual([1, 0.5, 0.5, 0.5]);
+    expect(wallBash(4, 'giant', 3)).toBe(3);
+    expect(wallBash(4, undefined, 1)).toBe(1);
+    expect([1, 2, 3, 4].map(thornPrick)).toEqual([0, 0, 0.25, 0.25]);
+    expect(runesFlash(3, undefined, 0)).toBe(false);
+    expect(runesFlash(4, undefined, 0)).toBe(true);
+    expect(runesFlash(4, 1000, 8999)).toBe(false);
+    expect(runesFlash(4, 1000, 9000)).toBe(true);
+  });
+});
+
+it('carries the walls of older saves over', () => {
+  expect(savedWallHp([88, 44, 0, 88], 4)).toEqual([140, 70, 0, 140, 140]);
+  expect(savedWallHp([46, 46, 46, 46], 1)).toEqual([46, 46, 46, 46, 46]);
+  expect(savedWallHp(undefined, 2)).toEqual([70, 70, 70, 70, 70]);
+  expect(savedWallHp([0, 0, 0, 0], 0)).toEqual([0, 0, 0, 0, 0]);
+  expect(savedWallHp([100, 30.5, 0, 100, 12], 3)).toEqual([100, 30.5, 0, 100, 12]);
 });

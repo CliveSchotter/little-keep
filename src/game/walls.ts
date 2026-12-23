@@ -1,11 +1,40 @@
 import { HUT_FROM } from '../data/campaign';
+import { maxWallEdgeHp } from './combat';
 import { towerRanks, wallRank, type KeepSnap } from './keep';
-import type { Town } from './town';
+import type { MonsterKind } from './monsters';
+import { WALL_SIDES, openYards, type Town } from './town';
 import { CAMP, FORT_NAMES } from './world';
 
 /** What each wall is called, from the first one up. The wall has the rank of the weakest corner tower. */
-export const WALL_NAMES: readonly string[] = FORT_NAMES;
+export const WALL_NAMES = ['', 'log palisade', "knight's wall", 'ironthorn wall', 'rune wall'] as const;
 export const WALL_MAX_RANK = WALL_NAMES.length - 1;
+
+/** What each wall does in a raid besides standing there. It keeps the powers of the ones before it. */
+export const WALL_POWERS = [
+  '',
+  '',
+  'Goblins are too small to hurt it much.',
+  'Its thorns prickle everyone who bashes it.',
+  'Its runes flash and daze everyone who bashes it.',
+] as const;
+
+/** What a bash takes off a side: a goblin's counts half from the knight's wall on. */
+export function wallBash(rank: number, kind: MonsterKind | undefined, bash: number): number {
+  return rank >= 2 && kind === 'goblin' ? bash / 2 : bash;
+}
+
+/** What the thorns take off whoever bashes the wall, each time. */
+export function thornPrick(rank: number): number {
+  return rank >= 3 ? 0.25 : 0;
+}
+
+export const RUNE_EVERY_MS = 8000;
+export const RUNE_DAZE_MS = 2000;
+
+/** Whether the runes of a side flash now that somebody bashes it. `last` is when they did before. */
+export function runesFlash(rank: number, last: number | undefined, now: number): boolean {
+  return rank >= 4 && (last === undefined || now - last >= RUNE_EVERY_MS);
+}
 
 /** `down` is broken through: only stumps are left and anyone can walk over them. */
 export type WallLook = 'ok' | 'hurt' | 'down';
@@ -26,25 +55,32 @@ export type Walls = Pick<Town, 'ring' | 'yards'>;
 /** The two sides of the gate, which stays on the road. */
 export const GATE = [CAMP.x - GATE_W / 2, CAMP.x + GATE_W / 2];
 
-/** One side of the wall, in the order of `WALL_EDGES`. The south side leaves the gate open and goes round the mine yards. */
-export function wallRuns({ ring, yards }: Walls, edge: number): WallRun[] {
+/** The sides that stand, by their number: north, west, east and south, then those of its mine yards. */
+export function wallSides({ yards }: Walls): number[] {
+  return [0, 1, 2, 3, ...yards.map((y) => y.side)];
+}
+
+/** One side of the wall. The south side leaves the gate and the doors to the mine yards open. */
+export function wallRuns({ ring, yards }: Walls, side: number): WallRun[] {
   const { l, r, t, b } = ring;
-  if (edge === 1 || edge === 2) return [{ flat: false, x: edge === 1 ? l : r, y: t, length: b - t }];
-  if (edge === 0) return [{ flat: true, x: l, y: t, length: r - l }];
+  if (side === 1 || side === 2) return [{ flat: false, x: side === 1 ? l : r, y: t, length: b - t }];
+  if (side === 0) return [{ flat: true, x: l, y: t, length: r - l }];
+  if (side > 3) {
+    return yards
+      .filter((y) => y.side === side)
+      .flatMap((y) => [
+        { flat: false, x: y.l, y: y.t, length: y.b - y.t },
+        { flat: false, x: y.r, y: y.t, length: y.b - y.t },
+        { flat: true, x: y.l, y: y.b, length: y.r - y.l },
+      ]);
+  }
   const runs: WallRun[] = [];
   let x = l;
-  for (const [from, to] of [GATE, ...yards.map((y) => [y.l, y.r])].sort((p, q) => p[0] - q[0])) {
+  for (const [from, to] of [GATE, ...yards.map((y) => y.door)].sort((p, q) => p[0] - q[0])) {
     if (from > x) runs.push({ flat: true, x, y: b, length: from - x });
     x = Math.max(x, to);
   }
   if (r > x) runs.push({ flat: true, x, y: b, length: r - x });
-  for (const y of yards) {
-    runs.push(
-      { flat: false, x: y.l, y: y.t, length: y.b - y.t },
-      { flat: false, x: y.r, y: y.t, length: y.b - y.t },
-      { flat: true, x: y.l, y: y.b, length: y.r - y.l }
-    );
-  }
   return runs;
 }
 
@@ -57,7 +93,7 @@ export function wallPieces(length: number, piece: number): [number, number][] {
 
 /** The point of the wall closest to `p`. */
 export function wallPoint(walls: Walls, p: { x: number; y: number }): { x: number; y: number } {
-  const points = [0, 1, 2, 3].flatMap((edge) => wallRuns(walls, edge)).map((run) => ({
+  const points = wallSides(walls).flatMap((side) => wallRuns(walls, side)).map((run) => ({
     x: run.flat ? Math.max(run.x, Math.min(run.x + run.length, p.x)) : run.x,
     y: run.flat ? run.y : Math.max(run.y, Math.min(run.y + run.length, p.y)),
   }));
@@ -80,4 +116,28 @@ export function nextWall(s: KeepSnap & { levelsSeen?: number }): WallStep | null
   const from = HUT_FROM[rank] ?? 1;
   const when = (s.levelsSeen ?? Infinity) + 1 < from ? `, from level ${from}` : '';
   return { ...step, text: `Grow the Camp Hut to level ${rank}${when}. Then upgrade all four towers.` };
+}
+
+/** The health of every side of a new wall, mine yards that are yet to come included. */
+export function fullWallHp(rank: number): number[] {
+  return Array<number>(WALL_SIDES).fill(maxWallEdgeHp(rank));
+}
+
+/** What walls had before each of them got its own power. */
+const OLD_WALL_HP = [0, 46, 60, 74, 88];
+
+/**
+ * The health of a saved wall. Saves from before the new walls have four sides, and lower numbers: they keep the same
+ * share of their health, so a whole wall stays whole and a broken side stays broken.
+ */
+export function savedWallHp(saved: number[] | undefined, rank: number): number[] {
+  const full = fullWallHp(rank);
+  if (saved?.length === WALL_SIDES) return saved;
+  if (saved?.length !== 4 || rank < 1) return full;
+  return full.map((max, i) => (i < 4 ? Math.min(max, Math.ceil((saved[i] / OLD_WALL_HP[rank]) * max)) : max));
+}
+
+/** Sides that can be hurt and mended: the camp's four, and those of the mine yards inside the wall. */
+export function sidesToMend(outposts: boolean[] | undefined, rank: number): number[] {
+  return [0, 1, 2, 3, ...openYards(outposts, rank).map((i) => 4 + i)];
 }

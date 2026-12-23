@@ -69,7 +69,6 @@ import {
   PICK_REACH,
   STACK_MS,
   STAND_MS,
-  WALL_EDGES,
   cellKey,
   distPct,
   spawnEdge,
@@ -79,7 +78,7 @@ import {
   type MineDef,
 } from '../game/world';
 import { TOWER_GAP, TOWER_SHOT_MS, landArrow, nextTowerShot, roundTower, towerRange, towerTarget, type TowerShot } from '../game/towers';
-import { nextWall, wallLook, wallPoint } from '../game/walls';
+import { RUNE_DAZE_MS, nextWall, runesFlash, thornPrick, wallBash, wallLook, wallPoint, wallRuns, wallSides } from '../game/walls';
 import { useKidsStore, useProgress, type KidsState } from '../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../theme/theme';
 import { Arrow, IDLE_MS, Sprite, Troll } from './Actor';
@@ -103,6 +102,7 @@ import { Weather } from './Weather';
 const MINE_ART = require('../../assets/game/mine.png') as ImageSourcePropType;
 
 const TILE_SCALE = 1.12;
+const RUNE_FLASH_MS = 450;
 const COLLECT_WAIT_MS = 4000;
 const HERO_SIZE = 64;
 /** How far below the hero's middle their feet are, in px. Trunks above that line paint behind. */
@@ -247,6 +247,11 @@ function plotPx(worldW: number, pct: number) {
   return Math.max(48, Math.round((pct / 100) * worldW));
 }
 
+/** Every tile that is out of the fog. */
+function useTileSet(revealed: string[], townTiles: string[]) {
+  return useMemo(() => new Set([...revealed, ...townTiles]), [revealed, townTiles]);
+}
+
 export function KeepField() {
   const lastCollectAt = useKidsStore((s) => s.lastCollectAt);
   const recruited = useKidsStore((s) => s.recruited);
@@ -309,6 +314,9 @@ export function KeepField() {
   const map = chapter.map;
   const yards = openYards(outposts, ringLevel);
   const town = townOf(chapter.n, yards);
+  /** When the runes of each side of the wall last flashed, and the flash on the screen. */
+  const runesAt = useRef<Record<number, number>>({});
+  const [runes, setRunes] = useState({ side: -1, at: 0 });
   const townRef = useRef(town);
   townRef.current = town;
   const postRanks = OUTPOST_SLOTS.map((_, i) => outpostRank({ outposts }, i, ringLevel));
@@ -506,7 +514,7 @@ export function KeepField() {
   };
 
   const revealed = revealedCells.length ? revealedCells : startRevealed();
-  const revealedSet = useMemo(() => new Set([...revealed, ...town.tiles]), [revealed, town]);
+  const revealedSet = useTileSet(revealed, town.tiles);
 
   useEffect(() => {
     const stale = revealedCells.some((k) => {
@@ -743,10 +751,12 @@ export function KeepField() {
         markWaveRef.current(waveRef.current, chapter.n);
       }
 
-      const wallsNow = snap.wallHp.length === 4 ? snap.wallHp : [0, 0, 0, 0];
+      const wallsNow = snap.wallHp;
       const towersHpNow = snap.towerHp.length === 4 ? snap.towerHp : [0, 0, 0, 0];
       const fortNow = snap.fortLevel ?? 0;
       let trollsMoved = false;
+      const bashers: { id: string; side: number }[] = [];
+      const pricked: Foe[] = [];
       foesRef.current = foesRef.current.map((f) => {
         if (f.hp <= 0 || f.still || nowTick < (f.dazedUntil ?? 0)) return f;
         const dCamp = distPct(f.x, f.y, CAMP.x, CAMP.y);
@@ -771,11 +781,16 @@ export function KeepField() {
         const blocked = hit ? { x: f.x, y: f.y, hit } : clampToWalls(f.x, f.y, nx, ny, wallsNow, fortNow, town.ring, town.yards);
         if (blocked.hit) {
           trollsMoved = true;
+          let hp = f.hp;
+          if (blocked.hit.kind === 'wall') bashers.push({ id: f.id, side: blocked.hit.i });
           if (nowTick >= (f.nextBash ?? 0)) {
-            if (blocked.hit.kind === 'wall') hitWallRef.current(blocked.hit.i, bash);
-            else if (blocked.hit.kind === 'tower') hitTowerRef.current(blocked.hit.i, bash);
+            if (blocked.hit.kind === 'wall') {
+              hitWallRef.current(blocked.hit.i, wallBash(fortNow, f.kind, bash));
+              hp = hurt(f, thornPrick(fortNow)).hp;
+              if (hp <= 0) pricked.push(f);
+            } else if (blocked.hit.kind === 'tower') hitTowerRef.current(blocked.hit.i, bash);
           }
-          return { ...f, x: blocked.x, y: blocked.y, nextBash: nowTick >= (f.nextBash ?? 0) ? nowTick + BASH_MS : f.nextBash };
+          return { ...f, hp, x: blocked.x, y: blocked.y, nextBash: nowTick >= (f.nextBash ?? 0) ? nowTick + BASH_MS : f.nextBash };
         }
 
         const spots = CAMP_SITES.filter((site) => onMap(site, chapter.n)).map((site) => ({ id: site as BuildingId, ...PLOTS[site as keyof typeof PLOTS] }));
@@ -812,6 +827,21 @@ export function KeepField() {
       });
       foesRef.current = spreadOut(foesRef.current, HORDE_SPEED * dt, town.ring, town.yards);
 
+      // Shooed by a tower or the thorns of the wall: the coins drop, and the party learns half as much as from its own work.
+      const ranOff = (f: Foe) => {
+        dropsRef.current = dropsRef.current.concat(burstDrops(f.x, f.y, f.coins, 'coin', f.id));
+        useKidsStore.getState().earnXp(Math.ceil((f.boss ? XP.boss : monsterOf(f).xp) / 2));
+      };
+      pricked.forEach(ranOff);
+
+      for (const side of new Set(bashers.map((b) => b.side))) {
+        if (!runesFlash(fortNow, runesAt.current[side], nowTick)) continue;
+        runesAt.current[side] = nowTick;
+        const there = new Set(bashers.filter((b) => b.side === side).map((b) => b.id));
+        foesRef.current = foesRef.current.map((f) => (there.has(f.id) ? { ...f, dazedUntil: nowTick + RUNE_DAZE_MS } : f));
+        setRunes({ side, at: nowTick });
+      }
+
       const arrow = towerShotRef.current;
       if (arrow && nowTick >= arrow.lands) {
         towerShotRef.current = null;
@@ -820,8 +850,7 @@ export function KeepField() {
         // Or a render before the next flush would bring back the trolls from before the hit.
         trollsMoved = true;
         if (ran) {
-          dropsRef.current = dropsRef.current.concat(burstDrops(ran.x, ran.y, ran.coins, 'coin', ran.id));
-          useKidsStore.getState().earnXp(Math.ceil(monsterOf(ran).xp / 2));
+          ranOff(ran);
         }
       }
       if (nowTick - lastTower.current > TOWER_SHOT_MS) {
@@ -1390,13 +1419,14 @@ export function KeepField() {
           ) : null}
 
           {ringLevel >= 1
-            ? WALL_EDGES.map((_, edge) => (
+            ? wallSides(town).map((side) => (
                 <WallSide
-                  key={`wall-${edge}`}
+                  key={`wall-${side}`}
                   walls={town}
-                  edge={edge}
+                  side={side}
                   rank={ringLevel}
-                  look={wallLook(wallHp[edge] ?? 1, wallHp[edge] === undefined ? 1 : maxWallEdgeHp(ringLevel))}
+                  look={wallLook(wallHp[side], maxWallEdgeHp(ringLevel))}
+                  flash={runes.side === side && now - runes.at < RUNE_FLASH_MS}
                   worldW={world.w}
                   worldH={world.h}
                 />
@@ -1404,21 +1434,19 @@ export function KeepField() {
             : null}
 
           {ringLevel >= 1
-            ? WALL_EDGES.flatMap(([a, b], edge) => {
-                const max = maxWallEdgeHp(ringLevel);
-                const A = town.slots[a];
-                const B = town.slots[b];
-                const spots = [{ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }];
-                // Trolls bash a mine yard far from the middle of the south side, so its health shows there too.
-                if (edge === 3) spots.push(...town.yards.map((yard) => ({ x: (yard.l + yard.r) / 2, y: yard.b })));
-                return spots.map((at, k) => (
-                  <View
-                    key={`whp-${edge}-${k}`}
-                    style={{ position: 'absolute', left: `${at.x}%`, top: `${at.y}%`, marginLeft: -20, marginTop: 6, zIndex: 5 }}
-                  >
-                    <HpMark hp={wallHp[edge] ?? max} max={max} />
+            ? wallSides(town).map((side) => {
+                const runs = wallRuns(town, side);
+                const last = runs[runs.length - 1];
+                // In the middle of a side, over the gate on the south, and at the far end of a mine yard.
+                const at =
+                  side === 3
+                    ? { x: CAMP.x, y: last.y }
+                    : { x: last.x + (last.flat ? last.length / 2 : 0), y: last.y + (last.flat ? 0 : last.length / 2) };
+                return (
+                  <View key={`whp-${side}`} style={{ position: 'absolute', left: `${at.x}%`, top: `${at.y}%`, marginLeft: -20, marginTop: 6, zIndex: 5 }}>
+                    <HpMark hp={wallHp[side]} max={maxWallEdgeHp(ringLevel)} />
                   </View>
-                ));
+                );
               })
             : null}
 
@@ -1526,6 +1554,8 @@ export function KeepField() {
                   marginTop: -MINE_SIZE / 2,
                   alignItems: 'center',
                   opacity: cooling ? 0.72 : 1,
+                  // Its name lies over the wall of its yard.
+                  zIndex: 4,
                 }}
               >
                 <Image

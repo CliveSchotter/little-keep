@@ -42,7 +42,7 @@ export default function BuildScreen() {
               <Text style={styles.blurb}>
                 {outpostIndex(plan.site) >= 0 ? 'Two towers can stand beside the gold mine. They keep trolls away and help you dig up more coins.' : def?.blurb}
               </Text>
-              <BuildPanel plan={plan} />
+              <BuildPanel plan={plan} wall={state.fortLevel ?? 0} />
             </Bubble>
           );
         })}

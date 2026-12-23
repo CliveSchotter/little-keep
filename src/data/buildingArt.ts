@@ -71,8 +71,8 @@ const TOWERS: ImageSourcePropType[] = [
   require('../../assets/game/tower-site.png'),
   require('../../assets/game/tower.png'),
   require('../../assets/game/tower-stone.png'),
-  require('../../assets/game/tower-brick.png'),
-  require('../../assets/game/tower-cement.png'),
+  require('../../assets/game/tower-ironthorn.png'),
+  require('../../assets/game/tower-moonstone.png'),
 ];
 
 const SITE = require('../../assets/game/site.png') as ImageSourcePropType;

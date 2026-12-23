@@ -101,11 +101,11 @@ export function levelGoals(level: LevelDef, s: ProgressSnap): LevelGoal[] {
     goals.push({
       id,
       text: wall
-        ? `Upgrade all four towers, so the wall turns to ${WALL_NAMES[min]}`
+        ? `Upgrade all four towers to get the ${WALL_NAMES[min]}`
         : min === 1
           ? `Build the ${name}`
           : `Grow the ${name} to level ${min}`,
-      short: wall ? `Wall of ${WALL_NAMES[min]}` : min === 1 ? `Build ${name}` : `${name} level ${min}`,
+      short: wall ? `Get the ${WALL_NAMES[min]}` : min === 1 ? `Build ${name}` : `${name} level ${min}`,
       done: (s.buildingLevels[id] ?? 0) >= min,
       tab: 'build',
     });

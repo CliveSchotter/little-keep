@@ -137,7 +137,7 @@ export function joinXp(recruited: HeroId[], heroXp: HeroXp): number {
 
 /** Takes a hit off a troll. Rounded, so tenths never leave a sliver of health behind. */
 export function hurt(foe: Foe, hit: number): Foe {
-  return { ...foe, hp: Math.max(0, Math.round((foe.hp - hit) * 10) / 10) };
+  return { ...foe, hp: Math.max(0, Math.round((foe.hp - hit) * 100) / 100) };
 }
 
 /** The trolls a swing lands on: the aimed one, then the nearest others in reach. */

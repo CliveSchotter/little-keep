@@ -109,15 +109,8 @@ export function buildingPhase(level: number, maxLevel: number): 1 | 2 | 3 {
 
 export const TOWER_COST = { wood: 8, coins: 8 };
 export const FORT_COST = { wood: 16, coins: 16 };
-export const FORT_NAMES = ['', 'wood', 'stone', 'brick', 'cement'] as const;
-
-/** Pairs of tower indexes that share a perimeter line (N, W, E, S). */
-export const WALL_EDGES: [number, number][] = [
-  [0, 1],
-  [0, 2],
-  [1, 3],
-  [2, 3],
-];
+/** What the towers are made of. The walls between them have names of their own, see `WALL_NAMES`. */
+export const FORT_NAMES = ['', 'wood', 'stone', 'ironthorn', 'moonstone'] as const;
 
 const FOREST_LAYOUT: { c: number; r: number; trees: [number, number][] }[] = [
   { c: 0, r: 0, trees: [[0.22, 0.28], [0.48, 0.2], [0.72, 0.32], [0.3, 0.55], [0.62, 0.58], [0.4, 0.78], [0.78, 0.72]] },

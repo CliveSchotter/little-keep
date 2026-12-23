@@ -25,16 +25,16 @@ const TOWERS: TowerArt[] = [
     boxes: boxes.stone,
   },
   {
-    base: require('../../assets/game/towers/brick.webp'),
-    guard: require('../../assets/game/towers/brick-guard.webp'),
-    flag: require('../../assets/game/towers/brick-flag.webp'),
-    boxes: boxes.brick,
+    base: require('../../assets/game/towers/ironthorn.webp'),
+    guard: require('../../assets/game/towers/ironthorn-guard.webp'),
+    flag: require('../../assets/game/towers/ironthorn-flag.webp'),
+    boxes: boxes.ironthorn,
   },
   {
-    base: require('../../assets/game/towers/cement.webp'),
-    guard: require('../../assets/game/towers/cement-guard.webp'),
-    flag: require('../../assets/game/towers/cement-flag.webp'),
-    boxes: boxes.cement,
+    base: require('../../assets/game/towers/moonstone.webp'),
+    guard: require('../../assets/game/towers/moonstone-guard.webp'),
+    flag: require('../../assets/game/towers/moonstone-flag.webp'),
+    boxes: boxes.moonstone,
   },
 ];
 

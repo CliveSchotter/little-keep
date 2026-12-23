@@ -9,7 +9,8 @@ import { MINI_GAMES } from '../data/miniGames';
 import { MONSTERS, type MonsterKind } from '../game/monsters';
 import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
-import { WALL_NAMES } from '../game/walls';
+import { openYards } from '../game/town';
+import { WALL_NAMES, WALL_POWERS, fullWallHp, savedWallHp } from '../game/walls';
 import { CAMP_MINE, CAMP_MINE_ID, CARRY_MAX, carryRoom, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
 import { buildPlan, campMineFound, outpostIndex, shortText, towerIndex, type BuildSite } from '../game/build';
 import { campaignComplete, currentLevel, levelsCleared, mapReached, mapsWonByOldSave, type ProgressSnap } from '../game/progress';
@@ -200,7 +201,7 @@ const initial = (): Omit<
   towerCharge: [0, 0, 0, 0],
   buildingHp: { ...NOTHING_BUILT, castle: maxBuildingHp('castle', 1) },
   towerHp: [0, 0, 0, 0],
-  wallHp: [0, 0, 0, 0],
+  wallHp: fullWallHp(0),
   levelsSeen: 0,
   introSeen: false,
   goalsRolledUp: false,
@@ -263,13 +264,17 @@ function keepGrewMessage(level: number): string {
 
 function raiseOutpost(state: KidsState, post: number): Grown {
   const outposts = [0, 1].map((n) => n === post || Boolean(state.outposts[n]));
+  const walls = wallRankFrom(towerRanks(state));
+  const wallHp = [...state.wallHp];
+  const opened = openYards(outposts, walls).filter((i) => !openYards(state.outposts, walls).includes(i));
+  for (const i of opened) wallHp[4 + i] = maxWallEdgeHp(walls);
   return {
     message: outposts.every(Boolean)
-      ? wallRankFrom(towerRanks(state)) > 0
+      ? walls > 0
         ? 'Both mine towers stand, and the camp wall reaches round the gold mine now!'
         : 'Both towers watch over the gold mine! Once the camp has a wall, it will reach round the mine.'
       : 'A watch tower stands at the gold mine!',
-    patch: { outposts },
+    patch: { outposts, wallHp },
   };
 }
 
@@ -288,8 +293,8 @@ function raiseTower(state: KidsState, i: number): Grown {
   if (walls > prevWalls) {
     message =
       walls === 1
-        ? `All four towers are up — a ${WALL_NAMES[1]} wall rings the fort!`
-        : `All four towers match, so the wall is ${WALL_NAMES[walls]} now!`;
+        ? `All four towers are up, and a ${WALL_NAMES[1]} rings the camp!`
+        : `All four towers match, so you have the ${WALL_NAMES[walls]} now! ${WALL_POWERS[walls]}`;
   } else if (next === 1) message = `Tower built! ${behind} more to raise the wall.`;
   else if (behind) message = `This tower is ${FORT_NAMES[next]} now! ${behind} more to upgrade the wall.`;
   return {
@@ -312,11 +317,6 @@ function raiseBuilding(state: KidsState, id: BuildingId, name: string, next: num
       buildingHp: { ...state.buildingHp, [id]: maxBuildingHp(id, next) },
     },
   };
-}
-
-function fullWallHp(fortLevel: number): number[] {
-  const max = maxWallEdgeHp(fortLevel);
-  return [max, max, max, max];
 }
 
 export const useKidsStore = create<KidsState>()(
@@ -561,7 +561,7 @@ export const useKidsStore = create<KidsState>()(
         const fortLevel = state.fortLevel ?? 0;
         const max = maxWallEdgeHp(fortLevel);
         if (max <= 0) return { ok: false, message: 'No wall there.', hp: 0 };
-        const wallHp = [...(state.wallHp.length === 4 ? state.wallHp : fullWallHp(fortLevel))];
+        const wallHp = [...state.wallHp];
         const hp = Math.max(0, (wallHp[i] ?? max) - n);
         wallHp[i] = hp;
         const message = hp <= 0 ? 'A wall gave way! Tap where it stood to repair it with wood.' : state.lastMessage;
@@ -612,7 +612,7 @@ export const useKidsStore = create<KidsState>()(
           lastMessage: message,
           messageAt: Date.now(),
           ...(target === 'wall'
-            ? { wallHp: hp }
+            ? { wallHp: [...hp, ...state.wallHp.slice(hp.length)] }
             : tower
               ? { towerHp: [0, 1, 2, 3].map((i) => (i === Number(tower[1]) ? hp[0] : state.towerHp[i] ?? 0)) }
               : { buildingHp: { ...state.buildingHp, [target]: hp[0] } }),
@@ -830,12 +830,7 @@ export const useKidsStore = create<KidsState>()(
             p.towerHp?.length === 4
               ? p.towerHp
               : hydrated.towerLevels.map((n) => (n > 0 ? maxTowerHp(true, n) : 0)),
-          wallHp:
-            p.wallHp?.length === 4
-              ? p.wallHp
-              : hydrated.fortLevel >= 1
-                ? fullWallHp(hydrated.fortLevel)
-                : current.wallHp,
+          wallHp: savedWallHp(p.wallHp, hydrated.fortLevel),
           hordeWave: p.hordeWave ?? 0,
           hordeLevelN: p.hordeLevelN ?? 1,
           choppedTrees: p.choppedTrees ?? current.choppedTrees,

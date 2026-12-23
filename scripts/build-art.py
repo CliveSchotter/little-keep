@@ -38,6 +38,8 @@ C = dict(
     iron="#4B5665", steel="#C3CEDA", gold="#FFC93A", rope="#EBD3A0", sack="#DDB77A", glass="#FFD76A", door="#8A4E25",
     black="#2A1D18", smoke="#FFFFFF", ogre="#93A6C4", ogrepale="#B9C6DB", fur="#F39A45", furpale="#FFE3BE", ember="#E8632E",
     emberpale="#FFB347", pink="#EF8FA0", purple="#7C5BA8", skin="#F5C294",
+    basalt="#5A4A52", basaltdark="#3B3038", crimson="#C22A30", spike="#8C95A3", moon="#8390C6", moondark="#56629C",
+    runeblue="#4FE0FF", flame="#FF8A1E", moss="#6FA84A",
     ruby="#F0384A", topaz="#FFB81F", emerald="#2FC46B", sapphire="#2E8DF2", amethyst="#A65BE8", pearl="#F6EEF8", rune="#B98CFF",
 )
 
@@ -56,7 +58,7 @@ def mat(name):
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
     b.inputs["Roughness"].default_value = 0.15 if name in GEMS else 0.35 if name in ("gold", "steel", "iron") else 0.75
-    if name in ("glass", "fire", "rune"):
+    if name in ("glass", "fire", "rune", "runeblue", "flame"):
         col = rgb("#FF9A2E" if name == "fire" else C[name])
         b.inputs["Base Color"].default_value = col
         b.inputs["Emission Color"].default_value = col
@@ -865,6 +867,22 @@ def stone_tower(m, trim, kind, color, big=False):
     tower_top(1.6, 0.98, trim, m, kind, color)
 
 
+def ironthorn_tower():
+    stone_tower("basalt", "basaltdark", "rogue", "crimson")
+    for u in (-0.45, -0.15, 0.15, 0.45):
+        cyl("spike", u, -0.8, 0.5, 0.075, 0.42, 0, rot=(math.pi / 2 + 0.5, 0, 0), seg=8)
+    for u in (-0.48, 0.48):  # Clear of the door.
+        cyl("spike", 0.8, u, 0.5, 0.075, 0.42, 0, rot=(0, math.pi / 2 - 0.5, 0), seg=8)
+
+
+def moonstone_tower():
+    stone_tower("moon", "moondark", "elf", "roofblue", True)
+    for f in (Face("F", -0.55), Face("R", 0.55)):
+        for u in (-0.36, 0.36):
+            f.box("runeblue", u, 0.72, 0.06, 0.5, 0.03, 0.05, line=0)
+            f.box("runeblue", u, 0.95, 0.18, 0.05, 0.03, 0.05, line=0)
+
+
 def hall():
     """The main store of the camp: a long hall with its doors wide open on the wood and gold inside."""
     ground(1.95)
@@ -1670,8 +1688,8 @@ ALL = {
     "mill": mill1, "mill-2": mill2, "mill-3": mill3,
     "tower": tower1,
     "tower-stone": lambda: stone_tower("stone", "beam", "knight", "blue"),
-    "tower-brick": lambda: stone_tower("brick", "beam", "rogue", "red"),
-    "tower-cement": lambda: stone_tower("cement", "stonedark", "elf", "roofblue", True),
+    "tower-ironthorn": ironthorn_tower,
+    "tower-moonstone": moonstone_tower,
     **{name + (f"-{n}" if n > 1 else ""): (lambda f=f, n=n: f(n)) for n in (1, 2, 3) for name, f in (
         ("bakery", bakery), ("cottage", cottages), ("mason", mason), ("stable", stable),
         ("fountain", fountain), ("archery", archery), ("inn", inn))},

@@ -2,14 +2,16 @@ import { CAMP_COL, CAMP_ROW, MAP, OUTPOST_SLOTS, TOWER_SLOTS, cellKey, tileOf } 
 
 /** Where the wall runs, in % of the world. */
 export type Ring = { l: number; r: number; t: number; b: number };
+/** Ground round a mine that the wall takes in. `side` is its place among the wall's sides, and `door` the way in from the camp. */
+export type Yard = Ring & { side: number; door: [number, number] };
 export type Town = {
   ring: Ring;
   /** The corners, in the order of `TOWER_SLOTS`: top left, top right, bottom left, bottom right. */
   slots: { i: number; x: number; y: number }[];
   /** Map tiles the town reaches into. They never lie in fog. */
   tiles: string[];
-  /** Mines the wall has grown out to. Each opens into the camp on its north side. */
-  yards: Ring[];
+  /** Mines the wall has grown out to. Each has a door to the camp on its north side. */
+  yards: Yard[];
 };
 
 const CAMP_RING: Ring = { l: TOWER_SLOTS[0].x, r: TOWER_SLOTS[1].x, t: TOWER_SLOTS[0].y, b: TOWER_SLOTS[2].y };
@@ -26,11 +28,14 @@ const GROWTH: { from: number; ring: Partial<Ring> }[] = [
 
 /**
  * The yard round each mine that the wall can take in, and the watch towers on its corners (by their place in `OUTPOST_SLOTS`).
- * A yard hangs under the south wall, east of the gate, so another mine needs only another line here.
+ * A yard hangs under the south wall, east of the gate, and breaks and mends on its own, so another mine needs only another line here, with the next `side`.
  */
-export const MINE_YARDS: { posts: number[]; ring: Ring }[] = [
-  { posts: [0, 1], ring: { l: OUTPOST_SLOTS[0].x, r: OUTPOST_SLOTS[1].x, t: CAMP_RING.b, b: OUTPOST_SLOTS[0].y } },
+export const MINE_YARDS: { posts: number[]; ring: Yard }[] = [
+  { posts: [0, 1], ring: { l: OUTPOST_SLOTS[0].x, r: OUTPOST_SLOTS[1].x, t: CAMP_RING.b, b: OUTPOST_SLOTS[0].y, side: 4, door: [55.4, 58.6] } },
 ];
+
+/** The four sides of the camp, and one for every mine yard there can be. */
+export const WALL_SIDES = 4 + MINE_YARDS.length;
 
 /** The yards inside the wall: there is a wall, and every watch tower of the yard stands. */
 export function openYards(outposts: boolean[] | undefined, wall: number): number[] {

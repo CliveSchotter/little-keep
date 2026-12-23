@@ -47,7 +47,7 @@ export function towerCanGrow(
   const lv = ranks[i] ?? 0;
   const cap = towerCap(state);
   if (lv >= TOWER_MAX_RANK) {
-    return { ok: false, next: lv, cap, message: 'This tower is as strong as it gets — cement.' };
+    return { ok: false, next: lv, cap, message: 'This tower is as strong as it gets.' };
   }
   if (lv >= cap) {
     return {

@@ -75,7 +75,7 @@ if TOWN == "big":
 # The walls of the mine's yard: left, right, top, bottom, and how far past them the picture goes.
 YARD, YARD_EDGE = (54.2, 65.8, 63.5, 81.6), 4.0
 if YARD_ONLY:
-    PATHS += [(1.8, [(51, 64.5), (55.6, 67.4), (58.6, 71.6), (60, 75)])]
+    PATHS += [(1.8, [(57, 62), (57.2, 66), (58.8, 71), (60, 75)])]
     PLAZAS.append(((60, 76.6), 3.6, 2.9))
 
 # Lawn, forest floor from shade to light, the step between them, dirt, and the turf along a path.

@@ -1,6 +1,7 @@
 import type { BuildingId } from '../data/types';
 import { maxBuildingHp, maxTowerHp, maxWallEdgeHp } from './combat';
 import { towerRanks, wallRank } from './keep';
+import { sidesToMend } from './walls';
 
 export type RepairTarget = 'wall' | `tower-${number}` | BuildingId;
 
@@ -10,15 +11,16 @@ export type RepairSnap = {
   buildingHp: Record<BuildingId, number>;
   towerHp: number[];
   wallHp: number[];
+  outposts?: boolean[];
 };
 
 export type RepairPart = { hp: number; max: number };
 
-/** What the target is made of: four sides for the wall, one part for anything else, none if it isn't built. */
+/** What the target is made of: the sides of the wall, one part for anything else, none if it isn't built. */
 export function repairParts(s: RepairSnap, target: RepairTarget): RepairPart[] {
   if (target === 'wall') {
     const max = maxWallEdgeHp(wallRank(s));
-    return max > 0 ? [0, 1, 2, 3].map((i) => ({ hp: s.wallHp[i] ?? max, max })) : [];
+    return max > 0 ? sidesToMend(s.outposts, wallRank(s)).map((i) => ({ hp: s.wallHp[i] ?? max, max })) : [];
   }
   const tower = /^tower-(\d)$/.exec(target);
   if (tower) {

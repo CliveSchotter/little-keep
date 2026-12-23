@@ -30,7 +30,7 @@ if "--out" in args:
     OUT = Path(args[at + 1]).resolve()
     del args[at:at + 2]
 
-LEVELS = {"wood": "tower", "stone": "tower-stone", "brick": "tower-brick", "cement": "tower-cement"}
+LEVELS = {"wood": "tower", "stone": "tower-stone", "ironthorn": "tower-ironthorn", "moonstone": "tower-moonstone"}
 SIZE = 512
 COLS = 8
 FLAG_FRAMES = 8
