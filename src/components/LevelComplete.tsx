@@ -25,7 +25,8 @@ export function LevelComplete() {
   const seeLevels = useKidsStore((s) => s.seeLevels);
   const snap = useProgress();
   const won = levelsCleared(snap) > snap.levelsSeen;
-  const due = started && (won || !introSeen);
+  const playing = useKidsStore((s) => s.playing);
+  const due = started && !playing && (won || !introSeen);
   const [open, setOpen] = useState(false);
   const [pop] = useState(() => new Animated.Value(0));
 

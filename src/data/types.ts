@@ -8,6 +8,7 @@ export type HeroId = 'pip' | 'mira' | 'blink' | 'nana';
 
 export type QuestId =
   | 'baker'
+  | 'sled'
   | 'garden'
   | 'kitten'
   | 'woods'

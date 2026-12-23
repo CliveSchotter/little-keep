@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { LevelComplete } from '../../src/components/LevelComplete';
 import { LevelUpBanner } from '../../src/components/LevelUpBanner';
+import { QuestGame } from '../../src/components/games/QuestGame';
 import { useKidsStore } from '../../src/store/kidsStore';
 import { colors, fonts } from '../../src/theme/theme';
 
@@ -80,6 +81,7 @@ export default function TabsLayout() {
           }}
         />
       </Tabs>
+      <QuestGame />
       <LevelComplete />
       <LevelUpBanner />
     </View>

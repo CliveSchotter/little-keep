@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
+import { MINI_GAMES } from '../data/miniGames';
 import type { HeroId, QuestId, Resources } from '../data/types';
 import { buildPlan, isBuildSite, type BuildSite, type CostLine } from '../game/build';
 import { currentLevel, mapReached } from '../game/progress';
@@ -34,7 +35,7 @@ function costText(cost: Partial<Resources>): string {
 export function FieldSheet({ target, onClose }: Props) {
   const buildingLevels = useKidsStore((s) => s.buildingLevels);
   const questsDone = useKidsStore((s) => s.questsDone);
-  const doQuest = useKidsStore((s) => s.doQuest);
+  const startQuest = useKidsStore((s) => s.startQuest);
   const recruit = useKidsStore((s) => s.recruit);
   const recruited = useKidsStore((s) => s.recruited);
   const heroXp = useKidsStore((s) => s.heroXp);
@@ -64,7 +65,7 @@ export function FieldSheet({ target, onClose }: Props) {
   }, [target]);
 
   const runQuest = (id: QuestId) => {
-    const result = doQuest(id);
+    const result = startQuest(id);
     if (result.ok) onClose();
     else setError(result.message);
   };
@@ -129,7 +130,7 @@ export function FieldSheet({ target, onClose }: Props) {
       sentence = quest.blurb;
       meta = `Needs power ${quest.powerNeeded}`;
       cost = questCost({ resources, carryingWood, carryingCoins }, quest);
-      primary = { label: 'Go Adventure', tone: 'green', onPress: () => runQuest(quest.id) };
+      primary = { label: MINI_GAMES[quest.id] ? 'Play' : 'Go Adventure', tone: 'green', onPress: () => runQuest(quest.id) };
     }
   } else {
     const hero = HEROES.find((h) => h.id === (target as HeroId))!;
