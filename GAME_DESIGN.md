@@ -74,6 +74,13 @@ Baddies are **trolls, ogres, and other lumpy mischief** — shoo, trick, or send
 - Shoo a sleepy **ogre** from the sunny woods path  
 - Celebrate the Star Fair  
 
+### Quests as mini games
+
+A quest is played, not tapped. Which game a quest has, its words and its rules are in `src/data/miniGames.ts`; a quest that isn't listed there is still done with one tap. The supplies are paid only on a win, leaving or losing costs nothing, the field holds still meanwhile, and a finished game can be played again for fun without a reward.
+
+- **Path puzzle** (Help the Baker): turn stones until one path runs from the camp to the bakery past the flour and the firewood. It can't be lost, and a hint puts one stone right. Logic: `src/game/roadPuzzle.ts`.
+- **Escape** (Firewood Run, optional, from map 1): three lanes, about 30 seconds. Three bumps and the trolls have the wood. Every lost run makes the next one 10% slower, down to 60%. A free lane always leads on. Logic: `src/game/escapeRun.ts`.
+
 ## Visual direction
 
 - Soft sky blue → meadow green → warm gold accents  

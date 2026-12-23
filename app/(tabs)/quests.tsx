@@ -10,6 +10,7 @@ import { Shell } from '../../src/components/Shell';
 import { Toast } from '../../src/components/Toast';
 import { TopBar } from '../../src/components/TopBar';
 import { QUESTS } from '../../src/data/catalog';
+import { MINI_GAMES } from '../../src/data/miniGames';
 import { XP, partyPower } from '../../src/game/heroes';
 import { mapReached } from '../../src/game/progress';
 import { questBlock, questCost } from '../../src/game/quests';
@@ -21,7 +22,7 @@ export default function QuestsScreen() {
   const insets = useSafeAreaInsets();
   const castle = useKidsStore((s) => s.buildingLevels.castle);
   const questsDone = useKidsStore((s) => s.questsDone);
-  const doQuest = useKidsStore((s) => s.doQuest);
+  const startQuest = useKidsStore((s) => s.startQuest);
   const reset = useKidsStore((s) => s.reset);
   const lastMessage = useKidsStore((s) => s.lastMessage);
   const power = useKidsStore((s) => partyPower(s.recruited, s.heroXp));
@@ -83,17 +84,22 @@ export default function QuestsScreen() {
               )}
               {block ? <Text style={styles.block}>{block}</Text> : null}
               {done ? (
-                <Text style={styles.done}>Finished — the keep is safer</Text>
+                <>
+                  <Text style={styles.done}>Finished — the keep is safer</Text>
+                  {MINI_GAMES[q.id] ? (
+                    <BigButton label="Play again for fun" tone="soft" onPress={() => startQuest(q.id)} style={{ marginTop: 10 }} />
+                  ) : null}
+                </>
               ) : (
                 <BigButton
-                  label={q.onField ? 'Show me on Home' : 'Go Adventure'}
+                  label={q.onField ? 'Show me on Home' : MINI_GAMES[q.id] ? 'Play' : 'Go Adventure'}
                   tone="green"
                   onPress={() => {
                     if (q.onField) {
                       router.navigate('/home');
                       return;
                     }
-                    setTried(doQuest(q.id).ok ? null : q.id);
+                    setTried(startQuest(q.id).ok ? null : q.id);
                   }}
                   style={{ marginTop: 10 }}
                 />

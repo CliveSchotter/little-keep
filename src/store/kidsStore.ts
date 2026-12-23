@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { LEVELS } from '../data/campaign';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { BuildingId, Fund, HeroId, QuestId, Resources } from '../data/types';
+import { MINI_GAMES } from '../data/miniGames';
 import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
 import { CARRY_MAX, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
@@ -68,10 +69,17 @@ export interface KidsState {
   heroXp: HeroXp;
   /** Level ups still to be told, oldest first. */
   levelUps: LevelUpNews[];
+  /** The quest whose mini game is open. The field holds still behind it. */
+  playing: QuestId | null;
 
   startGame: (name: string) => void;
   collect: () => { ok: boolean; message: string };
   recruit: (id: HeroId) => { ok: boolean; message: string };
+  /** Opens the quest's mini game, or does the quest when it has none. A finished game can be played again for fun. */
+  startQuest: (id: QuestId) => { ok: boolean; message: string };
+  /** Closes the mini game. Nothing is paid or won by leaving. */
+  leaveQuest: () => void;
+  /** Pays for the quest and gives its reward, once. */
   doQuest: (id: QuestId) => { ok: boolean; message: string };
   pickWood: (n: number, quiet?: boolean) => { ok: boolean; message: string; taken: number; leftover: number };
   pickCoins: (n: number, quiet?: boolean) => { ok: boolean; message: string; taken: number; leftover: number };
@@ -130,6 +138,8 @@ const initial = (): Omit<
   | 'startGame'
   | 'collect'
   | 'recruit'
+  | 'startQuest'
+  | 'leaveQuest'
   | 'doQuest'
   | 'pickWood'
   | 'pickCoins'
@@ -190,6 +200,7 @@ const initial = (): Omit<
   goalsRolledUp: false,
   heroXp: { pip: 0 },
   levelUps: [],
+  playing: null,
   ...freshMap(1),
 });
 
@@ -342,6 +353,18 @@ export const useKidsStore = create<KidsState>()(
           message: `${hero.name} joined! ${hero.presence}`,
         };
       },
+
+      startQuest: (id) => {
+        const state = get();
+        if (!MINI_GAMES[id]) return get().doQuest(id);
+        const quest = QUESTS.find((q) => q.id === id);
+        const block = state.questsDone.includes(id) || !quest ? null : questBlock(state, quest);
+        if (block) return { ok: false, message: block };
+        set({ playing: id });
+        return { ok: true, message: '' };
+      },
+
+      leaveQuest: () => set({ playing: null }),
 
       doQuest: (id) => {
         const state = get();
@@ -743,6 +766,7 @@ export const useKidsStore = create<KidsState>()(
           // A toast belongs to the session that raised it, so don't replay it on load.
           lastMessage: null,
           levelUps: [],
+          playing: null,
           heroXp,
           resources,
           buildingLevels,

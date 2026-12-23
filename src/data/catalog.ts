@@ -139,6 +139,18 @@ export const QUESTS: QuestDef[] = [
     unlockCastle: 1,
   },
   {
+    id: 'sled',
+    fromMap: 1,
+    name: 'Firewood Run',
+    blurb: 'Pull a sled of firewood to the village before the trolls catch you.',
+    emoji: '🛷',
+    powerNeeded: 10,
+    cost: { food: 5 },
+    rewardStars: 2,
+    rewardWood: 10,
+    unlockCastle: 1,
+  },
+  {
     id: 'garden',
     fromMap: 3,
     onField: true,

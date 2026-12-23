@@ -41,8 +41,8 @@ export function levelsCleared(s: ProgressSnap): number {
 }
 
 /** True while a story card should cover the game, so the field holds still. */
-export function storyWaits(s: ProgressSnap & { introSeen: boolean }): boolean {
-  return !s.introSeen || levelsCleared(s) > s.levelsSeen;
+export function storyWaits(s: ProgressSnap & { introSeen: boolean; playing?: QuestId | null }): boolean {
+  return !s.introSeen || Boolean(s.playing) || levelsCleared(s) > s.levelsSeen;
 }
 
 /**
