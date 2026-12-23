@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 import {
   ACTIONS,
   ACTOR_FACE,
@@ -125,9 +125,10 @@ export function Troll({ foe, size: usual, targeted }: { foe: Foe; size: number; 
   }, [shooed, flee]);
 
   if (shooed && gone) return null;
-  const bashing = !shooed && now < foe.nextBash + 200;
+  const dazed = !shooed && now < (foe.dazedUntil ?? 0);
+  const bashing = !shooed && !dazed && now < foe.nextBash + 200;
   // One that has taken its wood waits by the hut, unmoving, until it is shooed.
-  const waiting = !shooed && !bashing && (foe.raided || foe.still);
+  const waiting = !shooed && !bashing && (foe.raided || foe.still || dazed);
   const away = foe.x <= CAMP.x ? -1 : 1;
   return (
     <View
@@ -191,6 +192,7 @@ export function Troll({ foe, size: usual, targeted }: { foe: Foe; size: number; 
           />
         ) : null}
       </Animated.View>
+      {dazed ? <Text style={styles.stars}>✨</Text> : null}
       {foe.hp < foe.max && !shooed ? (
         <View style={styles.hpTrack}>
           <View
@@ -226,6 +228,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(242, 193, 78, 0.28)',
   },
   dust: { position: 'absolute', bottom: 2, width: 14, height: 14, borderRadius: 7, backgroundColor: '#F1E4C6' },
+  stars: { position: 'absolute', top: -14, fontSize: 18 },
   hpTrack: {
     width: 28,
     height: 5,

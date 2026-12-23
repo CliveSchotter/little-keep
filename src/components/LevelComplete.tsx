@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LAND_END, LEVELS } from '../data/campaign';
 import { STORY_ART } from '../data/storyArt';
+import { XP } from '../game/heroes';
 import { currentLevel, levelGoals, levelsCleared } from '../game/progress';
 import { useKidsStore, useProgress } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
@@ -59,6 +60,7 @@ export function LevelComplete() {
               <Text style={styles.title}>{`⭐ Level ${played.n} complete!`}</Text>
               <Image source={STORY_ART[played.pic][1]} style={styles.pic} resizeMode="contain" />
               <Text style={styles.story}>{played.ending}</Text>
+              <Text style={styles.up}>{`+${XP.map} XP for everyone in the party`}</Text>
             </>
           ) : null}
           {next ? (

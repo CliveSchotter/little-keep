@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { LevelComplete } from '../../src/components/LevelComplete';
+import { LevelUpBanner } from '../../src/components/LevelUpBanner';
 import { colors, fonts } from '../../src/theme/theme';
 
 const TINT = {
@@ -66,6 +67,7 @@ export default function TabsLayout() {
         />
       </Tabs>
       <LevelComplete />
+      <LevelUpBanner />
     </View>
   );
 }
