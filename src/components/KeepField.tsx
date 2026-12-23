@@ -90,7 +90,7 @@ import { BuildSpot } from './BuildSpot';
 import { GuardTower, TOWER_H, TOWER_LIFT, TOWER_W, TowerArrow, aimFrom } from './GuardTower';
 import { FillPad, HallPad, PayTag, SpotPad } from './FillPad';
 import { KITTEN_ART, SPOT_ART } from '../data/storyArt';
-import { canPaySpot, onSpotPad, spotCost, spotOf, spotReady } from '../game/spots';
+import { SPOT_RISE, canPaySpot, onSpotPad, spotBase, spotCost, spotOf, spotReady } from '../game/spots';
 import { Backpack } from './Backpack';
 import { FieldSheet, type FieldTarget } from './FieldSheet';
 import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTapped } from './Forest';
@@ -1171,6 +1171,7 @@ export function KeepField() {
   const reachPx = world.w > 0 ? (reach / 100) * world.w : 90;
   const hallSize = drawnPx(PLOTS.store.w);
   const spotPx = spot ? plotPx(world.w, spot.w) : 0;
+  const spotDone = spotStage >= (spot?.cost ? 2 : 1);
   const carryTotal = carryingWood + carryingCoins;
 
   const onSparkleCollect = () => {
@@ -1408,8 +1409,6 @@ export function KeepField() {
   );
   const stone = inScene || stoneUp ? <DragonStone worldW={world.w} worldH={world.h} scale={scale} rising={inScene} /> : null;
   const pinesShown = world.w > 0 ? woods.pines.filter((p) => pineInView(p, camXY, view, world, inView.w)) : [];
-  const pinesBack = pinesShown.filter((p) => p.y <= feetY);
-  const pinesFront = pinesShown.filter((p) => p.y > feetY);
 
   // Blink has to join before the gold can be looked for.
   const mineOpen = Boolean(chapter.winMine && recruited.includes('blink') && !farGoldFound({ revealedMines }));
@@ -1516,6 +1515,67 @@ export function KeepField() {
     );
   };
 
+  const spotArt = spot ? (
+    <Image
+      key={`spot-${spot.id}`}
+      source={SPOT_ART[spot.id][spotDone ? 1 : 0]}
+      style={{
+        position: 'absolute',
+        left: `${spot.x}%`,
+        top: `${spot.y}%`,
+        width: spotPx,
+        height: spotPx,
+        marginLeft: -spotPx / 2,
+        marginTop: -spotPx * SPOT_RISE,
+      }}
+      resizeMode="contain"
+    />
+  ) : null;
+
+  const renderMine = (mine: MineDef) => {
+    const cooling = now < (mineCool[mine.id] ?? 0);
+    const digging = mineId === mine.id;
+    return (
+      <View
+        key={mine.id}
+        style={{
+          position: 'absolute',
+          left: `${mine.x}%`,
+          top: `${mine.y}%`,
+          width: MINE_SIZE,
+          height: MINE_SIZE,
+          marginLeft: -MINE_SIZE / 2,
+          marginTop: -MINE_SIZE / 2,
+          alignItems: 'center',
+          opacity: cooling ? 0.72 : 1,
+          // In front of the hero, its name lies over the wall of its yard.
+          zIndex: mine.y > feetY ? 4 : 0,
+        }}
+      >
+        <Image
+          source={MINE_ART}
+          style={{
+            width: MINE_SIZE,
+            height: MINE_SIZE,
+            transform: digging ? [{ rotate: now % 160 < 80 ? '-4deg' : '4deg' }] : undefined,
+          }}
+          resizeMode="contain"
+        />
+        {!cooling && !digging ? <Text style={styles.sparkle}>✨</Text> : null}
+        <View style={styles.mineTag}>
+          <Text style={[styles.mineName, nameSize(11, scale)]}>Gold Mine</Text>
+        </View>
+      </View>
+    );
+  };
+
+  /** What stands in the woods, from back to front. The hero is drawn between what is behind them and what is in front. */
+  const standing = [
+    ...pinesShown.map((p) => ({ y: p.y, node: renderPine(p) })),
+    ...(spot && world.w > 0 ? [{ y: spot.y + (spotBase(spot.id, spotDone, ((hero.x - spot.x) / 100) * (world.w / spotPx)) * spotPx * 100) / world.h, node: spotArt }] : []),
+    ...woods.mines.filter((mine) => canMine(mine, chopped, revealedMines) && revealedSet.has(mine.tile)).map((mine) => ({ y: mine.y, node: renderMine(mine) })),
+  ].sort((a, b) => a.y - b.y);
+
   return (
     <View
       style={styles.fieldBox}
@@ -1530,22 +1590,6 @@ export function KeepField() {
         <Animated.View style={[styles.world, { width: world.w, height: world.h, left: camXY.x, top: camXY.y }, sceneShot]}>
           <Ground worldW={world.w} revealed={revealedSet} map={map} yards={town.yards} />
 
-          {spot ? (
-            <Image
-              source={SPOT_ART[spot.id][spotStage >= (spot.cost ? 2 : 1) ? 1 : 0]}
-              style={{
-                position: 'absolute',
-                left: `${spot.x}%`,
-                top: `${spot.y}%`,
-                width: spotPx,
-                height: spotPx,
-                marginLeft: -spotPx / 2,
-                marginTop: -spotPx * 0.62,
-                zIndex: 1,
-              }}
-              resizeMode="contain"
-            />
-          ) : null}
           {spot?.id === 'bumble' && spotStage < 2 ? (
             <Text style={[styles.snore, { left: `${spot.x - 5}%`, top: `${spot.y - 7 - (now % 2000) / 1200}%`, opacity: 1 - (now % 2000) / 2200 }]}>
               z Z z
@@ -1698,43 +1742,6 @@ export function KeepField() {
             </View>
           </View>
 
-          {woods.mines.filter((mine) => canMine(mine, chopped, revealedMines) && revealedSet.has(mine.tile)).map((mine) => {
-            const cooling = now < (mineCool[mine.id] ?? 0);
-            const digging = mineId === mine.id;
-            return (
-              <View
-                key={mine.id}
-                style={{
-                  position: 'absolute',
-                  left: `${mine.x}%`,
-                  top: `${mine.y}%`,
-                  width: MINE_SIZE,
-                  height: MINE_SIZE,
-                  marginLeft: -MINE_SIZE / 2,
-                  marginTop: -MINE_SIZE / 2,
-                  alignItems: 'center',
-                  opacity: cooling ? 0.72 : 1,
-                  // Its name lies over the wall of its yard.
-                  zIndex: 4,
-                }}
-              >
-                <Image
-                  source={MINE_ART}
-                  style={{
-                    width: MINE_SIZE,
-                    height: MINE_SIZE,
-                    transform: digging ? [{ rotate: now % 160 < 80 ? '-4deg' : '4deg' }] : undefined,
-                  }}
-                  resizeMode="contain"
-                />
-                {!cooling && !digging ? <Text style={styles.sparkle}>✨</Text> : null}
-                <View style={styles.mineTag}>
-                  <Text style={[styles.mineName, nameSize(11, scale)]}>Gold Mine</Text>
-                </View>
-              </View>
-            );
-          })}
-
           {town.slots.map((slot) => {
             const plan = plans.find((q) => q.site === `tower-${slot.i}`)!;
             const lv = plan.level;
@@ -1814,7 +1821,8 @@ export function KeepField() {
                   marginLeft: -26,
                   marginTop: -32,
                   alignItems: 'center',
-                  zIndex: 5,
+                  // Drawn before the hero, so without a lift the hero stands in front.
+                  zIndex: pad.y + (HERO_FEET / world.h) * 100 > feetY ? 5 : 0,
                 }}
               >
                 {inScene ? null : <View style={styles.courtPad} />}
@@ -1829,7 +1837,7 @@ export function KeepField() {
           <QuillCamp worldW={inView.w} telling={inScene || (!!errand && errand.at === FLAG)} />
           {feetY >= STONE.y ? stone : null}
 
-          {pinesBack.map(renderPine)}
+          {standing.filter((s) => s.y <= feetY).map((s) => s.node)}
 
           {drops.map((drop) => (
             <View
@@ -1912,7 +1920,7 @@ export function KeepField() {
           </Animated.View>
 
           {feetY < STONE.y ? stone : null}
-          {pinesFront.map(renderPine)}
+          {standing.filter((s) => s.y > feetY).map((s) => s.node)}
           {glints.map((p, i) => (
             <Text
               key={`glint-${p.id}`}
