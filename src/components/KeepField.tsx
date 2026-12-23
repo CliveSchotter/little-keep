@@ -108,6 +108,7 @@ import { DOOR_POST, WallSide } from './WallSide';
 import { Weather } from './Weather';
 
 const MINE_ART = require('../../assets/game/mine.png') as ImageSourcePropType;
+const CAMP_ICON = require('../../assets/game/tabs/camp.png') as ImageSourcePropType;
 
 const TILE_SCALE = 1.12;
 const RUNE_FLASH_MS = 450;
@@ -2010,14 +2011,15 @@ export function KeepField() {
 
       {inTown(hero) ? null : (
         <Pressable
-          style={styles.homeBtn}
+          style={({ pressed }) => [styles.homeBtn, pressed && styles.homePressed]}
           accessibilityRole="button"
+          accessibilityLabel="Back to camp"
           onPress={() => {
             posRef.current = { ...HOME };
             syncAvatar();
           }}
         >
-          <Text style={styles.homeGlyph}>Camp</Text>
+          <Image source={CAMP_ICON} style={styles.homeIcon} resizeMode="contain" />
         </Pressable>
       )}
 
@@ -2229,20 +2231,22 @@ const styles = StyleSheet.create({
     gap: 2,
     position: 'relative',
   },
+  // The same gold medallion as the open tab's, so it reads as one of the game's own buttons.
   homeBtn: {
     position: 'absolute',
     left: 10,
     top: STRIP_PX + 2,
     width: 56,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: colors.cream,
-    borderWidth: 2,
-    borderColor: colors.border,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FBE3A4',
+    borderWidth: 3,
+    borderColor: colors.goldDeep,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 12,
   },
-  homeGlyph: { fontFamily: fonts.displayMed, fontSize: 13, color: colors.ink },
+  homePressed: { transform: [{ scale: 0.92 }] },
+  homeIcon: { width: 44, height: 44 },
   joyWrap: { position: 'absolute', left: 16, bottom: 18, zIndex: 12 },
 });
