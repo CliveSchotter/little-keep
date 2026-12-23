@@ -1843,7 +1843,7 @@ export function KeepField() {
             <FallingPine key={felled.id} pine={felledPine} season={map.season} worldW={world.w} away={felled.away} />
           ) : null}
 
-          {towerShot ? <TowerArrow key={towerShot.at} slot={[...town.slots, ...OUTPOST_SLOTS][towerShot.tower]} shot={towerShot} world={world} /> : null}
+          {towerShot ? <TowerArrow key={towerShot.at} shot={towerShot} world={world} /> : null}
           {shot ? (
             <View
               style={[styles.shot, { left: `${shotX}%`, top: `${shotY}%`, transform: [{ rotate: `${shot.arrow ? shotDeg : 0}deg` }] }]}

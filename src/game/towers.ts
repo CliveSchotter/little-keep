@@ -3,8 +3,8 @@ import type { Foe } from './combat';
 import { distPct } from './world';
 
 export type TowerSlot = { i: number; x: number; y: number };
-/** An arrow on its way: which tower sent it, where it is going, and when it gets there. */
-export type TowerShot = { tower: number; foe: string; x: number; y: number; at: number; lands: number };
+/** An arrow on its way: which tower sent it and from where, where it is going, and when it gets there. */
+export type TowerShot = { tower: number; from: { x: number; y: number }; level: number; foe: string; x: number; y: number; at: number; lands: number };
 
 export const TOWER_RANGE = 12;
 /** The towers share one beat, and each time one of them shoots. */
@@ -17,12 +17,17 @@ export function towerTarget(slot: TowerSlot, level: number, hp: number, foes: Fo
   return foes.find((f) => f.hp > 0 && distPct(slot.x, slot.y, f.x, f.y) <= TOWER_RANGE + level + extra) ?? null;
 }
 
-/** The next tower to shoot. They take turns, starting after the one that shot last. */
+/**
+ * The next tower to shoot. They take turns, starting after the one that shot last (`last` is its `i`).
+ * The slots can be any towers in any order: levels and health are looked up by each slot's `i`.
+ */
 export function nextTowerShot(slots: TowerSlot[], last: number, levels: number[], hps: number[], foes: Foe[], now: number, extra = 0): TowerShot | null {
+  const from = slots.findIndex((s) => s.i === last);
   for (let n = 1; n <= slots.length; n++) {
-    const slot = slots[(last + n) % slots.length];
-    const foe = towerTarget(slot, levels[slot.i] ?? 0, hps[slot.i] ?? 1, foes, extra);
-    if (foe) return { tower: slot.i, foe: foe.id, x: foe.x, y: foe.y, at: now, lands: now + ARROW_MS };
+    const slot = slots[(from + n) % slots.length];
+    const level = levels[slot.i] ?? 0;
+    const foe = towerTarget(slot, level, hps[slot.i] ?? 1, foes, extra);
+    if (foe) return { tower: slot.i, from: { x: slot.x, y: slot.y }, level, foe: foe.id, x: foe.x, y: foe.y, at: now, lands: now + ARROW_MS };
   }
   return null;
 }
