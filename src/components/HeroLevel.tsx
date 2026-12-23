@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import type { HeroId } from '../data/types';
 import { levelOf, levelProgress, nextSkill, skillRank, skillText } from '../game/heroes';
+import { jobText } from '../game/helpers';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 
@@ -42,6 +43,7 @@ export function HeroGrowth({ id }: { id: HeroId }) {
         <Text style={styles.count}>{need ? `${have} / ${need} XP` : 'Top level'}</Text>
       </View>
       <XpBar have={have} need={need} height={10} />
+      <Text style={styles.job}>{`Job in camp: ${jobText(id, level)}`}</Text>
       {has ? <Text style={styles.skill}>{`${has.name}: ${has.text}`}</Text> : null}
       {next ? (
         <Text style={styles.next}>
@@ -117,6 +119,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   level: { fontFamily: fonts.displaySemi, fontSize: 17, color: colors.ink },
   count: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.inkSoft },
+  job: { fontFamily: fonts.bodySemi, fontSize: 14, lineHeight: 19, color: colors.ink },
   skill: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 19, color: colors.meadowDeep },
   next: { fontFamily: fonts.bodySemi, fontSize: 13, lineHeight: 18, color: colors.inkSoft },
   burst: { position: 'absolute', left: 0, top: 0, alignItems: 'center', zIndex: 9, pointerEvents: 'none' },

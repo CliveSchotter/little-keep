@@ -77,3 +77,24 @@ describe('saves', () => {
     expect(game().levelUps).toEqual([]);
   });
 });
+
+describe('the camp jobs', () => {
+  it('mend one part, a broken one too, and never past full', () => {
+    game().reset();
+    useKidsStore.setState((s) => ({ towerLevels: [1, 1, 0, 0], towerHp: [0, 35, 0, 0], buildingHp: { ...s.buildingHp, castle: 20 } }));
+    game().mendPart({ kind: 'tower', i: 0 }, 2);
+    game().mendPart({ kind: 'tower', i: 1 }, 5);
+    game().mendPart({ kind: 'tower', i: 2 }, 5);
+    game().mendPart({ kind: 'building', id: 'castle' }, 3);
+    expect(game().towerHp).toEqual([2, 36, 0, 0]);
+    expect(game().buildingHp.castle).toBe(23);
+  });
+
+  it('put wood in the hall, not on the back', () => {
+    game().reset();
+    const { wood } = game().resources;
+    game().storeWood(3);
+    expect(game().resources.wood).toBe(wood + 3);
+    expect(game().carryingWood).toBe(0);
+  });
+});

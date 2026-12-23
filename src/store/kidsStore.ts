@@ -7,7 +7,7 @@ import { BUILDINGS, HEROES, NOTHING_BUILT, QUESTS } from '../data/catalog';
 import type { BuildingId, Fund, HeroId, QuestId, Resources } from '../data/types';
 import { MINI_GAMES } from '../data/miniGames';
 import { MONSTERS, type MonsterKind } from '../game/monsters';
-import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
+import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type BashHit, type Foe } from '../game/combat';
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
 import { openYards } from '../game/town';
 import { WALL_NAMES, WALL_POWERS, fullWallHp, savedWallHp } from '../game/walls';
@@ -116,6 +116,10 @@ export interface KidsState {
   nextLevelUp: () => void;
   /** Gives everything still standing in the camp some health back. */
   mendCamp: (n: number) => void;
+  /** Puts some health back into one part of the camp, a broken one too. */
+  mendPart: (part: BashHit, n: number) => void;
+  /** Puts wood straight into the Storage Hall. */
+  storeWood: (n: number) => void;
   /** The place on this map is reached, cleared or brought home. */
   advanceSpot: () => void;
   /** Puts food, wood and coins into the square of the place on this map. */
@@ -177,6 +181,8 @@ const initial = (): Omit<
   | 'earnXp'
   | 'nextLevelUp'
   | 'mendCamp'
+  | 'mendPart'
+  | 'storeWood'
   | 'advanceSpot'
   | 'paySpot'
   | 'markHordeWave'
@@ -657,6 +663,19 @@ export const useKidsStore = create<KidsState>()(
           ) as Record<BuildingId, number>,
         });
       },
+
+      mendPart: (part, n) => {
+        const { wallHp, towerHp, buildingHp, fortLevel, towerLevels, buildingLevels } = get();
+        const mend = (hp: number, max: number) => (hp < max ? Math.min(max, hp + n) : hp);
+        if (part.kind === 'building') {
+          const max = maxBuildingHp(part.id, buildingLevels[part.id]);
+          set({ buildingHp: { ...buildingHp, [part.id]: mend(buildingHp[part.id] ?? max, max) } });
+        } else if (part.kind === 'tower') {
+          set({ towerHp: towerHp.map((hp, i) => (i === part.i ? mend(hp, maxTowerHp(towerLevels[i] > 0, towerLevels[i])) : hp)) });
+        } else set({ wallHp: wallHp.map((hp, i) => (i === part.i ? mend(hp, maxWallEdgeHp(fortLevel)) : hp)) });
+      },
+
+      storeWood: (n) => set({ resources: gain(get().resources, { wood: n }) }),
 
       advanceSpot: () => {
         const state = get();

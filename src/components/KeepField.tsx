@@ -38,6 +38,7 @@ import { errandOf, heldBlock } from '../game/quests';
 import { QUILL_ART } from '../data/questArt';
 import { edgeDist, makeFoe, monsterOf, namesOf, raidParty, type MonsterKind } from '../game/monsters';
 import { nextRaidDelay, raidsOut, spreadOut, trollMarks } from '../game/raids';
+import { helpersFor, hurtParts, stepHelpers, type Helper } from '../game/helpers';
 import { campaignComplete, currentLevel, levelGoals, mapReached, storyWaits, farGoldFound } from '../game/progress';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { XP, dazeMs, hitList, hitMs, hitPower, hurt, levelOf, mendHp, reachExtra, sweepExtra } from '../game/heroes';
@@ -92,6 +93,7 @@ import { FieldSheet, type FieldTarget } from './FieldSheet';
 import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTapped } from './Forest';
 import { Ground } from './Ground';
 import { GuideStrip, STRIP_PX } from './GuideStrip';
+import { CampHelper } from './CampHelper';
 import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
@@ -344,6 +346,7 @@ export function KeepField() {
     Object.fromEntries((useKidsStore.getState().choppedTrees ?? []).map((id) => [id, true]))
   );
   const [chopId, setChopId] = useState<string | null>(null);
+  const [helpers, setHelpers] = useState<Helper[]>([]);
   const [felled, setFelled] = useState<{ id: string; away: 1 | -1 } | null>(null);
   const [mineId, setMineId] = useState<string | null>(null);
   const [mineCool, setMineCool] = useState<Record<string, number>>({});
@@ -357,6 +360,8 @@ export function KeepField() {
     key: number;
     arrow?: boolean;
   } | null>(null);
+  /** Mira's arrow while somebody else is played. */
+  const [helpShot, setHelpShot] = useState<{ x0: number; y0: number; x1: number; y1: number; key: number } | null>(null);
   const [towerShot, setTowerShot] = useState<TowerShot | null>(null);
   const [loot, setLoot] = useState<{ x: number; y: number; n: number; key: number } | null>(null);
   const [drops, setDrops] = useState<Drop[]>([]);
@@ -398,6 +403,15 @@ export function KeepField() {
       return changed ? next : s;
     });
   }, [choppedTrees]);
+  const helpersRef = useRef<Helper[]>([]);
+  const [helperAt] = useState<Record<HeroId, Animated.ValueXY>>(() => ({
+    pip: new Animated.ValueXY(),
+    mira: new Animated.ValueXY(),
+    blink: new Animated.ValueXY(),
+    nana: new Animated.ValueXY(),
+  }));
+  /** Who was played a moment ago. They go to work from where the player let them go. */
+  const playedRef = useRef<HeroId>('pip');
   const chopUntil = useRef(0);
   const chopTarget = useRef<string | null>(null);
   const mineUntil = useRef(0);
@@ -465,7 +479,7 @@ export function KeepField() {
     }
   };
 
-  const launch = (pieces: { kind: Fly['kind']; from: { x: number; y: number } }[], to: { x: number; y: number }) => {
+  const throwIn = (pieces: { kind: Fly['kind']; from: { x: number; y: number } }[], to: { x: number; y: number }) => {
     if (!pieces.length) return;
     const t0 = Date.now();
     fliesRef.current = [
@@ -473,6 +487,12 @@ export function KeepField() {
       ...pieces.map(({ kind, from }, i) => ({ id: `${kind}${t0}-${i}`, kind, x0: from.x, y0: from.y, x1: to.x, y1: to.y, t0 })),
     ];
     setFlies(fliesRef.current);
+  };
+
+  /** Throws pieces the player moved, which they can feel. */
+  const launch = (pieces: { kind: Fly['kind']; from: { x: number; y: number } }[], to: { x: number; y: number }) => {
+    if (!pieces.length) return;
+    throwIn(pieces, to);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
   };
 
@@ -865,6 +885,58 @@ export function KeepField() {
         }
       }
 
+      const crew = helpersFor(helpersRef.current, snap.recruited, who, town, { id: playedRef.current, ...p });
+      playedRef.current = who;
+      if (snap.started && crew.length) {
+        const work = stepHelpers(
+          crew,
+          {
+            town,
+            wall: fortNow,
+            foes: foesRef.current,
+            hurt: hurtParts(useKidsStore.getState(), town),
+            woods,
+            chopped: choppedRef.current,
+            taken: chopTarget.current,
+            seen: new Set([...snap.revealedCells, ...town.tiles]),
+            levelOf: heroLevel,
+          },
+          nowTick,
+          dt
+        );
+        const was = helpersRef.current;
+        helpersRef.current = work.helpers;
+        for (const h of work.helpers) helperAt[h.id].setValue({ x: (h.x / 100) * w.w, y: (h.y / 100) * w.h });
+        // Where they are is moved above. Only something new to draw goes through a render.
+        const same = (a: Helper, b?: Helper) => b && a.id === b.id && a.doing === b.doing && a.face === b.face && a.wood === b.wood && a.struckAt === b.struckAt;
+        if (was.length !== work.helpers.length || !work.helpers.every((h, i) => same(h, was[i]))) setHelpers(work.helpers);
+        for (const deed of work.deeds) {
+          if (deed.kind === 'hit') {
+            const ran: Foe[] = [];
+            foesRef.current = foesRef.current.map((f) => {
+              if (!deed.foes.includes(f.id) || f.hp <= 0) return f;
+              const next = hurt(f, deed.power);
+              if (next.hp <= 0) ran.push(next);
+              return next;
+            });
+            trollsMoved = true;
+            ran.forEach(ranOff);
+            const aim = foesRef.current.find((f) => f.id === deed.foes[0]);
+            if (deed.by === 'mira' && aim) setHelpShot({ x0: deed.from.x, y0: deed.from.y, x1: aim.x, y1: aim.y, key: nowTick });
+          } else if (deed.kind === 'chop') {
+            choppedRef.current = { ...choppedRef.current, [deed.tree]: true };
+            setChopped((s) => ({ ...s, [deed.tree]: true }));
+            chopTreeRef.current(deed.tree);
+          } else if (deed.kind === 'store') {
+            useKidsStore.getState().storeWood(deed.wood);
+            throwIn(Array.from({ length: deed.wood }, () => ({ kind: 'wood' as const, from: deed.from })), PLOTS.store);
+          } else useKidsStore.getState().mendPart(deed.part, deed.hp);
+        }
+      } else if (helpersRef.current.length) {
+        helpersRef.current = [];
+        setHelpers([]);
+      }
+
       let nearest: Foe | null = null;
       let nearestD = 999;
       for (const f of foesRef.current) {
@@ -1157,6 +1229,11 @@ export function KeepField() {
         setSelected(plan.site as FieldTarget);
         return;
       }
+    }
+    const helper = helpersRef.current.find((h) => hitPct(px, py, h.x, h.y, 28, world.w, world.h));
+    if (helper) {
+      setSelected(helper.id);
+      return;
     }
     // The flag stands beside the hut, so it gets the tap before the buildings.
     if (hitPct(px, py, FLAG.x, FLAG.y, 40, world.w, world.h)) {
@@ -1696,6 +1773,10 @@ export function KeepField() {
             <Troll key={e.id} foe={e} size={TROLL_SIZE} targeted={targetId === e.id} />
           ))}
 
+          {helpers.map((h) => (
+            <CampHelper key={h.id} id={h.id} face={h.face} doing={h.doing} struckAt={h.struckAt} wood={h.wood} at={helperAt[h.id]} />
+          ))}
+
           <Animated.View
             style={[
               styles.rings,
@@ -1796,6 +1877,20 @@ export function KeepField() {
               style={[styles.shot, { left: `${shotX}%`, top: `${shotY}%`, transform: [{ rotate: `${shot.arrow ? shotDeg : 0}deg` }] }]}
             >
               {shot.arrow ? <Arrow /> : <Text style={styles.shotGlyph}>{WEAPON[avatar]}</Text>}
+            </View>
+          ) : null}
+          {helpShot && now - helpShot.key < 300 ? (
+            <View
+              style={[
+                styles.shot,
+                {
+                  left: `${helpShot.x0 + (helpShot.x1 - helpShot.x0) * Math.min(1, (now - helpShot.key) / 280)}%`,
+                  top: `${helpShot.y0 + (helpShot.y1 - helpShot.y0) * Math.min(1, (now - helpShot.key) / 280)}%`,
+                  transform: [{ rotate: `${(Math.atan2(helpShot.y1 - helpShot.y0, helpShot.x1 - helpShot.x0) * 180) / Math.PI}deg` }],
+                },
+              ]}
+            >
+              <Arrow />
             </View>
           ) : null}
           {flies.map((f) => {
