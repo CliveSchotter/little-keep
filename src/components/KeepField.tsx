@@ -305,6 +305,7 @@ export function KeepField() {
     levelsSeen,
     revealedMines,
     outposts,
+    towerHp,
   };
   const goal = nextBuild(buildSnap);
   const done = campaignComplete({ levelsSeen });
@@ -1572,8 +1573,8 @@ export function KeepField() {
           ) : null}
 
           {plans
-            // Towers wait for the hut without a square of their own. The hut's says what it is waiting for.
-            .filter((plan) => plan.level > 0 && plan.status !== 'maxed' && (plan.status !== 'locked' || plan.site === 'castle'))
+            // Towers wait for the hut without a square of their own, but a fallen one's says to repair it. The hut's says what it is waiting for.
+            .filter((plan) => plan.level > 0 && plan.status !== 'maxed' && (plan.status !== 'locked' || plan.site === 'castle' || (plan.site.startsWith('tower-') && plan.lock !== '')))
             .map((plan) => {
               const pad = padFor(plan.site, plan.level, town);
               return (
