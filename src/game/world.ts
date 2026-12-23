@@ -49,7 +49,8 @@ export const PLOTS = {
   farm: { x: 40.9, y: 53.2, w: 6.4 },
   castle: { x: 50, y: 43.4, w: 9.2 },
   hut: { x: 59.1, y: 53.2, w: 6.4 },
-  store: { x: 50, y: 57, w: 9.4 },
+  // A little west of the middle, so its square fits beside it.
+  store: { x: 49.2, y: 57, w: 9.4 },
   // The yards that open as the town grows, see `townOf`. Far enough out that they never crowd the first camp.
   bakery: { x: 32.4, y: 53.2, w: 6.4 },
   cottage: { x: 67.6, y: 53.2, w: 6.4 },
@@ -83,8 +84,8 @@ export const PADS = {
   farm: { x: 40.9, y: 59.2 },
   castle: { x: 50, y: 50.2 },
   hut: { x: 59.1, y: 59.2 },
-  // Just outside the south gate, so its doors never cover it.
-  store: { x: 50, y: 65.9 },
+  // Beside the hall and inside the wall. Right below the hall it would lie under the gate.
+  store: { x: 55.2, y: 58 },
   bakery: { x: 32.4, y: 59.2 },
   cottage: { x: 67.6, y: 59.2 },
   mason: { x: 40.9, y: 35.4 },
@@ -218,26 +219,26 @@ export const CHOP_REACH = 5.2;
 /** A small pine is only cut on the walk when its trunk is this close to the path. */
 export const PATH_REACH = 1.6;
 export const HUT_REACH = 7;
-/** How much wood, and how many coins, fit on your back before you must go to the Storage Hall. Each has its own pile, and full piles are the same height. */
+/** How much wood, and how many coins, fit on your back before you must go to the Storage Hall. Each has its own room in the pack. */
 export const CARRY_MAX = 20;
 
 export type Load = { carryingWood: number; carryingCoins: number };
 
-/** Room left on each pile. */
+/** Room left in the pack for each. */
 export function carryRoom(s: Load) {
   return { wood: Math.max(0, CARRY_MAX - s.carryingWood), coins: Math.max(0, CARRY_MAX - s.carryingCoins) };
 }
 
-/** 0 to 1, how much of everything the hero can carry is on their back. Two full piles weigh what one full back did. */
+/** 0 to 1, how much of everything the hero can carry is on their back. Only a pack full of both is a full load. */
 export function carryLoad(s: Load): number {
   return Math.min(1, (s.carryingWood + s.carryingCoins) / (CARRY_MAX * 2));
 }
 
-/** What to say when a pile is full, or null while both have room. */
+/** What to say when there is no room for wood or for coins, or null while there is room for both. */
 export function fullText(s: Load): string | null {
   const { wood, coins } = carryRoom(s);
   if (wood && coins) return null;
-  return `${!wood && !coins ? 'Both your piles are' : wood ? 'Your coin pile is' : 'Your wood pile is'} full.`;
+  return !wood && !coins ? 'Your backpack is full.' : `Your backpack is full of ${wood ? 'coins' : 'wood'}.`;
 }
 export const PICK_REACH = 3.4;
 export const MAGNET_REACH = 6.5;

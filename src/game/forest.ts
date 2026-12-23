@@ -6,7 +6,6 @@ import {
   CHOP_REACH,
   MINES,
   OUTPOST_SLOTS,
-  PADS,
   PATH_REACH,
   TREES,
   cellKey,
@@ -81,9 +80,6 @@ function besideMine(x: number, y: number) {
 /** Pines rise from their trunk, so those just south of a tower or a wall would hide it. */
 const onOutpost = (x: number, y: number) => OUTPOST_SLOTS.some((o) => Math.abs(x - o.x) < 3.6 && y > o.y - 3 && y < o.y + 7);
 const inYard = ({ l, r, t, b }: Ring, x: number, y: number) => x > l - 2 && x < r + 2 && y > t && y < b + 5.5;
-
-/** The square of the Storage Hall, outside the gate. */
-const onStore = (x: number, y: number) => Math.abs(x - PADS.store.x) < 3.8 && y > PADS.store.y - 2 && y < PADS.store.y + 6;
 
 function crowdsTree(trees: TreeDef[], x: number, y: number) {
   return trees.some(
@@ -171,7 +167,7 @@ function buildForest(n: number): Forest {
     for (let c = 0; c <= cols; c++) {
       const x = (c + (r % 2) * 0.5 + (noise(c, r, salt + 1) - 0.5) * 0.7) * STEP_X;
       const y = (r + (noise(c, r, salt + 2) - 0.5) * 0.7) * STEP_Y;
-      if (inCampClearing(x, y, ring) || onStore(x, y)) continue;
+      if (inCampClearing(x, y, ring)) continue;
       if (hidesMine(mines, x, y) || besideMine(x, y) || crowdsTree(trees, x, y)) continue;
       if (nearTrail(map.trail, x, y) || nearSpot(map, x, y)) continue;
       pines.push({
@@ -232,7 +228,7 @@ export function nearestTree(x: number, y: number, reach: number, chopped: Record
   return nearest(woods, x, y, chopped, () => reach);
 }
 
-/** The closest of the trees the map's goal asks for. They fall even when the hero's wood pile is full, or the goal would be stuck. */
+/** The closest of the trees the map's goal asks for. They fall even when the hero's pack is full of wood, or the goal would be stuck. */
 export function goalTree(x: number, y: number, reach: number, chopped: Record<string, boolean>, ids: string[], woods: Forest) {
   return nearest(woods, x, y, chopped, (p) => (ids.includes(p.id) ? reach : -1));
 }

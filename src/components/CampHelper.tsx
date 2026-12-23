@@ -4,6 +4,7 @@ import { HEROES } from '../data/catalog';
 import { HELP_CHOP_MS, MEND_MS, type Helper } from '../game/helpers';
 import { colors, fonts } from '../theme/theme';
 import { IDLE_MS, Sprite } from './Actor';
+import { Backpack } from './Backpack';
 
 export const HELPER_SIZE = 54;
 const STEP_MS = 520;
@@ -23,10 +24,8 @@ export const CampHelper = memo(function CampHelper({ id, face, doing, struckAt, 
       ]}
     >
       <View style={styles.shadow} />
-      {Array.from({ length: wood }, (_, i) => (
-        <View key={i} style={[styles.log, { left: face > 0 ? -8 : HELPER_SIZE - 8, bottom: 14 + i * 6 }]} />
-      ))}
       <View style={id === 'blink' ? styles.flying : undefined}>
+        <Backpack wood={wood} coins={0} size={HELPER_SIZE} dir={face} />
         <Sprite who={id} action={action} size={HELPER_SIZE} dir={face} cycleMs={cycle} take={doing === 'fight' ? struckAt : 0} />
       </View>
       {doing === 'mend' ? <Text style={styles.tool}>🔨</Text> : null}
@@ -43,7 +42,6 @@ const styles = StyleSheet.create({
   shadow: { position: 'absolute', bottom: 0, width: 34, height: 10, borderRadius: 999, backgroundColor: 'rgba(14, 44, 26, 0.3)' },
   // Blink crosses the wall through the air.
   flying: { marginTop: -10, marginBottom: 10 },
-  log: { position: 'absolute', width: 16, height: 6, borderRadius: 3, backgroundColor: '#8B5A2B', borderWidth: 1.5, borderColor: '#4A2E16' },
   tool: { position: 'absolute', right: -6, top: -6, fontSize: 16 },
   name: {
     position: 'absolute',

@@ -438,14 +438,14 @@ export const useKidsStore = create<KidsState>()(
         const state = get();
         const { taken, leftover, total } = takeCarry(state, 'wood', n);
         if (!taken) {
-          const message = 'Your wood pile is full. Empty it at the Storage Hall.';
+          const message = 'Your backpack is full of wood. Empty it at the Storage Hall.';
           if (!quiet) set({ lastMessage: message });
           return { ok: false, message, taken: 0, leftover: n };
         }
         const message =
           leftover || total >= CARRY_MAX
-            ? `Your wood pile is full (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
-            : `🪵 stacked ${total}/${CARRY_MAX}. Empty it at the Storage Hall.`;
+            ? `Your backpack is full of wood (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
+            : `🪵 packed ${total}/${CARRY_MAX}. Empty it at the Storage Hall.`;
         set({ carryingWood: state.carryingWood + taken, lastMessage: quiet ? state.lastMessage : message });
         return { ok: true, message, taken, leftover };
       },
@@ -454,14 +454,14 @@ export const useKidsStore = create<KidsState>()(
         const state = get();
         const { taken, leftover, total } = takeCarry(state, 'coins', n);
         if (!taken) {
-          const message = 'Your coin pile is full. Empty it at the Storage Hall.';
+          const message = 'Your backpack is full of coins. Empty it at the Storage Hall.';
           if (!quiet) set({ lastMessage: message });
           return { ok: false, message, taken: 0, leftover: n };
         }
         const message =
           leftover || total >= CARRY_MAX
-            ? `Your coin pile is full (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
-            : `🪙 stacked ${total}/${CARRY_MAX}. Empty it at the Storage Hall.`;
+            ? `Your backpack is full of coins (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
+            : `🪙 packed ${total}/${CARRY_MAX}. Empty it at the Storage Hall.`;
         set({ carryingCoins: state.carryingCoins + taken, lastMessage: quiet ? state.lastMessage : message });
         return { ok: true, message, taken, leftover };
       },
@@ -800,7 +800,7 @@ export const useKidsStore = create<KidsState>()(
           ...p.resources,
           coins: p.resources?.coins ?? current.resources.coins,
         };
-        // Anything over a pile's limit goes into the Storage Hall.
+        // Anything that doesn't fit the pack goes into the Storage Hall.
         resources.wood += Math.max(0, carryingWood - CARRY_MAX);
         resources.coins += Math.max(0, carryingCoins - CARRY_MAX);
         carryingWood = Math.min(carryingWood, CARRY_MAX);

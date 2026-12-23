@@ -9,7 +9,7 @@ type Props = {
   label: string;
   /** There is something here to act on. */
   lit: boolean;
-  /** 0 to 1, how full each pile on the hero's back is. */
+  /** 0 to 1, how full the hero's pack is of each. */
   wood: number;
   coins: number;
   onPress: () => void;

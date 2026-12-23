@@ -89,6 +89,7 @@ import { GuardTower, TOWER_H, TOWER_LIFT, TOWER_W, TowerArrow, aimFrom } from '.
 import { FillPad, HallPad, PayTag, SpotPad } from './FillPad';
 import { KITTEN_ART, SPOT_ART } from '../data/storyArt';
 import { canPaySpot, onSpotPad, spotCost, spotOf, spotReady } from '../game/spots';
+import { Backpack } from './Backpack';
 import { FieldSheet, type FieldTarget } from './FieldSheet';
 import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTapped } from './Forest';
 import { Ground } from './Ground';
@@ -152,7 +153,7 @@ const DOES: Record<Exclude<Action['kind'], 'build' | 'spot' | 'fight' | 'idle'>,
   meet: { glyph: '👋', label: 'Meet' },
   quest: { glyph: '🚩', label: 'Quest' },
   open: { glyph: '📦', label: 'Look in' },
-  full: { glyph: '🎒', label: 'Pile full' },
+  full: { glyph: '🎒', label: 'Pack full' },
 };
 const STRIKE_MS = 360;
 /** One step cycle with an empty back. A load slows the feet as well as the pace. */
@@ -1131,8 +1132,6 @@ export function KeepField() {
   const reachPx = world.w > 0 ? (reach / 100) * world.w : 90;
   const hallSize = plotPx(world.w, PLOTS.store.w);
   const spotPx = spot ? plotPx(world.w, spot.w) : 0;
-  const visWood = Math.min(carryingWood, CARRY_MAX);
-  const visCoins = Math.min(carryingCoins, CARRY_MAX);
   const carryTotal = carryingWood + carryingCoins;
 
   const onSparkleCollect = () => {
@@ -1828,36 +1827,7 @@ export function KeepField() {
               },
             ]}
           >
-            {visWood > 0 ? (
-              <View
-                style={[
-                  styles.stack,
-                  {
-                    left: face > 0 ? -14 : 42,
-                    transform: [{ translateX: walking || chopId || mineId ? (now % 180 < 90 ? 2 : -2) : 0 }],
-                  },
-                ]}
-              >
-                {Array.from({ length: visWood }, (_, i) => (
-                  <View key={`w-${i}`} style={[styles.log, { bottom: i * 8 }]} />
-                ))}
-              </View>
-            ) : null}
-            {visCoins > 0 ? (
-              <View
-                style={[
-                  styles.stack,
-                  {
-                    left: visWood > 0 ? (face > 0 ? -32 : 64) : face > 0 ? -12 : 44,
-                    transform: [{ translateX: walking || chopId || mineId ? (now % 180 < 90 ? -2 : 2) : 0 }],
-                  },
-                ]}
-              >
-                {Array.from({ length: visCoins }, (_, i) => (
-                  <View key={`c-${i}`} style={[styles.coinFlat, { bottom: i * 8 }]} />
-                ))}
-              </View>
-            ) : null}
+            <Backpack wood={carryingWood} coins={carryingCoins} size={HERO_SIZE} dir={face} hop={(walking || working) && now % 220 < 110 ? -2 : 0} />
             <View style={styles.heroArt}>
               <Sprite
                 who={avatar}
@@ -2163,7 +2133,6 @@ const styles = StyleSheet.create({
   },
   heroWrap: { position: 'absolute', left: 0, top: 0, width: HERO_SIZE, height: HERO_SIZE, overflow: 'visible' },
   heroArt: { width: HERO_SIZE, height: HERO_SIZE, zIndex: 2 },
-  stack: { position: 'absolute', bottom: 16, width: 22, height: 8, zIndex: 1 },
   log: {
     position: 'absolute',
     width: 20,
@@ -2172,16 +2141,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#8B5A2B',
     borderWidth: 1.5,
     borderColor: '#4A2E16',
-  },
-  // A coin lying on the pile, as thick as a log, so piles of the same count are the same height.
-  coinFlat: {
-    position: 'absolute',
-    width: 18,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#F2C14E',
-    borderWidth: 1.5,
-    borderColor: '#C4922A',
   },
   coinBit: {
     position: 'absolute',

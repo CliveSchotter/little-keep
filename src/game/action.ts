@@ -19,7 +19,7 @@ export type Action =
   | { kind: 'meet'; who: HeroId; at: Spot }
   | { kind: 'quest'; at: Spot }
   | { kind: 'open'; at: Spot }
-  /** A pile is full, and what is here would go on it. */
+  /** The pack has no room for what is here. */
   | { kind: 'full' }
   | { kind: 'idle' };
 
@@ -31,13 +31,13 @@ export type Around = {
   under: BuildPlan | undefined;
   /** On the square of the map's place, with something to put in. */
   onSpot?: boolean;
-  /** Pieces on the hero's back, and which of the two piles is full. */
+  /** Pieces on the hero's back, and whether it has no more room for wood or for coins. */
   carrying: number;
   fullWood: boolean;
   fullCoins: boolean;
   mineId?: string;
   treeId?: string;
-  /** One the map's goal asks for. It goes first, and can be chopped with a full wood pile. */
+  /** One the map's goal asks for. It goes first, and can be chopped with a pack full of wood. */
   goalTreeId?: string;
   /** What needs mending. Leave empty when there is no wood to mend it with. */
   damaged: RepairTarget[];

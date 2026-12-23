@@ -2,7 +2,6 @@ import { NOTHING_BUILT } from '../../data/catalog';
 import { inRing, townOf } from '../town';
 import { nextAction, type Around } from '../action';
 import { buildPlan, onMap, outpostIndex, type BuildSnap } from '../build';
-import { forestOf } from '../forest';
 import { ALL_SITES, HALL_PAD, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../pads';
 import { COURT_PADS, FLAG, HOME, PLOTS } from '../world';
 
@@ -67,18 +66,13 @@ describe('squares', () => {
   });
 });
 
-it('keeps the square of the Storage Hall clear of the gate, and lets the hero store from all of it', () => {
+it('keeps the square of the Storage Hall inside the wall of every map, above its gate, and lets the hero store from all of it', () => {
   const half = HALL_PAD.size / 2;
-  // The feet are 0.8 below the middle of the hero.
-  expect(HALL_PAD.y - half).toBeGreaterThan(townOf(1).ring.b);
-  for (const x of [-half, 0, half]) for (const y of [-half, 0, half]) expect(nearHall({ x: HALL_PAD.x + x, y: HALL_PAD.y + y - 0.8 })).toBe(true);
-});
-
-it('keeps pines off the square of the Storage Hall on every map', () => {
   for (let n = 1; n <= 10; n++) {
-    const over = forestOf(n).pines.filter((p) => Math.abs(p.x - HALL_PAD.x) < 2.5 && p.y > HALL_PAD.y - 2 && p.y < HALL_PAD.y + 5);
-    expect(over).toEqual([]);
+    for (const x of [-half, half]) for (const y of [-half, half]) expect(inRing(townOf(n).ring, { x: HALL_PAD.x + x, y: HALL_PAD.y + y })).toBe(true);
   }
+  // The feet are 0.8 below the middle of the hero.
+  for (const x of [-half, 0, half]) for (const y of [-half, 0, half]) expect(nearHall({ x: HALL_PAD.x + x, y: HALL_PAD.y + y - 0.8 })).toBe(true);
 });
 
 it('keeps the quest flag inside the walls of every map', () => {
