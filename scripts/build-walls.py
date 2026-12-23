@@ -4,8 +4,9 @@
 
 It also runs without Blender after `pip install bpy pillow numpy` (`python3 scripts/build-walls.py -- ...`).
 For each wall: a piece that repeats along the north and south sides (-flat) and one that repeats down the west and
-east sides (-tall), each whole (-ok), hurt (-hurt) and broken through (-down), and a post for the sides of a gate
-(-gate). boxes.json holds their sizes on the screen and how far down each the wall's line runs.
+east sides (-tall), each whole (-ok), hurt (-hurt) and broken through (-down), a post for the sides of a gate (-gate),
+and what closes the gate (-door): shut, half open and open, whole and hurt, and broken down. `--doors` draws only the
+last. boxes.json holds their sizes on the screen and how far down each the wall's line runs.
 """
 import importlib.util
 import json
@@ -33,6 +34,9 @@ if "--out" in args:
     i = args.index("--out")
     OUT = Path(args[i + 1]).resolve()
     del args[i:i + 2]
+
+DOORS_ONLY = "--doors" in args
+args = [a for a in args if a != "--doors"]
 
 # Points on the screen for one unit, so the walls are as big as the towers of src/components/GuardTower.tsx.
 SCALE = 32
@@ -260,6 +264,113 @@ def gate(name):
         rune(0, -0.36, 0.55, 1)
 
 
+# The opening of the camp's gate on a phone, see GATE_W in src/game/walls.ts. The game stretches it to fit.
+DOOR = 2.44
+
+
+def leaves(open_, hurt):
+    """The two halves of a gate that swings in: for each, a function from a place on it to the ground, and its turn."""
+    for side in (-1, 1):
+        a = open_ * 1.3 + (0.16 if hurt and side > 0 else 0)
+
+        def at(d, o=0.0, side=side, a=a):
+            """`d` along the leaf from its hinge, and `o` out of its front."""
+            return side * (DOOR / 2 - d * math.cos(a) - o * math.sin(a)), d * math.sin(a) - o * math.cos(a)
+
+        yield side, at, -side * a
+
+
+def door(name, look, open_):
+    """What closes the gate, from shut (0) to open (1)."""
+    hurt = look == "hurt"
+    half = DOOR / 2
+    if look == "down":
+        for i, (x, y, a) in enumerate(((-0.85, 0.1, 0.4), (-0.3, -0.18, -0.5), (0.25, 0.12, 0.25), (0.8, -0.1, -0.9), (0.55, 0.3, 1.2))):
+            if name == "palisade":
+                cyl("log", x, y, 0.1, 0.095, 0.6, rot=(0, math.pi / 2, a), seg=10)
+            elif name == "knight":
+                box("plank", x, y, 0.02, 0.62, 0.17, 0.07, rot=(0, 0.06, a))
+                if i % 2:
+                    box("iron", x + 0.1, y, 0.09, 0.07, 0.2, 0.03, rot=(0, 0, a))
+            elif name == "ironthorn":
+                cyl("iron", x, y, 0.07, 0.05, 0.6, rot=(0, math.pi / 2, a), seg=8)
+                cyl("spike", x + 0.35 * math.cos(a), y + 0.35 * math.sin(a), 0.07, 0.07, 0.22, 0, rot=(0, math.pi / 2, a), seg=8)
+            else:
+                cyl("runeblue" if i % 2 else "moondark", x, y, 0.08, 0.09, 0.34, 0.03, rot=(0, math.pi / 2, a), seg=6)
+        return
+
+    if name in ("palisade", "knight"):
+        n, step = 6, half / 6
+        for side, at, turn in leaves(open_, hurt):
+            for i in range(n):
+                d = (i + 0.5) * step
+                x, y = at(d)
+                gone = hurt and (side, i) in ((-1, 3), (1, 4))
+                if name == "palisade":
+                    h = 0.5 if gone else 0.86 + 0.045 * i
+                    cyl("log", x, y, 0.03, 0.1, h, seg=10)
+                    if gone:
+                        cyl("logend", x, y, h + 0.03, 0.08, 0.02, seg=10, line=0)
+                    else:
+                        cyl("logend", x, y, h + 0.03, 0.1, 0.18, 0, seg=10)
+                else:
+                    h = 0.42 if gone else 0.92 + 0.32 * math.sin((i + 0.5) / n * math.pi / 2)
+                    box("plank", x, y, 0.03, step - 0.008, 0.1, h, rot=(0, 0, turn))
+            x, y = at(half / 2, 0.12 if name == "palisade" else 0.07)
+            if name == "palisade":
+                for z in (0.2, 0.66):
+                    box("beam", x, y, z, half - 0.06, 0.06, 0.1, rot=(0, 0, turn))
+                box("beam", x, y, 0.43, half * 1.02, 0.05, 0.09, rot=(0, side * 0.42, turn))
+            else:
+                for z in (0.18, 0.7):
+                    box("iron", x, y, z, half - 0.03, 0.05, 0.1, rot=(0, 0, turn))
+                    for k in range(4):
+                        sx, sy = at((k + 0.5) * half / 4, 0.11)
+                        ball("gold", sx, sy, z + 0.05, 0.035, line=0.006)
+                sx, sy = at(half * 0.5, 0.1)
+                nx, ny = at(half * 0.5, 0.14)
+                cyl("gold", sx, sy, 0.62, 0.22, 0.05, rot=(math.pi / 2, 0, turn), seg=24)
+                cyl("blue", nx, ny, 0.62, 0.17, 0.05, rot=(math.pi / 2, 0, turn), seg=24)
+                nx, ny = at(half * 0.5, 0.18)
+                cyl("gold", nx, ny, 0.62, 0.06, 0.05, rot=(math.pi / 2, 0, turn), seg=14)
+        return
+
+    up = 1 - open_
+    if name == "ironthorn":
+        # It sinks into a slot in the ground, down to the tips of its spikes.
+        box("basaltdark", 0, 0, 0, DOOR, 0.3, 0.06)
+        high = 0.9 * up
+        for i in range(9):
+            x = (i - 4) * DOOR / 9
+            h = high * (0.45 if hurt and i in (2, 6) else 1)
+            lean = 0.25 if hurt and i == 5 and up == 1 else 0
+            if h > 0.02:
+                cyl("iron", x, 0, 0.05 + h / 2 if lean else 0.05, 0.05, h, rot=(0, lean, 0), seg=8)
+            if not (hurt and i in (2, 6)):
+                cyl("spike", x + math.sin(lean) * h / 2, 0, 0.05 + h, 0.075, 0.3 if up else 0.14, 0, seg=8)
+        for z in (0.3, 0.72):
+            if z < high:
+                box("iron", 0, -0.05, z, DOOR, 0.06, 0.08)
+        if up == 1:
+            banner(0, -0.1, 0.28, "crimson", 0.5, 0.66)
+        return
+
+    # Bars of light between the crystals on the posts.
+    box("moondark", 0, 0, 0, DOOR, 0.34, 0.06)
+    for i in range(7):
+        x = (i - 3) * DOOR / 7
+        ball("runeblue", x, -0.06, 0.07, 0.05, 0.5, line=0.006)
+        h = (0.98 - 0.05 * abs(i - 3)) * up
+        if h > 0.02 and not (hurt and i in (1, 4)):
+            cyl("runeblue", x, 0, 0.06, 0.05, h, 0.025, seg=8, line=0.006)
+    for z in (0.32, 0.68):
+        if z < up and not (hurt and z > 0.5):
+            box("runeblue", 0, 0, z, DOOR, 0.035, 0.045, line=0.006, bevel=0.005)
+    if up == 1:
+        cyl("moon", 0, -0.05, 0.52, 0.27, 0.06, rot=art.YROT, seg=24)
+        rune(0, -0.12, 0.36, 2)
+
+
 def shoot(sc, path, x0, x1, low, high):
     """Draws from x0 to x1 and between two heights on the tilted picture, all in units."""
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
@@ -296,6 +407,33 @@ def seamless(a, size, axis):
     return np.moveaxis(out, 0, axis)
 
 
+DOOR_LOOKS = [(look, step, open_) for look in ("ok", "hurt") for step, open_ in (("shut", 0), ("half", 0.5), ("open", 1))] + [("down", "", 0)]
+
+
+def veil(a, top, up, strength):
+    """Light behind the bars of the rune gate, fading towards the top."""
+    k = SCALE * SHARP
+    y = np.arange(a.shape[0]) / k
+    base, high = top - 0.05, 0.86 * up
+    lit = np.where((y < base) & (y > base - high), 0.3 + 0.35 * (y - base + high) / high, 0) * strength
+    under = np.zeros_like(a) + np.float32([95, 227, 255, 255])
+    under *= lit[:, None, None]
+    a += under * (1 - a[..., 3:] / 255)
+
+
+def draw_doors(name, tmp):
+    low, top = -0.42, 2.0
+    for look, step, open_ in DOOR_LOOKS:
+        art.rng.seed(name)
+        sc = art.stage()
+        door(name, look, open_)
+        a = shoot(sc, tmp / "d.png", -DOOR / 2, DOOR / 2, low, top)
+        if name == "rune" and step in ("shut", "half"):
+            veil(a, top, 1 - open_, 0.45 if look == "hurt" else 1)
+        save(a, OUT / f"{name}-door-{step + '-' if step else ''}{look}.webp")
+    return dict(w=round(DOOR * SCALE, 2), h=round((top - low) * SCALE, 2), line=round(top * SCALE, 2))
+
+
 def draw(name, tmp):
     tilt = math.sin(TILT)
     build = palisade if name == "palisade" else lambda *a: stonework(name, *a)
@@ -328,5 +466,7 @@ index = OUT / "boxes.json"
 boxes = json.loads(index.read_text()) if index.exists() else {}
 with tempfile.TemporaryDirectory() as tmp:
     for name in args or NAMES:
-        boxes[name] = draw(name, Path(tmp))
+        if not DOORS_ONLY:
+            boxes[name] = draw(name, Path(tmp))
+        boxes[name]["door"] = draw_doors(name, Path(tmp))
 index.write_text(json.dumps({n: boxes[n] for n in NAMES if n in boxes}, indent=2) + "\n")

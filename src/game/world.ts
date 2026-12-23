@@ -83,7 +83,8 @@ export const PADS = {
   farm: { x: 40.9, y: 59.2 },
   castle: { x: 50, y: 50.2 },
   hut: { x: 59.1, y: 59.2 },
-  store: { x: 50, y: 63.2 },
+  // Just outside the south gate, so its doors never cover it.
+  store: { x: 50, y: 65.9 },
   bakery: { x: 32.4, y: 59.2 },
   cottage: { x: 67.6, y: 59.2 },
   mason: { x: 40.9, y: 35.4 },

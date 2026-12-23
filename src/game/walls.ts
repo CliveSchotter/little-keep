@@ -60,7 +60,7 @@ export function wallSides({ yards }: Walls): number[] {
   return [0, 1, 2, 3, ...yards.map((y) => y.side)];
 }
 
-/** One side of the wall. The south side leaves the gate and the doors to the mine yards open. */
+/** One side of the wall. The south side leaves room for its `gateways`. */
 export function wallRuns({ ring, yards }: Walls, side: number): WallRun[] {
   const { l, r, t, b } = ring;
   if (side === 1 || side === 2) return [{ flat: false, x: side === 1 ? l : r, y: t, length: b - t }];
@@ -76,12 +76,31 @@ export function wallRuns({ ring, yards }: Walls, side: number): WallRun[] {
   }
   const runs: WallRun[] = [];
   let x = l;
-  for (const [from, to] of [GATE, ...yards.map((y) => y.door)].sort((p, q) => p[0] - q[0])) {
+  for (const [from, to] of gateways({ ring, yards }).sort((p, q) => p[0] - q[0])) {
     if (from > x) runs.push({ flat: true, x, y: b, length: from - x });
     x = Math.max(x, to);
   }
   if (r > x) runs.push({ flat: true, x, y: b, length: r - x });
   return runs;
+}
+
+/** The ways through the south wall, as [west, east]: the camp's gate, then the door to each mine yard. */
+export function gateways({ yards }: Walls): [number, number][] {
+  return [[GATE[0], GATE[1]], ...yards.map((y) => y.door)];
+}
+
+/** How close the hero comes before a gate opens, how close a raider keeps it shut, and where the hero walks through it. */
+const GATE_NEAR = 5;
+const GATE_RAIDER = 6;
+const GATE_THROUGH = 2.4;
+
+/**
+ * Whether a gate stands open. It opens for the hero. With a raider in front of it, it stays shut until the hero is right in it.
+ * This is only how it looks: raiders bash the gate like the rest of the south side, and the hero always gets through.
+ */
+export function gateOpen([from, to]: [number, number], y: number, hero: { x: number; y: number }, raiders: { x: number; y: number }[]): boolean {
+  const far = (p: { x: number; y: number }) => Math.hypot(p.x - (from + to) / 2, p.y - y);
+  return far(hero) <= (raiders.some((r) => far(r) <= GATE_RAIDER) ? GATE_THROUGH : GATE_NEAR);
 }
 
 /** Whole pieces along a stretch, as [start, size] in px. They stretch a little to fit, and always touch. */

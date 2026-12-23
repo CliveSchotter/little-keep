@@ -2,7 +2,7 @@ import type { BuildingId } from '../../data/types';
 import { clampToWalls } from '../combat';
 import { MINE_YARDS, inWalls, openYards, townOf } from '../town';
 import {
-  WALL_MAX_RANK, WALL_NAMES, fullWallHp, nextWall, runesFlash, savedWallHp, sidesToMend, thornPrick, wallBash, wallLook, wallPieces, wallPoint, wallRuns, wallSides,
+  WALL_MAX_RANK, WALL_NAMES, fullWallHp, gateOpen, gateways, nextWall, runesFlash, savedWallHp, sidesToMend, thornPrick, wallBash, wallLook, wallPieces, wallPoint, wallRuns, wallSides,
 } from '../walls';
 
 const snap = (towerLevels: number[], castle: number, levelsSeen?: number) => ({
@@ -36,6 +36,35 @@ it('runs from corner to corner on every map, with the gate on the road', () => {
     expect((west.x + west.length + east.x) / 2).toBeCloseTo(50);
     expect(east.x + east.length).toBeCloseTo(ring.r);
   }
+});
+
+describe('the gates', () => {
+  const town = townOf(4, [0]);
+  const { b } = town.ring;
+  const [camp, mine] = gateways(town);
+  const mid = (gate: [number, number]) => (gate[0] + gate[1]) / 2;
+
+  it('fill every opening of the south wall', () => {
+    expect(gateways(townOf(4))).toHaveLength(1);
+    const runs = wallRuns(town, 3);
+    for (const [from, to] of [camp, mine]) {
+      expect(runs.every((run) => run.x + run.length <= from + 0.001 || run.x >= to - 0.001)).toBe(true);
+    }
+  });
+
+  it('open for the hero, one at a time', () => {
+    expect(gateOpen(camp, b, { x: 46, y: 50 }, [])).toBe(false);
+    expect(gateOpen(camp, b, { x: mid(camp), y: b + 4 }, [])).toBe(true);
+    expect(gateOpen(mine, b, { x: mid(camp), y: b + 4 }, [])).toBe(false);
+    expect(gateOpen(mine, b, { x: mid(mine), y: b - 3 }, [])).toBe(true);
+  });
+
+  it('stay shut on a raider until the hero is in them', () => {
+    const raider = [{ x: mid(camp) + 1, y: b + 0.6 }];
+    expect(gateOpen(camp, b, { x: 46, y: 50 }, raider)).toBe(false);
+    expect(gateOpen(camp, b, { x: mid(camp), y: b - 4 }, raider)).toBe(false);
+    expect(gateOpen(camp, b, { x: mid(camp), y: b - 1 }, raider)).toBe(true);
+  });
 });
 
 it('says what the next wall takes', () => {

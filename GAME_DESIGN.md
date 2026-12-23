@@ -365,5 +365,6 @@ Daniel chose these on 2026-12-23. The wall has the rank of the weakest corner to
 
 - Rules: `src/game/walls.ts`, health in `maxWallEdgeHp`. Below half health a side looks hurt, and at none only rubble is left.
 - `wallHp` has the camp's four sides (north, west, east, south) and then one for each mine yard. Saves from before the new walls have four numbers and lower limits; `savedWallHp` keeps the same share of their health.
-- Pictures: `scripts/build-walls.py`, about a minute for all four. Towers: `scripts/build-art.py`, then `scripts/build-tower-anim.py`.
+- Every wall has its own gate, at the camp and, smaller, at the door to a mine yard: log doors, oak doors with shields, an iron portcullis that sinks into the ground, and bars of rune light. Gates open when the hero comes near and stay shut on raiders (`gateOpen`). They share the health of the south side, so they crack and break with it, and raiders get in only once it is broken. The square of the Storage Hall lies just outside the camp's gate.
+- Pictures: `scripts/build-walls.py`, about a minute and a half for all four; `--doors` draws only the gates. Towers: `scripts/build-art.py`, then `scripts/build-tower-anim.py`.
 - The far mine changes place on every map, and is the one map 7 asks for (`farGoldFound`).
