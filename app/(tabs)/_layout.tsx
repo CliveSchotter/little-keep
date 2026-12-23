@@ -1,28 +1,32 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, Tabs } from 'expo-router';
 import { useSyncExternalStore } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { LevelComplete } from '../../src/components/LevelComplete';
 import { useKidsStore } from '../../src/store/kidsStore';
 import { colors, fonts } from '../../src/theme/theme';
 
-const TINT = {
-  home: colors.skyDeep,
-  build: colors.goldDeep,
-  friends: colors.meadowDeep,
-  quests: colors.coral,
-} as const;
+const ICONS = {
+  home: require('../../assets/game/tabs/home.png'),
+  build: require('../../assets/game/tabs/build.png'),
+  friends: require('../../assets/game/tabs/friends.png'),
+  quests: require('../../assets/game/tabs/quests.png'),
+} as Record<string, ImageSourcePropType>;
 
-function TabMark({ tone, focused }: { tone: keyof typeof TINT; focused: boolean }) {
+/** The open tab's icon sits in a gold medallion that stands up out of the wooden bar. */
+function TabMark({ tab, focused }: { tab: string; focused: boolean }) {
   return (
-    <View
-      style={[
-        styles.mark,
-        {
-          backgroundColor: focused ? TINT[tone] : 'rgba(43, 58, 66, 0.18)',
-          borderColor: focused ? colors.ink : colors.border,
-        },
-      ]}
-    />
+    <View style={[styles.mark, focused && styles.markOn]}>
+      <Image source={ICONS[tab]} style={focused ? styles.iconOn : styles.icon} resizeMode="contain" />
+    </View>
+  );
+}
+
+function WoodBar() {
+  return (
+    <LinearGradient colors={['#8A5A33', '#6B4428', '#4E2F1A']} style={StyleSheet.absoluteFill}>
+      <View style={styles.trim} />
+    </LinearGradient>
   );
 }
 
@@ -39,8 +43,10 @@ export default function TabsLayout() {
         screenOptions={{
           headerShown: false,
           tabBarStyle: styles.bar,
-          tabBarActiveTintColor: colors.ink,
-          tabBarInactiveTintColor: colors.inkSoft,
+          tabBarBackground: WoodBar,
+          tabBarActiveTintColor: '#FFE08A',
+          tabBarInactiveTintColor: colors.cream,
+          tabBarIconStyle: styles.iconBox,
           tabBarLabelStyle: styles.label,
         }}
       >
@@ -48,28 +54,28 @@ export default function TabsLayout() {
           name="home"
           options={{
             title: 'Home',
-            tabBarIcon: ({ focused }) => <TabMark tone="home" focused={focused} />,
+            tabBarIcon: ({ focused }) => <TabMark tab="home" focused={focused} />,
           }}
         />
         <Tabs.Screen
           name="build"
           options={{
             title: 'Build',
-            tabBarIcon: ({ focused }) => <TabMark tone="build" focused={focused} />,
+            tabBarIcon: ({ focused }) => <TabMark tab="build" focused={focused} />,
           }}
         />
         <Tabs.Screen
           name="friends"
           options={{
             title: 'Friends',
-            tabBarIcon: ({ focused }) => <TabMark tone="friends" focused={focused} />,
+            tabBarIcon: ({ focused }) => <TabMark tab="friends" focused={focused} />,
           }}
         />
         <Tabs.Screen
           name="quests"
           options={{
             title: 'Quests',
-            tabBarIcon: ({ focused }) => <TabMark tone="quests" focused={focused} />,
+            tabBarIcon: ({ focused }) => <TabMark tab="quests" focused={focused} />,
           }}
         />
       </Tabs>
@@ -80,20 +86,20 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  bar: {
-    backgroundColor: colors.cream,
-    borderTopColor: colors.border,
-    borderTopWidth: 2,
-    height: 70,
-    paddingBottom: 10,
-    paddingTop: 8,
-  },
+  bar: { backgroundColor: '#4E2F1A', borderTopWidth: 0, height: 78, paddingBottom: 8, paddingTop: 6 },
+  trim: { height: 4, backgroundColor: colors.goldDeep, borderBottomWidth: 1, borderBottomColor: '#3A2618' },
   // Without flexShrink: 0 the web tab bar squeezes the label and clips the tail of the Q.
-  label: { fontFamily: fonts.bodyBold, fontSize: 12, flexShrink: 0 },
-  mark: {
-    width: 22,
-    height: 10,
-    borderRadius: 6,
-    borderWidth: 2,
+  label: { fontFamily: fonts.displaySemi, fontSize: 13, flexShrink: 0 },
+  iconBox: { width: 56, height: 42 },
+  mark: { width: 56, height: 42, alignItems: 'center', justifyContent: 'center' },
+  markOn: {
+    height: 56,
+    marginTop: -16,
+    borderRadius: 28,
+    borderWidth: 3,
+    borderColor: colors.goldDeep,
+    backgroundColor: '#FBE3A4',
   },
+  icon: { width: 38, height: 38 },
+  iconOn: { width: 42, height: 42 },
 });
