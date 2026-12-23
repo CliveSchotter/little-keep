@@ -1,3 +1,5 @@
+import { Platform, type ViewStyle } from 'react-native';
+
 export const colors = {
   sky: '#7EC8E3',
   skyDeep: '#4FA8C8',
@@ -5,6 +7,8 @@ export const colors = {
   meadowDeep: '#3E9A4A',
   gold: '#F2C14E',
   goldDeep: '#D4A017',
+  /** Gold that reads as text on cream. */
+  goldInk: '#8A5F00',
   cream: '#FFF8E8',
   ink: '#2B3A42',
   inkSoft: '#5A6B73',
@@ -26,3 +30,11 @@ export const fonts = {
 
 /** In a window shorter than this the header takes fewer rows, to leave room for the field. Safari on most phones is shorter. */
 export const TALL_PX = 740;
+
+/**
+ * For anything the player drags. In a phone browser a drag can also scroll the page, select text or open a menu,
+ * and each of those takes the touch away and stops the hero. A web-only style, so other platforms get none.
+ */
+export const HOLD_STILL = (
+  Platform.OS === 'web' ? { touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } : null
+) as ViewStyle | null;

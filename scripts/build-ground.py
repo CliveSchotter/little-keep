@@ -1,6 +1,8 @@
 """Draws the ground of the whole 3x3 world, seen and lit the way the buildings are.
 
-  blender -b --factory-startup -P scripts/build-ground.py -- [--out assets/game/ground] [--size 1536] [tile ...]
+  blender -b --factory-startup -P scripts/build-ground.py -- [--out assets/game/ground] [--size 1536] [--season summer] [--town camp] [tile ...]
+
+Each season has its own folder, at 1152 px: gold is drawn with `--town wide`, autumn, frost and snow with `--town big`.
 
 The ground colours are painted first (meadow, worn paths, forest floor), then small things are
 scattered on top in 3D: grass, flowers, pebbles, ferns and mushrooms. Nothing here is big enough
@@ -31,6 +33,8 @@ def option(flag, default):
 
 OUT = Path(option("--out", ROOT / "assets/game/ground")).resolve()
 SIZE = int(option("--size", 1536))
+SEASON = option("--season", "summer")
+TOWN = option("--town", "camp")
 MAP = 3
 UNITS = 40.0  # world width, at the scale the buildings are modelled in
 VIEW = Vector((0, -1, 0.6505)).normalized()  # the buildings' camera, turned so screen right is +x
@@ -39,7 +43,8 @@ PX = 2048  # painted colour map
 rng = random.Random(11)
 nrng = np.random.default_rng(11)
 
-CAMP = (100 / 3, 200 / 3)
+# The clearing around the town: left, right, top, bottom. It grows with `townOf` in src/game/town.ts.
+LEFT, RIGHT, TOP, BOTTOM = {"camp": (100 / 3, 200 / 3, 100 / 3, 200 / 3), "wide": (24.3, 75.7, 100 / 3, 200 / 3), "big": (24.3, 75.7, 21.4, 200 / 3)}[TOWN]
 MINE = (50.0, 14.67)
 # Width in %, then the points it runs through. Matches PLOTS and PADS in src/game/world.ts.
 PATHS = [
@@ -52,7 +57,40 @@ PATHS = [
     (1.6, [(45.2, 57.4), (40.9, 59.2)]),
     (1.6, [(54.8, 57.4), (59.1, 59.2)]),
 ]
-PLAZAS = [((50, 50.4), 4.4, 3.0), ((50, 62), 4.6, 2.8), (MINE, 4.6, 3.6)]
+PLAZAS = [((50, 50.4), 4.4, 3.0), ((50, 62), 4.6, 2.8)]
+if TOWN == "camp":
+    PLAZAS.append((MINE, 4.6, 3.6))
+else:
+    # To the yards on both sides, and round the hut to the one behind it.
+    PATHS += [(1.7, [(x(40.9), 48.2), (x(36.6), 47.6), (x(32.4), 48.4)]) for x in (lambda v: v, lambda v: 100 - v)]
+    PATHS += [(1.6, [(x(40.9), 59.2), (x(36.8), 59.8), (x(32.4), 59.2)]) for x in (lambda v: v, lambda v: 100 - v)]
+if TOWN == "big":
+    PATHS += [(1.7, [(45.6, 50.2), (44.8, 44), (45, 38.6), (46.4, 35.8)]), (1.7, [(38.4, 35.4), (46, 36), (54, 35.6), (61.6, 35.4)])]
+
+# Lawn, forest floor from shade to light, the step between them, dirt, and the turf along a path.
+SEASONS = {
+    "summer": dict(
+        lawn=("#5FA24A", "#6FB150", "#4F9244", "#86BE58"), wood=("#2F6B3E", "#25583A", "#3F7D42", "#4A6538", "#4F8C48"),
+        edge="#417F43", dirt=("#BF9158", "#D0A468", "#A87B49"), rim="#3E7A3A",
+        bits=("#5AA044", "#7CBB50", "#2F7040", "#3C8245", "#4C8F48"), petals=("#F3EFE2", "#E58BA6", "#7FA6E0")),
+    "gold": dict(
+        lawn=("#A3A743", "#B9B54B", "#8E983F", "#D3BE58"), wood=("#4C6E37", "#3F6034", "#6E803B", "#7C6C35", "#8E8D42"),
+        edge="#6C833D", dirt=("#BF9158", "#D0A468", "#A87B49"), rim="#6E823A",
+        bits=("#8FA141", "#BDB650", "#517239", "#A08638", "#728642"), petals=("#F3EFE2", "#EE9A4A", "#E9C64A")),
+    "autumn": dict(
+        lawn=("#B08F40", "#C49E45", "#9E863D", "#DAAC50"), wood=("#6F5832", "#5E4C2F", "#8C6335", "#A2642F", "#9C7C3A"),
+        edge="#866D39", dirt=("#A97F50", "#BC925E", "#936B43"), rim="#8F7736",
+        bits=("#AD8C3C", "#D2A549", "#7C5C30", "#B8682D", "#907036"), petals=("#F1E3C4", "#D9653A", "#B8506A")),
+    "frost": dict(
+        lawn=("#86AE99", "#9BC0AC", "#76A08E", "#BAD4C8"), wood=("#41706B", "#386162", "#58857E", "#617F7C", "#729C92"),
+        edge="#5B8B81", dirt=("#A79A86", "#BBAF9C", "#918571"), rim="#6E9A89",
+        bits=("#84AD98", "#CADFD7", "#4C7872", "#63918A", "#A9C7BE"), petals=("#F4F8FA", "#BFD3EE", "#D6C6E8")),
+    "snow": dict(
+        lawn=("#C6D4E1", "#D2DEE9", "#B4C7D8", "#DFE8F0"), wood=("#94ADC2", "#84A0B7", "#A8BDCF", "#8299AA", "#B7C9D8"),
+        edge="#A9BED0", dirt=("#B09A80", "#C4B097", "#9C866C"), rim="#AABFD1",
+        bits=("#B9CAD3", "#F2F6FA", "#7F9BA3", "#A9BDC8", "#DCE6EE"), petals=("#FFFFFF", "#D9E6F4", "#C7DAF0")),
+}
+LOOK = SEASONS[SEASON]
 
 
 def smooth(x, a, b):
@@ -98,10 +136,9 @@ def path_field():
 
 
 def camp_field():
-    """How deep inside the camp clearing a point is, in %, with a ragged edge."""
+    """How deep inside the clearing a point is, in %, with a ragged edge."""
     x, y = xs + wob_x * 1.5, ys + wob_y * 1.5
-    lo, hi = CAMP
-    qx, qy = np.abs(x - 50) - ((hi - lo) / 2 - 3.2), np.abs(y - 50.6) - ((hi - lo) / 2 - 2.6)
+    qx, qy = np.abs(x - (LEFT + RIGHT) / 2) - ((RIGHT - LEFT) / 2 - 3.2), np.abs(y - (TOP + BOTTOM) / 2 - 0.6) - ((BOTTOM - TOP) / 2 - 2.6)
     return 4.4 - (np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0))
 
 
@@ -110,24 +147,24 @@ PATH, CLEAR = path_field(), camp_field()
 
 def paint():
     big, mid, fine = cloud(7), cloud(2.2), cloud(0.45)
-    lawn = np.broadcast_to(linear("#5FA24A"), (PX, PX, 3)).copy()
-    lawn = blend(lawn, linear("#6FB150"), smooth(big, 0.5, 0.56) * 0.75)
-    lawn = blend(lawn, linear("#4F9244"), smooth(mid, 0.6, 0.66) * 0.6)
-    lawn = blend(lawn, linear("#86BE58"), smooth(cloud(1.6), 0.7, 0.75) * 0.55)
-    wood = np.broadcast_to(linear("#2F6B3E"), (PX, PX, 3)).copy()
-    wood = blend(wood, linear("#25583A"), smooth(cloud(5), 0.45, 0.62) * 0.7)
-    wood = blend(wood, linear("#3F7D42"), smooth(cloud(2.6), 0.56, 0.68) * 0.55)
-    wood = blend(wood, linear("#4A6538"), smooth(cloud(1.8), 0.68, 0.76) * 0.4)
-    wood = blend(wood, linear("#4F8C48"), smooth(cloud(1.3), 0.74, 0.82) * 0.35)
+    lawn = np.broadcast_to(linear(LOOK["lawn"][0]), (PX, PX, 3)).copy()
+    lawn = blend(lawn, linear(LOOK["lawn"][1]), smooth(big, 0.5, 0.56) * 0.75)
+    lawn = blend(lawn, linear(LOOK["lawn"][2]), smooth(mid, 0.6, 0.66) * 0.6)
+    lawn = blend(lawn, linear(LOOK["lawn"][3]), smooth(cloud(1.6), 0.7, 0.75) * 0.55)
+    wood = np.broadcast_to(linear(LOOK["wood"][0]), (PX, PX, 3)).copy()
+    wood = blend(wood, linear(LOOK["wood"][1]), smooth(cloud(5), 0.45, 0.62) * 0.7)
+    wood = blend(wood, linear(LOOK["wood"][2]), smooth(cloud(2.6), 0.56, 0.68) * 0.55)
+    wood = blend(wood, linear(LOOK["wood"][3]), smooth(cloud(1.8), 0.68, 0.76) * 0.4)
+    wood = blend(wood, linear(LOOK["wood"][4]), smooth(cloud(1.3), 0.74, 0.82) * 0.35)
     # Two steps down from the sunny clearing into the shade.
-    col = blend(wood, linear("#417F43"), smooth(CLEAR, -1.6, -1.3))
+    col = blend(wood, linear(LOOK["edge"]), smooth(CLEAR, -1.6, -1.3))
     col = blend(col, lawn, smooth(CLEAR, 0, 0.3))
-    dirt = np.broadcast_to(linear("#BF9158"), (PX, PX, 3)).copy()
-    dirt = blend(dirt, linear("#D0A468"), smooth(cloud(1.7), 0.52, 0.6) * 0.7)
-    dirt = blend(dirt, linear("#A87B49"), smooth(cloud(1.1), 0.66, 0.72) * 0.55)
+    dirt = np.broadcast_to(linear(LOOK["dirt"][0]), (PX, PX, 3)).copy()
+    dirt = blend(dirt, linear(LOOK["dirt"][1]), smooth(cloud(1.7), 0.52, 0.6) * 0.7)
+    dirt = blend(dirt, linear(LOOK["dirt"][2]), smooth(cloud(1.1), 0.66, 0.72) * 0.55)
     shade = 1 - 0.42 * smooth(-CLEAR, 0, 2)
     dirt = dirt * shade[..., None]
-    col = blend(col, linear("#3E7A3A"), smooth(PATH, -0.34, -0.26) * 0.55)
+    col = blend(col, linear(LOOK["rim"]), smooth(PATH, -0.34, -0.26) * 0.55)
     col = blend(col, dirt, smooth(PATH, -0.03, 0.05))
     # The turf stands a little higher than the path, so its upper lip throws a shadow.
     above = np.roll(PATH, round(0.32 / 100 * PX), axis=0)
@@ -288,11 +325,11 @@ def ground():
 
 
 def bits():
-    grass, light, deep = material("grass", "#5AA044"), material("light", "#7CBB50"), material("deep", "#2F7040")
-    leaf, moss = material("fern", "#3C8245"), material("moss", "#4C8F48")
+    grass, light, deep, leaf, moss = (material(n, c) for n, c in zip(("grass", "light", "deep", "fern", "moss"), LOOK["bits"]))
     stone, slate = material("stone", "#A9AFB0", 0.15), material("slate", "#6F8078", 0.15)
-    white, heart = material("white", "#F3EFE2", 0.05), material("heart", "#E9B23C", 0.1)
-    pink, blue = material("pink", "#E58BA6", 0.12), material("blue", "#7FA6E0", 0.12)
+    petals = LOOK["petals"]
+    white, heart = material("white", petals[0], 0.05), material("heart", "#E9B23C", 0.1)
+    pink, blue = material("pink", petals[1], 0.12), material("blue", petals[2], 0.12)
     cap, stalk = material("cap", "#C4472F", 0.15), material("stalk", "#EFE2C4", 0.05)
 
     def meadow(c, p):
@@ -307,17 +344,26 @@ def bits():
     scatter(short, 26000, lambda c, p: 0.32 * meadow(c, p))
     scatter(short, 60000, lambda c, p: 0.55 * rim(c, p) * (c > 0), (0.8, 1.3))
     scatter([mesh("tall", tuft(light, 7, 0.27)) for _ in range(3)], 9000, lambda c, p: 0.14 * meadow(c, p))
-    scatter([mesh("flower", flower(m, heart, grass)) for m in (white, white, pink, blue)], 6000, lambda c, p: 0.12 * meadow(c, p) * (p < -0.6), (0.9, 1.35))
+    bloom = {"summer": 0.12, "gold": 0.12, "autumn": 0.07, "frost": 0.04, "snow": 0.0}[SEASON]
+    scatter([mesh("flower", flower(m, heart, grass)) for m in (white, white, pink, blue)], 6000, lambda c, p: bloom * meadow(c, p) * (p < -0.6), (0.9, 1.35))
     scatter([mesh("shade", tuft(m, 6, 0.24)) for m in (deep, leaf, moss)], 16000, lambda c, p: 0.3 * shade(c, p), (0.8, 1.5))
     scatter([mesh("fern", fern(m)) for m in (leaf, moss, deep)], 7000, lambda c, p: 0.2 * shade(c, p), (0.7, 1.25))
     # The tree line: ferns crowd the edge of the clearing.
     scatter([mesh("edge", fern(m, 8)) for m in (leaf, moss)], 14000, lambda c, p: 0.5 * (-1.5 < c < 0.1) * (p < -0.4), (0.7, 1.2))
-    scatter([mesh("mushroom", mushroom(cap, stalk, white))], 3000, lambda c, p: 0.045 * shade(c, p), (1.1, 1.7))
+    scatter([mesh("mushroom", mushroom(cap, stalk, white))], 3000, lambda c, p: (0 if SEASON == "snow" else 0.045) * shade(c, p), (1.1, 1.7))
     pebble = [mesh("pebble", [dome(m, 0.07, 0.05, 0, seg=9, rings=3, rough=0.12)]) for m in (stone, slate, stone)]
     scatter(pebble, 40000, lambda c, p: 0.2 * rim(c, p) + 0.035 * (p > 0.1), (0.5, 1.3))
     rock = [mesh("rock", [dome(m, 0.2, 0.16, -0.02, seg=9, rings=3, rough=0.16), dome(m, 0.11, 0.09, -0.01, (0.2, -0.08), 8, 3, 0.14)])
             for m in (stone, slate)]
     scatter(rock, 3500, lambda c, p: 0.05 * meadow(c, p) + 0.06 * shade(c, p), (0.7, 1.35))
+    if SEASON in ("gold", "autumn"):
+        fallen = [mesh("fallen", [dome(material("fallen", c, 0.15), 0.07, 0.02, 0, seg=6, rings=2, rough=0.3)]) for c in ("#D9762E", "#C2502C", "#E2A93B")]
+        few = 0.35 if SEASON == "gold" else 1
+        scatter(fallen, 16000, lambda c, p: few * (0.12 * meadow(c, p) + 0.35 * shade(c, p) + 0.3 * (-1.5 < c < 0.1)), (0.7, 1.5))
+    if SEASON in ("frost", "snow"):
+        drift = [mesh("drift", [dome(material("drift", "#C9D8E5" if SEASON == "snow" else "#B9D0CE", 0.04), 0.34, 0.09, -0.02, seg=14, rings=4, rough=0.08)])]
+        few = 0.25 if SEASON == "frost" else 1
+        scatter(drift, 5000, lambda c, p: few * (0.03 * meadow(c, p) + 0.12 * shade(c, p)), (0.5, 1.5))
 
 
 def stage():

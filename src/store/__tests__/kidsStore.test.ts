@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { collectYield } from '../../game/economy';
+import { CAMP_MINE, digCoins } from '../../game/world';
 import { useKidsStore } from '../kidsStore';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -37,7 +38,7 @@ describe('loading a save', () => {
       AsyncStorage.setItem(
         'little-keep-save-v1',
         JSON.stringify({
-          state: { started: true, questsDone: ['baker'], buildingLevels: { castle: 1, lookout: 1 }, towerLevels: [1, 0, 0, 0], ...extra },
+          state: { started: true, questsDone: ['baker'], buildingLevels: { castle: 1, lookout: 4 }, towerLevels: [1, 1, 1, 1], ...extra },
           version: 0,
         })
       );
@@ -46,13 +47,13 @@ describe('loading a save', () => {
     expect(useKidsStore.getState().levelsSeen).toBe(1);
 
     // Closed the game before pressing the button: the screen is still due.
-    await save({ levelsSeen: 0 });
+    await save({ levelsSeen: 0, spotStage: 0 });
     await useKidsStore.persist.rehydrate();
     expect(useKidsStore.getState().levelsSeen).toBe(0);
     useKidsStore.getState().seeLevels();
     expect(useKidsStore.getState().levelsSeen).toBe(1);
 
-    // A level list that changed under the save.
+    // The count of the level list before the story maps means nothing here.
     await save({ levelsSeen: 9 });
     await useKidsStore.persist.rehydrate();
     expect(useKidsStore.getState().levelsSeen).toBe(1);
@@ -178,5 +179,37 @@ describe('playing', () => {
     useKidsStore.getState().saveFoes([troll, { ...troll, id: 'w1-1', hp: 0 }]);
     await useKidsStore.persist.rehydrate();
     expect(useKidsStore.getState().foes).toEqual([troll]);
+  });
+
+  it('remembers that the goal box was rolled up', () => {
+    useKidsStore.getState().rollGoals(true);
+    expect(useKidsStore.getState().goalsRolledUp).toBe(true);
+    useKidsStore.getState().rollGoals(false);
+    expect(useKidsStore.getState().goalsRolledUp).toBe(false);
+  });
+
+  it('has a limit for wood and another for coins', () => {
+    const game = () => useKidsStore.getState();
+    expect(game().pickWood(25)).toMatchObject({ taken: 20, leftover: 5 });
+    expect(game().pickWood(1).ok).toBe(false);
+    expect(game().pickCoins(25)).toMatchObject({ taken: 20, leftover: 5 });
+    expect([game().carryingWood, game().carryingCoins]).toEqual([20, 20]);
+  });
+
+  it('finds the gold mine by the camp, takes its towers, and keeps both on the next map', () => {
+    const game = () => useKidsStore.getState();
+    expect(game().payInto('outpost-0').ok).toBe(false);
+    expect(game().chopTree('cover-c0').message).toContain('glitters');
+    game().chopTree('cover-c1');
+    expect(game().chopTree('cover-c2').revealedMine).toBe(true);
+    expect(digCoins(CAMP_MINE, game().outposts)).toBe(3);
+    useKidsStore.setState((s) => ({ resources: { ...s.resources, wood: 50, coins: 50 } }));
+    expect(game().payInto('outpost-0', true)).toMatchObject({ ok: true, built: true });
+    expect(game().payInto('outpost-0', true).ok).toBe(false);
+    expect(digCoins(CAMP_MINE, game().outposts)).toBe(5);
+
+    useKidsStore.setState((s) => ({ questsDone: ['baker'], buildingLevels: { ...s.buildingLevels, lookout: 4 } }));
+    game().seeLevels();
+    expect(game()).toMatchObject({ levelsSeen: 1, revealedMines: ['gold-camp'], outposts: [true, false] });
   });
 });

@@ -1,5 +1,8 @@
 import type { Foe } from '../combat';
-import { inCamp, nextRaidDelay, PATROL_MS, raidSize, spreadOut, trollMarks } from '../raids';
+import { inRing, townOf } from '../town';
+import { nextRaidDelay, PATROL_MS, raidSize, spreadOut, trollMarks } from '../raids';
+
+const { ring } = townOf(1);
 
 const troll = (id: string, x: number, y: number, hp = 3): Foe => ({ id, x, y, hp, max: 3, coins: 8, nextBash: 0 });
 
@@ -26,37 +29,37 @@ describe('troll markers', () => {
   const cam = { x: -1000, y: -850 };
 
   it('knows the camp from the woods', () => {
-    expect(inCamp({ x: 50, y: 50 })).toBe(true);
-    expect(inCamp({ x: 20, y: 50 })).toBe(false);
+    expect(inRing(ring, { x: 50, y: 50 })).toBe(true);
+    expect(inRing(ring, { x: 20, y: 50 })).toBe(false);
   });
 
   it('points from the screen edge to a troll out of view', () => {
-    const [mark] = trollMarks([troll('a', 90, 50)], cam, world, box);
+    const [mark] = trollMarks([troll('a', 90, 50)], cam, world, box, ring);
     expect(mark).toMatchObject({ x: 358, y: 350, deg: 0, count: 1, edge: true });
   });
 
   it('shares one marker between trolls in the same direction', () => {
-    const marks = trollMarks([troll('a', 90, 50), troll('b', 95, 50), troll('c', 5, 50)], cam, world, box);
+    const marks = trollMarks([troll('a', 90, 50), troll('b', 95, 50), troll('c', 5, 50)], cam, world, box, ring);
     expect(marks.map((m) => m.count)).toEqual([2, 1]);
   });
 
   it('marks a visible troll only when it is in the camp', () => {
-    expect(trollMarks([troll('a', 50, 50)], cam, world, box)).toMatchObject([{ x: 200, y: 298, edge: false }]);
-    expect(trollMarks([troll('a', 50, 50)], { x: -1000, y: -850 }, world, { width: 0, height: 0 })).toEqual([]);
-    expect(trollMarks([troll('a', 50, 50, 0)], cam, world, box)).toEqual([]);
+    expect(trollMarks([troll('a', 50, 50)], cam, world, box, ring)).toMatchObject([{ x: 200, y: 298, edge: false }]);
+    expect(trollMarks([troll('a', 50, 50)], { x: -1000, y: -850 }, world, { width: 0, height: 0 }, ring)).toEqual([]);
+    expect(trollMarks([troll('a', 50, 50, 0)], cam, world, box, ring)).toEqual([]);
   });
 });
 
 describe('spreadOut', () => {
   it('separates trolls that stopped on the same spot in the camp', () => {
     let foes = [troll('a', 47, 55), troll('b', 47, 55)];
-    for (let i = 0; i < 40; i++) foes = spreadOut(foes, 0.1);
+    for (let i = 0; i < 40; i++) foes = spreadOut(foes, 0.1, ring);
     expect(Math.hypot(foes[0].x - foes[1].x, foes[0].y - foes[1].y)).toBeGreaterThanOrEqual(3);
-    expect(foes.every(inCamp)).toBe(true);
+    expect(foes.every((f) => inRing(ring, f))).toBe(true);
   });
 
   it('leaves trolls outside the camp alone', () => {
     const foes = [troll('a', 10, 10), troll('b', 10, 10)];
-    expect(spreadOut(foes, 0.1)).toEqual(foes);
+    expect(spreadOut(foes, 0.1, ring)).toEqual(foes);
   });
 });

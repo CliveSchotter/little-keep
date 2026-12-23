@@ -1,4 +1,4 @@
-import type { BuildingDef, GoalDef, HeroDef, QuestDef } from './types';
+import type { BuildingDef, BuildingId, GoalDef, HeroDef, QuestDef } from './types';
 
 export const BUILDINGS: BuildingDef[] = [
   {
@@ -46,6 +46,7 @@ export const BUILDINGS: BuildingDef[] = [
     emoji: '🛠️',
     maxLevel: 3,
     unlockCastle: 2,
+    fromMap: 5,
     baseCost: { wood: 14, coins: 10 },
   },
   {
@@ -67,7 +68,83 @@ export const BUILDINGS: BuildingDef[] = [
     unlockCastle: 1,
     baseCost: { wood: 8, coins: 8 },
   },
+  {
+    id: 'bakery',
+    name: 'Bakery',
+    blurb: 'The baker moves in with you. Warm bread means more food every time you collect from the farm.',
+    emoji: '🍞',
+    maxLevel: 3,
+    unlockCastle: 1,
+    fromMap: 2,
+    baseCost: { wood: 10, coins: 6 },
+    produces: { food: 5 },
+  },
+  {
+    id: 'cottage',
+    name: 'Cottages',
+    blurb: 'Villagers settle inside your walls. They give you coins every time you collect from the farm.',
+    emoji: '🏡',
+    maxLevel: 3,
+    unlockCastle: 1,
+    fromMap: 3,
+    baseCost: { wood: 12, coins: 6 },
+    produces: { coins: 1 },
+  },
+  {
+    id: 'mason',
+    name: 'Stonecutter',
+    blurb: 'Cut stone makes repairs stronger, so every piece of wood mends more.',
+    emoji: '🪨',
+    maxLevel: 3,
+    unlockCastle: 1,
+    fromMap: 4,
+    baseCost: { wood: 12, coins: 8 },
+  },
+  {
+    id: 'stable',
+    name: 'Stable',
+    blurb: 'Ponies carry the load, so your heroes get around faster.',
+    emoji: '🐴',
+    maxLevel: 3,
+    unlockCastle: 1,
+    fromMap: 6,
+    baseCost: { wood: 14, coins: 8 },
+  },
+  {
+    id: 'fountain',
+    name: 'Fairy Fountain',
+    blurb: 'Its star shines on the whole party, and everyone learns faster.',
+    emoji: '⛲',
+    maxLevel: 3,
+    unlockCastle: 1,
+    fromMap: 7,
+    baseCost: { wood: 10, coins: 14 },
+  },
+  {
+    id: 'archery',
+    name: 'Archery Range',
+    blurb: 'The tower guards practise here, and their arrows fly farther.',
+    emoji: '🎯',
+    maxLevel: 3,
+    unlockCastle: 1,
+    fromMap: 8,
+    baseCost: { wood: 16, coins: 10 },
+  },
+  {
+    id: 'inn',
+    name: 'Inn',
+    blurb: 'Travellers stop for the night. They bring food and coins every time you collect from the farm.',
+    emoji: '🏨',
+    maxLevel: 3,
+    unlockCastle: 1,
+    fromMap: 10,
+    baseCost: { wood: 16, coins: 12 },
+    produces: { food: 3, coins: 1 },
+  },
 ];
+
+/** A level for every building, none of them built. */
+export const NOTHING_BUILT = Object.fromEntries(BUILDINGS.map((b) => [b.id, 0])) as Record<BuildingId, number>;
 
 export const HEROES: HeroDef[] = [
   {
@@ -81,6 +158,7 @@ export const HEROES: HeroDef[] = [
     emoji: '🛡️',
     power: 12,
     recruitCost: {},
+    fromMap: 1,
   },
   {
     id: 'mira',
@@ -93,6 +171,7 @@ export const HEROES: HeroDef[] = [
     emoji: '🏹',
     power: 14,
     recruitCost: { food: 40, wood: 20 },
+    fromMap: 2,
   },
   {
     id: 'blink',
@@ -105,6 +184,7 @@ export const HEROES: HeroDef[] = [
     emoji: '✨',
     power: 16,
     recruitCost: { food: 30, wood: 40, stars: 2 },
+    fromMap: 7,
   },
   {
     id: 'nana',
@@ -117,25 +197,41 @@ export const HEROES: HeroDef[] = [
     emoji: '💖',
     power: 13,
     recruitCost: { food: 50, stars: 3 },
+    fromMap: 11,
   },
 ];
 
 export const QUESTS: QuestDef[] = [
   {
     id: 'baker',
+    fromMap: 1,
     name: 'Help the Baker',
-    blurb: 'Find flour so the village gets warm bread.',
+    blurb: 'Bring flour and firewood, so the village gets warm bread.',
     emoji: '🍞',
     powerNeeded: 10,
-    cost: { food: 5 },
+    cost: { food: 5, wood: 10 },
     rewardStars: 2,
     rewardFood: 10,
     unlockCastle: 1,
   },
   {
+    id: 'sled',
+    fromMap: 1,
+    name: 'Firewood Run',
+    blurb: 'Ride a sled of firewood to the village before the trolls catch you.',
+    emoji: '🛷',
+    powerNeeded: 10,
+    cost: { food: 5 },
+    rewardStars: 2,
+    rewardWood: 10,
+    unlockCastle: 1,
+  },
+  {
     id: 'garden',
+    fromMap: 3,
+    onField: true,
     name: 'Garden Trolls',
-    blurb: 'Shoo grouchy trolls off the veggie patch.',
+    blurb: 'Shoo grouchy trolls off the veggie patch, then build it a fence.',
     emoji: '🥕',
     powerNeeded: 18,
     cost: { food: 10, wood: 5 },
@@ -145,6 +241,8 @@ export const QUESTS: QuestDef[] = [
   },
   {
     id: 'kitten',
+    fromMap: 6,
+    onField: true,
     name: 'Lost Kitten',
     blurb: 'Find Whiskers before snack time!',
     emoji: '🐱',
@@ -156,8 +254,10 @@ export const QUESTS: QuestDef[] = [
   },
   {
     id: 'woods',
-    name: 'Sleepy Ogre',
-    blurb: 'Shoo a sleepy ogre off the berry path.',
+    fromMap: 10,
+    onField: true,
+    name: 'Breakfast for Bumble',
+    blurb: 'Bumble is asleep across the only road. Cook a big breakfast and the ogre moves.',
     emoji: '🌳',
     powerNeeded: 32,
     cost: { food: 20, wood: 10 },
@@ -167,6 +267,7 @@ export const QUESTS: QuestDef[] = [
   },
   {
     id: 'lantern',
+    fromMap: 14,
     name: 'Lantern Trolls',
     blurb: 'Lantern trolls blew out the path lights. Shoo them home so the trail can glow.',
     emoji: '🏮',
@@ -178,6 +279,7 @@ export const QUESTS: QuestDef[] = [
   },
   {
     id: 'fair',
+    fromMap: 50,
     name: 'Star Fair',
     blurb: 'Throw a party for the whole keep!',
     emoji: '🎉',

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 import {
   ACTIONS,
   ACTOR_FACE,
@@ -13,6 +13,7 @@ import {
   type ActorAction,
   type ActorId,
 } from '../data/actorArt';
+import { DRUM_ART } from '../data/storyArt';
 import { BASH_MS, type Foe } from '../game/combat';
 import { CAMP } from '../game/world';
 import { colors } from '../theme/theme';
@@ -81,7 +82,8 @@ const TROLL_STEP_MS = 760;
 const BASH_PHASE = 4 / 6;
 
 /** A troll on the field: it stomps in, bashes, flinches when hit, and runs off when shooed. */
-export function Troll({ foe, size, targeted }: { foe: Foe; size: number; targeted: boolean }) {
+export function Troll({ foe, size: usual, targeted }: { foe: Foe; size: number; targeted: boolean }) {
+  const size = foe.boss ? usual * 1.55 : usual;
   const [hurt] = useState(() => new Animated.Value(0));
   const [flee] = useState(() => new Animated.Value(0));
   const [dir, setDir] = useState(foe.x <= CAMP.x ? 1 : -1);
@@ -123,9 +125,10 @@ export function Troll({ foe, size, targeted }: { foe: Foe; size: number; targete
   }, [shooed, flee]);
 
   if (shooed && gone) return null;
-  const bashing = !shooed && now < foe.nextBash + 200;
+  const dazed = !shooed && now < (foe.dazedUntil ?? 0);
+  const bashing = !shooed && !dazed && now < foe.nextBash + 200;
   // One that has taken its wood waits by the hut, unmoving, until it is shooed.
-  const waiting = !shooed && !bashing && foe.raided;
+  const waiting = !shooed && !bashing && (foe.raided || foe.still || dazed);
   const away = foe.x <= CAMP.x ? -1 : 1;
   return (
     <View
@@ -181,7 +184,15 @@ export function Troll({ foe, size, targeted }: { foe: Foe; size: number; targete
           phase={bashing ? BASH_PHASE : 0}
           take={bashing ? foe.nextBash : 0}
         />
+        {foe.boss ? (
+          <Image
+            source={DRUM_ART}
+            style={{ position: 'absolute', left: size * 0.29, top: size * (now % 480 < 240 ? 0.56 : 0.53), width: size * 0.42, height: size * 0.42 }}
+            resizeMode="contain"
+          />
+        ) : null}
       </Animated.View>
+      {dazed ? <Text style={styles.stars}>✨</Text> : null}
       {foe.hp < foe.max && !shooed ? (
         <View style={styles.hpTrack}>
           <View
@@ -217,6 +228,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(242, 193, 78, 0.28)',
   },
   dust: { position: 'absolute', bottom: 2, width: 14, height: 14, borderRadius: 7, backgroundColor: '#F1E4C6' },
+  stars: { position: 'absolute', top: -14, fontSize: 18 },
   hpTrack: {
     width: 28,
     height: 5,

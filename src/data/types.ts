@@ -1,11 +1,14 @@
 export type ResourceKey = 'food' | 'wood' | 'stars' | 'coins';
 
-export type BuildingId = 'castle' | 'wall' | 'farm' | 'hut' | 'workshop' | 'lookout' | 'mill';
+/** Buildings of the growing town: each opens on its own map. */
+export type TownBuildingId = 'bakery' | 'cottage' | 'mason' | 'stable' | 'fountain' | 'archery' | 'inn';
+export type BuildingId = 'castle' | 'wall' | 'farm' | 'hut' | 'workshop' | 'lookout' | 'mill' | TownBuildingId;
 
 export type HeroId = 'pip' | 'mira' | 'blink' | 'nana';
 
 export type QuestId =
   | 'baker'
+  | 'sled'
   | 'garden'
   | 'kitten'
   | 'woods'
@@ -28,8 +31,10 @@ export interface BuildingDef {
   emoji: string;
   maxLevel: number;
   unlockCastle: number;
+  /** Map from which it can be built. */
+  fromMap?: number;
   baseCost: Partial<Resources>;
-  produces?: Partial<Pick<Resources, 'food' | 'wood'>>;
+  produces?: Partial<Pick<Resources, 'food' | 'wood' | 'coins'>>;
 }
 
 export interface HeroDef {
@@ -46,6 +51,8 @@ export interface HeroDef {
   emoji: string;
   power: number;
   recruitCost: Partial<Resources>;
+  /** Map from which they wait on the lawn. */
+  fromMap: number;
 }
 
 export interface QuestDef {
@@ -58,6 +65,10 @@ export interface QuestDef {
   rewardStars: number;
   rewardFood?: number;
   rewardWood?: number;
+  /** Map from which it is offered. */
+  fromMap: number;
+  /** Done out in the woods, at the map's spot, and not from a button. */
+  onField?: boolean;
   unlockCastle: number;
 }
 

@@ -35,11 +35,11 @@ You are the young ruler of **Dragonhold**. Grow the castle, gather food and wood
 A **3×3** overworld (9 tiles). Center tile is **camp**. The eight around it are tall **pine forest**. Feel is Command & Conquer / Dune for mixed-age: start tiny, harvest, expand, hold the line.
 
 1. **Camp** — a small hut and a big Storage Hall, and four **squares** at the corners.  
-2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Wood stays **on you**. Outer tiles hide **gold mines** that pour coins faster than hordes.  
-3. **Horde** — shoo trolls and they **turn into coins on the grass**. Walk over them. Wood and coins **stack on your back** like a chimney; when the pile is full you must empty it before picking more.  
+2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Wood stays **on you**. Two **gold mines** lie hidden under pines that sparkle: one just south of the camp and one far out. See "The gold mine by the camp".  
+3. **Horde** — shoo trolls and they **turn into coins on the grass**. Walk over them. Wood and coins **stack on your back** in two piles, up to 20 each (`CARRY_MAX`), and full piles are the same height. A full wood pile doesn't stop you picking up coins, or the other way round. Two full piles slow the hero as much as one full back used to.  
 4. **Store and build** — the **Storage Hall** in the middle of the camp holds your wood and coins. Stand on the square in front of it and your back empties. Every plot and every building that can grow has its own **square showing what it still needs**. Stand on it and it fills, from your back first and then from the hall. Leave early and what went in stays in. When it is full the building goes up. One stop pays for one level: step off and on again for the next. Walking across a square takes nothing.  
 5. **Keep rank** — find and plant **all four towers**, then the wood wall comes up, then the hut can grow. After the hut grows, the towers can be upgraded again. After hut 2 the workshop pad opens; after hut 3 a mill pad opens **inside the west wall**. Camp buildings sit inside the ring so hordes must break a wall first.  
-6. **Towers** — each gold square is a security tower. Rank them one at a time up to the hut’s current level. When all four match, the wall ranks wood → stone → brick → cement.  
+6. **Towers** — each gold square is a security tower. Rank them one at a time up to the hut’s current level. When all four match, the wall ranks wood → stone → brick → cement. An archer stands on top of every tower, a new one for each rank (ranger, knight, rogue, elf with a magic bow): on watch, then aiming and shooting when a troll comes near. The towers take turns to shoot. A broken tower has no archer until it is repaired.  
 7. **Defend** — walls block hordes. Buildings, towers, and each wall side have hit points. Trolls bash until a side gives way. Walk up to a damaged wall, tower or building and press **Repair**, or tap it, to patch it with wood from your back or the store. Each campaign chapter sends a set number of hordes, then small patrols keep coming, about 45 seconds after the last troll is gone. A troll that gets into the camp takes a little wood once and stays until it is shooed. Red markers lead to every troll out of view.  
 8. **Action button** — lights up gold beside anything the hero can use and names what it will do: Fight, Build, Upgrade, Store, Repair, Collect, Meet, Quest, Mine, Chop or Look in. It is dim when nothing is near. The bar under it shows how full the back is.  
 9. Swap Pip / Mira / Blink / Nana from the portrait strip.
@@ -53,6 +53,17 @@ Classic tabletop roles, kinder faces:
 3. **Blink the Fairy** — fairy wizard, sparkly helper  
 4. **Nana the Cleric** — high elf healer, kind and prepared  
 
+### Heroes level up
+
+Rules and numbers are in `src/game/heroes.ts`. A **hero level** is not a map; maps are called levels in the game too, so the text always says "hero level".
+
+- **XP** comes from shooing trolls (4, a boss 20, 2 when a tower does it), big pines (1), quests (20) and won maps (30). The hero being played gets all of it for trolls and pines and the others half. Towers, quests and maps pay everyone in full.
+- Level 2 takes 20 XP and every step 20 more than the last, up to level 30. That is meant to last about 50 maps.
+- Every level hits 10% harder (of a first-level hit) and a little faster, and adds 2 power, which quests ask for.
+- Each hero learns one skill at level 3 that grows at 8, 15 and 25: Pip's **Big Sweep** hits more trolls at once, Mira's **Long Shot** reaches further, Blink's **Dazzle** makes trolls stand still, Nana's **Mending** gives the camp health back for every troll she shoos.
+- A new friend joins one level behind the best. Saves from before this get 80 XP for every won map.
+- Trolls have 3 health on every map so far. From hero level 21 one hit is enough, so later lands need tougher trolls.
+
 ## Quests (gentle)
 
 Baddies are **trolls, ogres, and other lumpy mischief** — shoo, trick, or send home. No killing.
@@ -62,6 +73,13 @@ Baddies are **trolls, ogres, and other lumpy mischief** — shoo, trick, or send
 - Rescue a lost kitten  
 - Shoo a sleepy **ogre** from the sunny woods path  
 - Celebrate the Star Fair  
+
+### Quests as mini games
+
+A quest is played, not tapped. Which game a quest has, its words and its rules are in `src/data/miniGames.ts`; a quest that isn't listed there is still done with one tap. The supplies are paid only on a win, leaving or losing costs nothing, the field holds still meanwhile, and a finished game can be played again for fun without a reward.
+
+- **Path puzzle** (Help the Baker): turn stones until one path runs from the camp to the bakery past the flour and the firewood. It can't be lost, and a hint puts one stone right. Logic: `src/game/roadPuzzle.ts`.
+- **Escape** (Firewood Run, optional, from map 1): Pip rides a sled away from the camera on three lanes, for about 40 seconds. Swipe or tap to steer, swipe up or press Jump to jump. Rocks, pines and trolls have to be steered round; ice and fallen trees can be jumped, and a tree across the whole road must be. Three bumps and the trolls have the wood. Every lost run makes the next one 10% slower, down to 60%. A way through always exists, and the tests play 200 runs to prove it. Logic: `src/game/escapeRun.ts`. Pictures: `scripts/build-run-art.py`, sizes in `src/data/runArt.ts`.
 
 ## Visual direction
 
@@ -156,32 +174,52 @@ That is the tutorial. Older kids will tap the gate flag or the misty woods next;
 
 Start bags: 40 food · 30 wood · 0 stars. Baker costs 5 food. First tower costs 18 wood. Both fit the opening bag.
 
-### Campaign (levels 1–16) — Producer lock
+### The story: 50 maps, of which 1 to 10 are built
 
-Same portrait field. A **level** is the next 60–90s named tap until a win is visible on the grass. Current level is **derived** from `questsDone` / `recruited` / `buildingLevels` — not a save field. Home shows what the level still needs, and a **Level complete** screen covers every tab when it ends, with the game held still behind it. Both read the win rules in `src/data/campaign.ts` through `levelGoals`. The save only keeps `levelsSeen`, how many finished levels the player has seen that screen for. After 16 the keep stays yours; no season, no second map.
+The outline of all 50 maps is the Claude Doc "Dragonhold: 50-map story line". `src/data/campaign.ts` holds the maps that are built, in play order: their story text, goals, woods and places. A **level** is one map.
+
+The camp, the party and the stores go along from map to map. The woods around the camp are new on each one (`forestOf` in `src/game/forest.ts`), with their own trail, hidden gold and, on some maps, a **spot**: a place with its own goal. Map 1 keeps the woods that older saves were played in.
 
 | n | name | win |
 |---|------|-----|
-| 1 | Dragonhold Wakes | Baker + Watch Tower 1 |
-| 2 | Ranger at the Gate | Mira recruited (courtyard pad) |
-| 3 | Trolls in the Patch | Garden Trolls |
-| 4 | Stones Go Higher | Castle 2 |
-| 5 | Shop on the Path | Workshop built |
-| 6 | Whiskers in the Weeds | Lost Kitten |
-| 7 | Fairy on the Lawn | Blink recruited |
-| 8 | Watch in the Pines | Watch Tower 2 |
-| 9 | Higher Halls | Castle 3 |
-| 10 | Ogre on the Path | Sleepy Ogre |
-| 11 | Party of Four | Nana recruited (party complete) |
-| 12 | Banner Keep | Castle 4 |
-| 13 | Misty Brook | Brook mist → wishing well (lookout 3) |
-| 14 | Crowned Keep | Castle 5 |
-| 15 | Lanterns Out | Lantern Trolls (new quest, shoo not slay) |
-| 16 | Star Fair | Star Fair capstone |
+| 1 | Dragonhold Wakes | Four towers + Help the Baker |
+| 2 | Ranger at the Gate | 2 raids shooed + Mira joins |
+| 3 | Trolls in the Patch | Spot: shoo the garden trolls, fence the patch |
+| 4 | Stones Go Higher | Hut 2 + stone wall |
+| 5 | Shop on the Path | Workshop |
+| 6 | Whiskers in the Weeds | Spot: find Whiskers, carry the kitten home |
+| 7 | Fairy on the Lawn | Blink joins + the hidden gold is found |
+| 8 | Watch in the Pines | Spot: chop the ringed pines, build the far tower |
+| 9 | Higher Halls | Hut 3 + 5 raids shooed, the last led by Thump |
+| 10 | Ogre on the Path | Spot: cook breakfast for Bumble |
 
-Empty courtyard pads (dashed) for unrecruited Mira / Blink / Nana; field sheets can recruit. Fog nodes come from `FOG_NODES` (3 patches, 4 max). Star Fair unlocks at Castle 5.
+- Goals are read from the win rules by `levelGoals` in `src/game/progress.ts`. A new kind of rule needs a case there.
+- The save keeps `levelsSeen` (maps won and left behind) and, for the map being played, `raidsShooed`, `spotStage`, `spotFund`, the chopped trees and the trolls. The map's own part starts over in `freshMap` when its story card is closed.
+- A save from before the story maps goes to the first map with something left to do (`mapsWonByOldSave`).
+- Friends, quests, the workshop and hut levels wait for their map (`fromMap`, `HUT_FROM`), so nobody finishes a map before reaching it. After map 10 the camp stays open to play in, and Nana can join.
+- The goal's trees can be chopped with a full back, or a player with a full back would be stuck.
 
-Data: `src/data/campaign.ts`. Progress: `src/game/progress.ts`.
+### The town grows from map to map
+
+Daniel asked for this on 2026-12-23. Which buildings, what they do and how far the walls move are first choices, easy to change.
+
+- `townOf` in `src/game/town.ts` says where the walls stand on each map. They move out to the west on map 2, the east on map 3 and the north on map 4. The south side stays, with the gate. The quest flag stands beside the hut on every map (`FLAG`). The first camp in the middle never changes, so nothing gets crowded: new buildings stand in yards off the edge of the screen, and the view follows the hero there.
+- Each new building opens on its map (`fromMap` in `src/data/catalog.ts`), and its square is marked out one map early. None of them is needed to win a map. What they do is in `src/game/perks.ts` and in `produces`.
+
+| map | new | per level (up to 3) |
+|-----|-----|---------------------|
+| 2 | Bakery | 5 more food from the farm |
+| 3 | Cottages | 1 coin from the farm |
+| 4 | Stonecutter | each piece of wood mends 5 more health |
+| 5 | Workshop | builds cost less |
+| 6 | Stable | heroes walk 8% faster |
+| 7 | Fairy Fountain | 25% more XP |
+| 8 | Archery Range | towers shoot farther |
+| 9 | Mill (hut 3) | 3 more food from the farm |
+| 10 | Inn | 3 more food and 1 coin from the farm |
+
+- The valley turns from green (map 1) to gold (2, 3), autumn (4 to 6), frost (7, 8) and snow (9, 10): `season` in `src/data/campaign.ts`. Ground: `scripts/build-ground.py --season --town`. Pines: `scripts/build-seasons.py`. If the walls move, redraw the ground with a clearing to match.
+- When all a map still needs is a quest or a friend, the strip and the gold arrow lead there (`errandOf` in `src/game/quests.ts`) and not to the next building.
 
 ### Not on the field this sprint
 
@@ -272,3 +310,14 @@ Do not rename `BuildingId` / `HeroId` / `QuestId` / `Resources`.
 - Gesture-handler on the field beyond `Pressable` tap
 
 Home becomes the field. Do not invent a second economy.
+
+## Home screen space
+
+The map gets the room. The header is one row, and the level goals and what to build next share one strip that rolls up (`GuideStrip`, saved as `goalsRolledUp`). Only recruited heroes have a portrait on the map, and the Camp button shows only away from the camp. Labels, squares and controls should not overlap on a phone 390 px wide or more.
+
+## The gold mine by the camp
+
+- `CAMP_MINE` in `src/game/world.ts` lies outside the south gate, under three pines that sparkle. The south wall never moves, so the mine is in the same place on every map. Once found it stays found.
+- A dig there pays 3 coins, against 10 for the far mine, because it is so close to the Storage Hall. The hero's coin pile still has to be emptied.
+- Two **mine towers** can be built beside it (`OUTPOST_SLOTS`, 9 wood and 9 coins each). Each one shoots trolls and adds 2 coins to every dig. They are built once, take the camp wall's material by themselves, and move on with the camp. Trolls don't attack them.
+- The far mine changes place on every map, and is the one map 7 asks for (`farGoldFound`).

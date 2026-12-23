@@ -1,5 +1,6 @@
 import { pineSize } from '../../components/Forest';
 import { FOREST, inCampClearing, nearestTree, pineById, treeOnWalk } from '../forest';
+import { townOf } from '../town';
 import { CHOP_REACH, MINES, TREES } from '../world';
 
 describe('forest', () => {
@@ -24,7 +25,7 @@ describe('forest', () => {
   });
 
   it('keeps extra pines out of the camp', () => {
-    expect(FOREST.filter((p) => !p.main && inCampClearing(p.x, p.y))).toEqual([]);
+    expect(FOREST.filter((p) => !p.main && inCampClearing(p.x, p.y, townOf(1).ring))).toEqual([]);
   });
 
   it('leaves no pine over the gold vein once its cover is chopped', () => {

@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { siteArt } from '../data/buildingArt';
-import { paidShare, type BuildPlan } from '../game/build';
+import { paidShare, type BuildPlan, type CostLine } from '../game/build';
 import { colors, fonts } from '../theme/theme';
 import { CostIcon } from './CostRow';
 
@@ -57,7 +57,8 @@ export function FillPad({ plan, x, y, size, active }: Props) {
       x={x}
       y={y}
       size={size}
-      title={empty ? plan.short : `Level ${plan.level + 1}`}
+      // Next to a building, its own name tag sits right above the square.
+      title={empty ? plan.short : undefined}
       share={paidShare(plan)}
       active={active && !locked}
       bright={plan.status === 'ready'}
@@ -67,7 +68,7 @@ export function FillPad({ plan, x, y, size, active }: Props) {
         <Image source={siteArt(plan.site, 1)} style={[styles.ghost, { width: size * 0.62, height: size * 0.5 }]} resizeMode="contain" />
       ) : null}
       {locked ? (
-        <Text style={styles.lock}>{`🔒 ${plan.lock}`}</Text>
+        <Text style={[styles.lock, !empty && styles.lockSmall]}>{empty ? `🔒 ${plan.lock}` : `🔒\n${plan.lock}`}</Text>
       ) : (
         <View style={empty ? styles.row : styles.column}>
           <Amounts plan={plan} />
@@ -78,7 +79,7 @@ export function FillPad({ plan, x, y, size, active }: Props) {
 }
 
 /** What is still missing, counting down as the square fills. */
-function Amounts({ plan }: { plan: BuildPlan }) {
+function Amounts({ plan }: { plan: Pick<BuildPlan, 'name' | 'cost'> }) {
   return plan.cost.map((line) => (
     <View
       key={line.kind}
@@ -92,8 +93,19 @@ function Amounts({ plan }: { plan: BuildPlan }) {
   ));
 }
 
+/** The square of a place out in the woods, such as the fence of the vegetable patch. */
+export function SpotPad({ name, cost, x, y, size, active, ready }: { name: string; cost: CostLine[]; x: number; y: number; size: number; active: boolean; ready: boolean }) {
+  return (
+    <Square x={x} y={y} size={size} title={name} share={paidShare({ cost })} active={active} bright={ready}>
+      <View style={styles.column}>
+        <Amounts plan={{ name, cost }} />
+      </View>
+    </Square>
+  );
+}
+
 /** The same amounts over the hero's head, since they stand on top of the ones on the ground. */
-export function PayTag({ plan }: { plan: BuildPlan }) {
+export function PayTag({ plan }: { plan: Pick<BuildPlan, 'name' | 'cost'> }) {
   return (
     <View style={styles.payHold}>
       <View style={styles.payTag}>
@@ -149,6 +161,7 @@ const styles = StyleSheet.create({
   },
   store: { fontFamily: fonts.displaySemi, fontSize: 14, lineHeight: 17, color: colors.white },
   lock: { fontFamily: fonts.bodyBold, fontSize: 13, lineHeight: 17, color: colors.white, textAlign: 'center', paddingHorizontal: 4 },
+  lockSmall: { fontSize: 12, lineHeight: 16, paddingHorizontal: 0 },
   tag: {
     position: 'absolute',
     top: -9,

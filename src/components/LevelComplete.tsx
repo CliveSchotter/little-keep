@@ -1,53 +1,60 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LEVELS } from '../data/campaign';
-import { levelGoals, levelsCleared } from '../game/progress';
-import { useKidsStore } from '../store/kidsStore';
+import { Animated, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LAND_END, LEVELS } from '../data/campaign';
+import { STORY_ART } from '../data/storyArt';
+import { siteArt } from '../data/buildingArt';
+import { newOnMap } from '../game/build';
+import { XP } from '../game/heroes';
+import { withBonus } from '../game/perks';
+import { ringArea } from '../game/town';
+import { currentLevel, levelGoals, levelsCleared } from '../game/progress';
+import { useKidsStore, useProgress } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { BigButton } from './BigButton';
 import { GoalLine } from './GoalLine';
-import { HeroPortrait } from './HeroPortrait';
 
 /** Leaves a moment to see the tower or friend that finished the level. */
 const SHOW_AFTER_MS = 900;
 
-/** Covers every tab when a level ends: what you did, and what the next level asks for. */
+/** Covers every tab when the story moves: how the map ended, then what the next one is about. Also opens the game. */
 export function LevelComplete() {
   const started = useKidsStore((s) => s.started);
-  const questsDone = useKidsStore((s) => s.questsDone);
-  const recruited = useKidsStore((s) => s.recruited);
-  const buildingLevels = useKidsStore((s) => s.buildingLevels);
-  const seen = useKidsStore((s) => s.levelsSeen);
+  const introSeen = useKidsStore((s) => s.introSeen);
   const seeLevels = useKidsStore((s) => s.seeLevels);
-  const snap = { questsDone, recruited, buildingLevels };
-  const cleared = levelsCleared(snap);
-  const due = started && cleared > seen;
+  const snap = useProgress();
+  const won = levelsCleared(snap) > snap.levelsSeen;
+  const playing = useKidsStore((s) => s.playing);
+  const due = started && !playing && (won || !introSeen);
   const [open, setOpen] = useState(false);
   const [pop] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!due) return;
-    const t = setTimeout(() => {
-      setOpen(true);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-      pop.setValue(0);
-      Animated.spring(pop, { toValue: 1, friction: 5, tension: 60, useNativeDriver: false }).start();
-    }, SHOW_AFTER_MS);
+    const t = setTimeout(
+      () => {
+        setOpen(true);
+        if (won) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+        pop.setValue(0);
+        Animated.spring(pop, { toValue: 1, friction: 6, tension: 60, useNativeDriver: false }).start();
+      },
+      won ? SHOW_AFTER_MS : 250
+    );
     return () => {
       clearTimeout(t);
       setOpen(false);
     };
-  }, [due, pop]);
+  }, [due, won, pop]);
 
   if (!due || !open) return null;
 
-  // One step can finish several levels, because a later one may ask for something you already have.
-  const finished = LEVELS.slice(seen, cleared);
-  const next = LEVELS[cleared];
-  const first = finished[0].n;
-  const last = finished[finished.length - 1].n;
+  const played = currentLevel(snap);
+  const next = won ? LEVELS[snap.levelsSeen + 1] : snap.levelsSeen < LEVELS.length ? played : undefined;
+  const opens = next && newOnMap(next.n);
+  const grows = next && next.n > 1 && ringArea(next.n) > ringArea(next.n - 1);
+  // The next map starts with nothing counted yet.
+  const fresh = won ? { ...snap, raidsShooed: 0, spotStage: 0, revealedMines: [] } : snap;
 
   return (
     <View style={styles.cover} accessibilityViewIsModal>
@@ -55,31 +62,35 @@ export function LevelComplete() {
         style={[styles.card, { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]}
       >
         <ScrollView contentContainerStyle={styles.body}>
-          <Text style={styles.star}>⭐</Text>
-          <Text style={styles.title}>{first === last ? `Level ${last} complete!` : `Levels ${first} to ${last} complete!`}</Text>
-          <View style={styles.party}>
-            {recruited.map((id) => (
-              <HeroPortrait key={id} id={id} size={56} />
-            ))}
-          </View>
-          {finished.map((level) => (
-            <View key={level.n} style={styles.block}>
-              <Text style={styles.name}>{level.name}</Text>
-              {levelGoals(level, snap).map((goal) => (
-                <GoalLine key={goal.id} goal={goal} />
-              ))}
-            </View>
-          ))}
+          {won ? (
+            <>
+              <Text style={styles.title}>{`⭐ Level ${played.n} complete!`}</Text>
+              <Image source={STORY_ART[played.pic][1]} style={styles.pic} resizeMode="contain" />
+              <Text style={styles.story}>{played.ending}</Text>
+              <Text style={styles.up}>{`+${withBonus(XP.map, snap.buildingLevels)} XP for everyone in the party`}</Text>
+            </>
+          ) : null}
           {next ? (
             <View style={[styles.block, styles.next]}>
-              <Text style={styles.up}>{`Next: Level ${next.n}`}</Text>
+              {won ? null : <Image source={STORY_ART[next.pic][0]} style={styles.pic} resizeMode="contain" />}
+              <Text style={styles.up}>{won ? `Next: Level ${next.n}` : `Level ${next.n}`}</Text>
               <Text style={styles.name}>{next.name}</Text>
-              {levelGoals(next, snap).map((goal) => (
+              <Text style={styles.story}>{next.story}</Text>
+              {levelGoals(next, fresh).map((goal) => (
                 <GoalLine key={goal.id} goal={goal} />
               ))}
+              {opens ? (
+                <View style={styles.opens}>
+                  <Image source={siteArt(opens.id, 1)} style={styles.opensArt} resizeMode="contain" />
+                  <View style={styles.opensCopy}>
+                    <Text style={styles.up}>{`New to build: ${opens.name}`}</Text>
+                    <Text style={styles.opensText}>{`${grows ? 'Your walls move out to make room. ' : ''}${opens.blurb}`}</Text>
+                  </View>
+                </View>
+              ) : null}
             </View>
           ) : (
-            <Text style={styles.all}>You finished every level. The keep is yours!</Text>
+            <Text style={styles.story}>{LAND_END}</Text>
           )}
           <BigButton
             label={next ? `Start level ${next.n}` : 'Keep playing'}
@@ -97,6 +108,10 @@ export function LevelComplete() {
 }
 
 const styles = StyleSheet.create({
+  opens: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+  opensArt: { width: 84, height: 84 },
+  opensCopy: { flex: 1, gap: 2 },
+  opensText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: colors.ink },
   cover: {
     ...StyleSheet.absoluteFill,
     zIndex: 60,
@@ -116,13 +131,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   body: { padding: 20, gap: 12 },
-  star: { fontSize: 48, textAlign: 'center' },
+  pic: { width: '100%', height: 130 },
+  story: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 22, color: colors.ink },
   title: { fontFamily: fonts.display, fontSize: 30, textAlign: 'center', color: colors.ink },
-  party: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   block: { gap: 6 },
   name: { fontFamily: fonts.displaySemi, fontSize: 18, color: colors.ink },
   next: { borderRadius: 18, padding: 14, backgroundColor: 'rgba(242, 193, 78, 0.25)' },
   up: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.inkSoft },
-  all: { fontFamily: fonts.bodyBold, fontSize: 16, textAlign: 'center', color: colors.ink },
   button: { marginTop: 4 },
 });

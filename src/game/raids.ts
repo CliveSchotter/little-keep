@@ -1,4 +1,5 @@
-import { FORT, hordeSize, type Foe } from './combat';
+import { hordeSize, type Foe } from './combat';
+import { inRing, type Ring } from './town';
 
 /** Wait before the first group of a chapter, counted from the hero's first steps. */
 export const FIRST_RAID_MS = 9000;
@@ -19,16 +20,17 @@ export function raidSize(levelN: number, wave: number, cap: number): number {
   return hordeSize(levelN, wave > cap ? 1 : wave);
 }
 
-export function inCamp(f: { x: number; y: number }): boolean {
-  return f.x >= FORT.l && f.x <= FORT.r && f.y >= FORT.t && f.y <= FORT.b;
+/** The raids that still have a troll about, by name. Trolls guarding a place are not a raid. */
+export function raidsOut(foes: Foe[]): Set<string> {
+  return new Set(foes.filter((f) => f.hp > 0 && !f.still).map((f) => f.id.replace(/-[^-]+$/, '')));
 }
 
 const ELBOW_ROOM = 3;
 
-/** Nudges trolls in the camp apart, so two on the same spot never look like one. */
-export function spreadOut(foes: Foe[], step: number): Foe[] {
+/** Nudges trolls inside the walls apart, so two on the same spot never look like one. */
+export function spreadOut(foes: Foe[], step: number, ring: Ring): Foe[] {
   return foes.map((f, i) => {
-    if (f.hp <= 0 || !inCamp(f)) return f;
+    if (f.hp <= 0 || !inRing(ring, f)) return f;
     let dx = 0;
     let dy = 0;
     foes.forEach((o, j) => {
@@ -42,7 +44,7 @@ export function spreadOut(foes: Foe[], step: number): Foe[] {
     const push = Math.hypot(dx, dy);
     if (push < 0.01) return f;
     const next = { ...f, x: f.x + (dx / push) * step, y: f.y + (dy / push) * step };
-    return inCamp(next) ? next : f;
+    return inRing(ring, next) ? next : f;
   });
 }
 
@@ -51,7 +53,7 @@ export type TrollMark = { id: string; x: number; y: number; deg: number; count: 
 type Size = { width: number; height: number };
 
 const SIDE = 42;
-const TOP = 150;
+const TOP = 126;
 const BOTTOM = 170;
 const MERGE = 50;
 
@@ -63,7 +65,8 @@ export function trollMarks(
   foes: Foe[],
   cam: { x: number; y: number },
   world: { w: number; h: number },
-  box: Size
+  box: Size,
+  ring: Ring
 ): TrollMark[] {
   const marks: TrollMark[] = [];
   if (world.w <= 0 || box.width <= 0) return marks;
@@ -74,7 +77,7 @@ export function trollMarks(
     const x = Math.max(SIDE, Math.min(box.width - SIDE, tx));
     const y = Math.max(TOP, Math.min(box.height - BOTTOM, ty));
     if (Math.hypot(tx - x, ty - y) <= 24) {
-      if (inCamp(f)) marks.push({ id: f.id, x: tx, y: ty - 52, deg: 90, count: 1, edge: false });
+      if (inRing(ring, f)) marks.push({ id: f.id, x: tx, y: ty - 52, deg: 90, count: 1, edge: false });
       continue;
     }
     const near = marks.find((m) => m.edge && Math.hypot(m.x - x, m.y - y) < MERGE);

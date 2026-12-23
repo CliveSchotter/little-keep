@@ -1,9 +1,11 @@
-"""Draws every camp building for Dragonhold.
+"""Draws every camp building for Dragonhold, and the places and people of the story.
 
   blender -b --factory-startup -P scripts/build-art.py -- [--out assets/game] [name ...]
 
 Each building is modelled from a small kit of parts (logs, shingles, stones), inked with
 a dark outline, and rendered on a transparent background. No names renders all of them.
+The story's pictures are kept as WebP in assets/game/story, and those of the buildings that come
+with later maps in assets/game/town, so render those elsewhere and convert them.
 """
 import math
 import random
@@ -15,6 +17,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import archer  # noqa: E402
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = ROOT / "assets/game"
 if "--out" in args:
@@ -32,7 +36,8 @@ C = dict(
     orange="#EE8434", teal="#2FA79B", stone="#A3AEBB", stonedark="#7D8895", brick="#D0603F", cement="#E6E4DA",
     dirt="#C99A5B", soil="#8A5A34", grass="#63B04F", leaf="#4FA83D", wheat="#F6C83F", pumpkin="#F28A25",
     iron="#4B5665", steel="#C3CEDA", gold="#FFC93A", rope="#EBD3A0", sack="#DDB77A", glass="#FFD76A", door="#8A4E25",
-    black="#2A1D18", smoke="#FFFFFF",
+    black="#2A1D18", smoke="#FFFFFF", ogre="#93A6C4", ogrepale="#B9C6DB", fur="#F39A45", furpale="#FFE3BE", ember="#E8632E",
+    emberpale="#FFB347", pink="#EF8FA0", purple="#7C5BA8", skin="#F5C294",
 )
 
 
@@ -352,11 +357,49 @@ def cone_roof(r, h, z, m="roofblue", x=0.0, y=0.0, rows=5, n=16):
     ball("gold", x, y, z + h + 0.03, 0.07)
 
 
-def flag(x, y, z, h=0.7, m="blue", s=1.0):
+def flag(x, y, z, h=0.7, m="blue", s=1.0, wave=0.6):
     cyl("beam", x, y, z, 0.025, h, seg=8)
     ball("gold", x, y, z + h + 0.02, 0.045)
-    prism(m, [(0, 0), (0.42 * s, 0.04), (0.32 * s, 0.14 * s), (0.42 * s, 0.26 * s), (0, 0.28 * s)], 0.03,
-          (x + 0.02, y, z + h - 0.32 * s), (0, 0, math.pi / 4))
+    cloth(x + 0.02, y, z + h - 0.32 * s, m, s, wave=wave)
+
+
+def cloth(x, y, z, m="blue", s=1.0, wave=0.6):
+    """A swallowtail flag blowing to the right. `wave` goes from 0 to 1 for one full ripple."""
+    n = 14
+    bm = bmesh.new()
+    rows = ((0.0, 0.42), (0.14, 0.32), (0.28, 0.42))
+    grid = []
+    for back in (0, 1):
+        side = []
+        for h, long in rows:
+            line = []
+            for i in range(n + 1):
+                t = i / n
+                a = math.tau * (t * 1.05 - wave)
+                loose = min(1, t * 1.6)
+                line.append(bm.verts.new((
+                    long * t * s,
+                    (0.09 * loose * math.sin(a) + 0.03 * back) * s,
+                    (h + 0.035 * loose * math.sin(a + 0.7) + 0.02 * t) * s,
+                )))
+            side.append(line)
+        grid.append(side)
+    for back, side in enumerate(grid):
+        for r in range(2):
+            for i in range(n):
+                q = (side[r][i], side[r][i + 1], side[r + 1][i + 1], side[r + 1][i])
+                bm.faces.new(q[::-1] if back else q)
+    f, b = grid
+    for r in (0, 2):
+        for i in range(n):
+            bm.faces.new((f[r][i], f[r][i + 1], b[r][i + 1], b[r][i]))
+    for i in (0, n):
+        for r in range(2):
+            bm.faces.new((f[r][i], f[r + 1][i], b[r + 1][i], b[r][i]))
+    ob = add(bm, m, (x, y, z), (0, 0, math.pi / 4), bevel=0)
+    for q in ob.data.polygons:
+        q.use_smooth = abs(q.normal.y) > 0.5
+    return ob
 
 
 def chimney(x, y, z, h, w=0.3, smoke=True, m="stone"):
@@ -756,21 +799,37 @@ def mill3():
     flag(0, 0, 2.85, 0.4, "red", 0.9)
 
 
-def tower_top(z, w, roof, trim, wall):
-    box(trim, 0, 0, z, w + 0.3, w + 0.3, 0.1)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            box(trim, sx * w / 2, sy * w / 2, z + 0.1, 0.11, 0.11, 0.66)
-    for f in (Face("F", -w / 2 - 0.06), Face("R", w / 2 + 0.06)):
+def guard(z, kind="ranger", **pose):
+    """The archer on a tower. scripts/archer.py says how they can stand."""
+    archer.draw(sys.modules[__name__], at(0, 0.12), z, kind, **pose)
+
+
+def tower_top(z, w, trim, wall, kind, color, sharp=False):
+    """The lookout: an open platform with a battlement round it, a flag at the back and the archer in the middle."""
+    e = w / 2 + 0.12
+    box(trim, 0, 0, z, w + 0.36, w + 0.36, 0.1)
+    for f in (Face("F", -e + 0.06), Face("R", e - 0.06)):
         for i in range(5):
-            f.box(wall, (i - 2) * (w + 0.1) / 5, z + 0.1, (w + 0.1) / 5 - 0.01, 0.27, 0.06)
-    box("black", 0, 0, z + 0.1, w * 0.7, w * 0.7, 0.6, line=0)
-    s = (w / 2 + 0.24) * math.sqrt(2)
-    rows, h = 5, 0.72
-    for k in range(rows):
-        a, b = 1 - k / rows, 1 - (k + 1.25) / rows
-        cyl(roof, 0, 0, z + 0.74 + h * k / rows, s * a, h / rows * 1.25, s * max(b, 0.02), seg=4, bevel=0.02).rotation_euler[2] = math.pi / 4
-    flag(0, 0, z + 1.42, 0.5)
+            f.box("beam", (i - 2) * (w + 0.1) / 4, z - 0.13, 0.09, 0.14, 0.14)
+    n = 7 if sharp else 5
+    step = 2 * e / n
+    for sx, sy in ((0, 1), (-1, 0), (0, -1), (1, 0)):
+        for i in range(n):
+            u = (i - (n - 1) / 2) * step
+            x, y = (u, sy * e) if sy else (sx * e, u)
+            if sharp:
+                cyl("log", x, y, z + 0.1, step / 2, 0.2, seg=10)
+                cyl("logend", x, y, z + 0.3, step / 2, 0.13, 0.0, seg=10)
+            else:
+                box(wall, x, y, z + 0.1, step - 0.01 if sy else 0.13, 0.13 if sy else step - 0.01, 0.31 if i % 2 == 0 else 0.17)
+    # A round shield on each side that shows.
+    for f in (Face("F", -e - 0.07), Face("R", e + 0.07)):
+        f.disc("gold", 0, z + 0.1, 0.17, 0.05)
+        f.disc(color, 0, z + 0.1, 0.135, 0.03, 0.05)
+        f.disc("gold", 0, z + 0.1, 0.045, 0.04, 0.08)
+    x, y = at(-0.08, -0.56)
+    flag(x, y, z + 0.1, 1.55, color, 1.15)
+    guard(z + 0.1, kind)
 
 
 def tower1():
@@ -787,10 +846,10 @@ def tower1():
         for x, y in ((u, -0.72), (0.72, u)):
             cyl("log", x, y, 0, 0.095, 0.48, seg=10)
             cyl("logend", x, y, 0.48, 0.095, 0.16, 0.0, seg=10)
-    tower_top(1.5, 0.92, "thatch", "beam", "plank")
+    tower_top(1.5, 0.92, "beam", "plank", "ranger", "grass", sharp=True)
 
 
-def stone_tower(m, roof, trim, big=False):
+def stone_tower(m, trim, kind, color, big=False):
     ground(1.0)
     stones(1.25, 1.25, 0.5, m=m)
     stones(1.0, 1.0, 1.1, 0.5, m)
@@ -802,7 +861,7 @@ def stone_tower(m, roof, trim, big=False):
             f.box("gold", 0, 1.42, 1.06, 0.08, 0.05)
         Face("F", -0.68).box("blue", 0, 0.08, 0.34, 0.36, 0.03)
         Face("F", -0.68).disc("gold", 0, 0.27, 0.1, 0.03, 0.03)
-    tower_top(1.6, 0.98, roof, trim, m)
+    tower_top(1.6, 0.98, trim, m, kind, color)
 
 
 def hall():
@@ -838,6 +897,302 @@ def hall():
     sack(1.12, -0.86, s=1.05)
     R = Face("R", 1.3)
     R.round_window(0.5, 1.42, 0.15)
+
+
+def loaf(x, y, z, s=1.0, turn=0.0):
+    o = ball("log", 0, 0, 0, 1, line=INK * 5)
+    o.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Diagonal((0.2 * s, 0.1 * s, 0.1 * s, 1))
+
+
+def bakery(n):
+    """Whitewashed, with a round brick oven that is always lit and bread on a table outside."""
+    ground([1.45, 1.45, 1.55][n - 1])
+    w, h = (1.35, 0.95) if n == 1 else (1.55, 1.1)
+    if n == 1:
+        planks(w, 1.2, h, m="pale", x=-0.35, y=0.35)
+    else:
+        stones(w, 1.2, 0.35, x=-0.35, y=0.35)
+        planks(w, 1.2, h - 0.35, 0.35, "plaster", x=-0.35, y=0.35, step=9)
+    gable(w, 1.2, h, 0.7, "thatch" if n == 1 else "brick", 0.17, "plaster" if n > 1 else "pale", -0.35, 0.35)
+    F, R = Face("F", -0.29), Face("R", -0.35 + w / 2 + 0.03)
+    F.door(-0.72, 0, 0.36, 0.7)
+    F.window(-0.1, 0.36, 0.42, 0.32)
+    R.round_window(0.35, h + 0.18, 0.12)
+    chimney(-0.7, 0.75, h + 0.2, 0.75, 0.3, m="brick")
+    # The oven, with its mouth to the viewer.
+    ox, oy = 0.85, 0.05
+    ou, ov = (ox + oy) * math.sqrt(0.5), (ox - oy) * math.sqrt(0.5)
+    round_stones(0.42, 0.34, x=ox, y=oy, m="brick", n=12, rowh=0.17)
+    ball("brick", ox, oy, 0.36, 0.42, 0.95)
+    blob("black", ou, ov + 0.36, 0.48, 0.17, 0.08, 0.16, 0)
+    blob("fire", ou, ov + 0.42, 0.42, 0.11, 0.05, 0.08, 0)
+    # Bread on a table.
+    box("beam", -0.25, -0.95, 0.3, 1.1, 0.42, 0.07)
+    for sx in (-0.72, 0.22):
+        box("beam", sx, -0.95, 0, 0.09, 0.3, 0.3)
+    for i, x in enumerate((-0.6, -0.25, 0.1)):
+        loaf(x, -1.0, 0.45, 1.0, 0.7)
+        if n > 1:
+            loaf(x + 0.02, -0.82, 0.55, 0.9, 0.5)
+    sack(0.75, -0.75, s=1.05)
+    if n > 1:
+        sack(1.05, -0.62, s=0.95)
+        for i in range(7):
+            F.box("red" if i % 2 else "white", -0.1 + (i - 3) * 0.1, 0.78, 0.1, 0.1, 0.24, 0.05, line=0.006)
+    if n == 3:
+        flag(-0.35 + w / 2 + 0.1, 0.35, h + 0.8, 0.55, "orange")
+        # A pretzel ring on a post.
+        box("beam", -1.2, -0.55, 0, 0.09, 0.09, 1.15)
+        for a in range(10):
+            t = a / 10 * math.tau
+            blob("orange", (-1.2 - 0.55) * math.sqrt(0.5) + 0.17 * math.cos(t), (-1.2 + 0.55) * math.sqrt(0.5) + 0.08, 1.28 + 0.17 * math.sin(t), 0.07, 0.06, 0.07)
+
+
+def cottage(x, y, s, wall, roof, smoke=True):
+    planks(0.95 * s, 0.85 * s, 0.62 * s, m=wall, x=x, y=y, step=9)
+    gable(0.95 * s, 0.85 * s, 0.62 * s, 0.52 * s, roof, 0.13, wall, x, y, 4, 0.17)
+    Face("F", y - 0.425 * s - 0.03).door(x - 0.2 * s, 0, 0.26 * s, 0.46 * s)
+    Face("F", y - 0.425 * s - 0.03).window(x + 0.2 * s, 0.24 * s, 0.17 * s, 0.17 * s)
+    Face("R", x + 0.475 * s + 0.03).window(y, 0.24 * s, 0.2 * s, 0.2 * s)
+    chimney(x - 0.22 * s, y + 0.12 * s, 0.85 * s, 0.42 * s, 0.18, smoke)
+
+
+def cottages(n):
+    """Small homes round a yard: one, then two, then three."""
+    ground([1.35, 1.5, 1.6][n - 1])
+    if n == 1:
+        cottage(-0.1, 0.25, 1.45, "plaster", "thatch")
+        crop_rows(-0.9, 0.3, -1.05, -0.7, ["leaf"])
+    else:
+        cottage(-0.62, 0.7, 1.2, "plaster", "red")
+        cottage(0.72, 0.35, 1.1, "white", "roofblue", n == 2)
+        if n == 3:
+            cottage(-0.72, -0.72, 1.0, "pale", "leaf", False)
+    lx = 0.75 if n == 1 else 0.35
+    # Washing on a line, so it reads as somewhere people live.
+    for x in (lx - 0.3, lx + 0.72):
+        box("beam", x, -0.95, 0, 0.07, 0.07, 0.72)
+    cyl("rope", lx + 0.21, -0.95, 0.68, 0.015, 1.0, rot=XROT, seg=6, bevel=0, line=0.006)
+    for i, m in enumerate(("red", "white", "blue")):
+        box(m, lx - 0.08 + i * 0.3, -0.95, 0.36, 0.22, 0.03, 0.32, bevel=0.01)
+    if n > 1:
+        for i in range(6):
+            tuft(-0.1 + rng.uniform(-0.2, 0.2), -0.2 + rng.uniform(-0.2, 0.2))
+        for x, y, m in ((-0.12, -0.1, "red"), (0.05, -0.25, "gold"), (-0.2, -0.3, "white")):
+            ball(m, x, y, 0.17, 0.05, line=0.008)
+    barrel(1.1 if n == 1 else 1.3, 0.0 if n == 1 else -0.35, s=1.1)
+
+
+def mason(n):
+    """The stonecutter's yard: blocks of stone, a hoist, and a shelter that grows."""
+    ground([1.45, 1.5, 1.55][n - 1])
+    if n == 1:
+        lean_to(1.35, 0.9, 0.9, "blue", -0.35, 0.5)
+    else:
+        stones(1.35, 1.0, 0.95, x=-0.4, y=0.55)
+        gable(1.35, 1.0, 0.95, 0.6, "blue", 0.16, "stone", -0.4, 0.55, 5)
+        Face("F", 0.02).door(-0.7, 0, 0.36, 0.68, trim="stonedark")
+        Face("F", 0.02).window(-0.1, 0.4, 0.28, 0.28, "stonedark")
+    for x, z in ((0.65, 0), (1.05, 0), (0.85, 0.3)):
+        box("stone", x, -0.25, z, 0.38, 0.42, 0.29)
+    # A half-cut block with a mallet and chisel on it.
+    box("stone", -0.45, -0.75, 0, 0.75, 0.55, 0.42, bevel=0.04)
+    box("stonedark", -0.45, -0.75, 0.42, 0.5, 0.32, 0.03, line=0)
+    cyl("beam", -0.3, -0.75, 0.56, 0.03, 0.42, rot=(0, 1.2, 0.4), seg=8)
+    cyl("pale", -0.5, -0.85, 0.52, 0.09, 0.2, rot=(1.3, 0, 0.4), seg=12)
+    for x, y, r in ((0.2, -1.05, 0.08), (0.35, -0.9, 0.06), (0.05, -0.95, 0.05), (-1.05, -0.5, 0.09)):
+        ball("stone", x, y, 0.04, r, 0.7)
+    # The hoist.
+    hx, hy, hh = 1.0, 0.75, 1.5 if n < 3 else 1.9
+    box("beam", hx, hy, 0, 0.13, 0.13, hh)
+    box("beam", hx - 0.12, hy - 0.4, hh - 0.08, 0.1, 1.1, 0.1)
+    cyl("rope", hx - 0.12, hy - 0.85, hh - 0.55, 0.018, 0.5, seg=6, bevel=0, line=0.006)
+    box("stone", hx - 0.12, hy - 0.85, hh - 0.85, 0.3, 0.3, 0.26)
+    if n > 1:
+        for x, y, z in ((-1.1, -0.95, 0), (0.55, -0.95, 0), (0.92, -0.95, 0), (0.73, -0.95, 0.27)):
+            box("brick" if n == 3 else "stone", x, y, z, 0.34, 0.34, 0.25)
+    if n == 3:
+        flag(-0.4, 0.55, 1.6, 0.55, "gold")
+        gear(hx - 0.12, hy - 0.05, hh + 0.08, 0.16, "iron", XROT, 0.06)
+
+
+def hay(x, y, z=0.0, m="wheat"):
+    box(m, x, y, z, 0.42, 0.3, 0.26, bevel=0.05)
+    for k in (-0.1, 0.1):
+        box("orange", x + k, y, z - 0.005, 0.03, 0.32, 0.275, line=0)
+
+
+def horse(u, v, m, mane, s=1.0):
+    blob(m, u, v, 0.5 * s, 0.34 * s, 0.19 * s, 0.2 * s)
+    for du, dv in ((-0.2, 0.08), (0.2, 0.08), (-0.2, -0.1), (0.2, -0.1)):
+        x, y = at(u + du * s, v + dv * s)
+        cyl(m, x, y, 0, 0.055 * s, 0.4 * s, 0.07 * s, seg=10)
+        cyl("dark", x, y, 0, 0.06 * s, 0.07 * s, seg=10, line=0)
+    blob(m, u - 0.34 * s, v, 0.72 * s, 0.12 * s, 0.11 * s, 0.24 * s, turn=-0.5)
+    blob(m, u - 0.52 * s, v + 0.03, 0.88 * s, 0.17 * s, 0.1 * s, 0.1 * s, turn=-0.3)
+    for k in range(4):
+        blob(mane, u - (0.42 - k * 0.07) * s, v, (0.98 - k * 0.09) * s, 0.06 * s, 0.05 * s, 0.09 * s)
+    horn(m, u - 0.43 * s, v + 0.05, 0.95 * s, 0.04 * s, 0.13 * s, -0.1)
+    blob(mane, u + 0.38 * s, v, 0.46 * s, 0.06 * s, 0.06 * s, 0.2 * s, turn=-0.3)
+    blob("black", u - 0.54 * s, v + 0.12 * s, 0.92 * s, 0.022 * s, 0.02 * s, 0.028 * s, 0)
+
+
+def stable(n):
+    """Open stalls with hay, and one more pony at every step."""
+    ground([1.45, 1.5, 1.6][n - 1])
+    if n < 3:
+        lean_to(1.5 if n == 1 else 1.9, 0.95, 1.05, "thatch" if n == 1 else "red", -0.1, 0.55)
+    else:
+        planks(2.0, 1.0, 1.1, m="plank", x=-0.05, y=0.6, trim="white")
+        gable(2.0, 1.0, 1.1, 0.7, "red", 0.16, "plank", -0.05, 0.6, 5, ridge="white")
+        F = Face("F", 0.06)
+        for u in (-0.65, -0.02, 0.6):
+            F.box("white", u, 0, 0.5, 0.82, 0.03)
+            F.box("black", u, 0.4, 0.4, 0.36, 0.02, 0.03, line=0)
+            F.box("door", u, 0.02, 0.42, 0.38, 0.04, 0.03)
+        flag(-0.05, 0.6, 1.85, 0.5, "blue")
+    hay(-0.9, -0.75)
+    hay(-0.9, -0.42)
+    hay(-0.9, -0.6, 0.26)
+    # A water trough.
+    box("beam", 1.0, -0.2, 0, 0.3, 0.75, 0.24)
+    box("blue", 1.0, -0.2, 0.2, 0.2, 0.63, 0.045, line=0)
+    horse(0.05, 0.95, "log", "dark", 1.15)
+    if n > 1:
+        horse(0.95, 0.62, "white", "wheat", 1.05)
+    fence(-1.25, -1.3, 1.1, -1.3, 6)
+
+
+def fountain(n):
+    """Blink's fairy light, floating over a stone basin."""
+    ground([1.2, 1.3, 1.45][n - 1], m="grass")
+    r = [0.72, 0.85, 1.0][n - 1]
+    round_stones(r, 0.32, m="cement" if n == 3 else "stone", rowh=0.16, n=18)
+    cyl("stonedark" if n < 3 else "gold", 0, 0, 0.32, r + 0.07, 0.07, seg=32)
+    cyl("blue", 0, 0, 0.36, r - 0.08, 0.05, seg=32, line=0)
+    cyl("cement", 0, 0, 0.3, 0.16, 0.7 if n < 3 else 0.6, 0.11, seg=16)
+    z = 1.0
+    if n > 1:
+        cyl("cement", 0, 0, 0.88, 0.18, 0.12, 0.42, seg=24)
+        cyl("blue", 0, 0, 0.99, 0.36, 0.03, seg=24, line=0)
+        for i in range(8):
+            a = i / 8 * math.tau
+            cyl("steel", 0.42 * math.cos(a), 0.42 * math.sin(a), 0.4, 0.022, 0.55, seg=6, bevel=0, line=0)
+        z = 1.12
+    if n == 3:
+        cyl("gold", 0, 0, 0.98, 0.08, 0.42, 0.06, seg=12)
+        z = 1.5
+    k = [0.24, 0.27, 0.32][n - 1]
+    pts = [((k if i % 2 == 0 else k * 0.48) * math.sin(i * math.pi / 5), (k if i % 2 == 0 else k * 0.48) * math.cos(i * math.pi / 5)) for i in range(10)]
+    star = prism("glass", pts, 0.12, (0, 0, 0), bevel=0.03)
+    star.matrix_world = Matrix.Translation((0, 0, z + k)) @ Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Translation((0, -0.06, 0))
+    for i in range(4 + n * 3):
+        a = i * 2.4
+        ball("glass", 0.62 * math.cos(a) * r, 0.62 * math.sin(a) * r, 0.6 + (i * 0.37) % 0.9, 0.035, line=0)
+    for i in range(6 + n * 2):
+        a = -2.7 + i * 0.36
+        x, y = math.cos(a) * (r + 0.24), math.sin(a) * (r + 0.24)
+        tuft(x, y)
+        ball(("purple", "pink", "white")[i % 3], x, y - 0.03, 0.16, 0.055, line=0.01)
+    if n > 1:
+        # Glowing mushrooms.
+        for u, v, q in ((-1.05, 0.35, 1.0), (1.08, 0.3, 0.85)) if n == 2 else ((-1.2, 0.4, 1.2), (1.22, 0.35, 1.05), (-1.0, 0.75, 0.75)):
+            x, y = at(u, v)
+            cyl("furpale", x, y, 0, 0.06 * q, 0.26 * q, seg=10)
+            blob("purple", u, v, 0.3 * q, 0.19 * q, 0.19 * q, 0.13 * q)
+            for d in (-0.08, 0.06):
+                blob("glass", u + d * q, v + 0.15 * q, 0.34 * q, 0.03 * q, 0.03 * q, 0.03 * q, 0)
+
+
+def target(x, y, s=1.0):
+    """A straw target on legs, turned to the viewer."""
+    k = Matrix.Translation((x, y, 0.62 * s)) @ Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Rotation(math.pi / 2 - 0.12, 4, "X")
+    for m, r, d in (("wheat", 0.42, 0.14), ("white", 0.36, 0.17), ("red", 0.27, 0.19), ("white", 0.18, 0.21), ("red", 0.09, 0.23)):
+        o = cyl(m, 0, 0, 0, r * s, d * s, seg=28, line=INK if r > 0.4 else 0.004)
+        o.matrix_world = k
+    for u in (-0.26, 0.26):
+        dx, dy = at(u * s, -0.05)
+        cyl("beam", x + dx, y + dy, 0, 0.04 * s, 0.72 * s, seg=8)
+    o = cyl("pale", 0, 0, 0, 0.018, 0.4 * s, seg=6, bevel=0, line=0.008)
+    o.matrix_world = k @ Matrix.Translation((0.06 * s, 0.05 * s, 0.24 * s))
+    o = cyl("red", 0, 0, 0, 0.05 * s, 0.1 * s, 0.03 * s, seg=4, bevel=0, line=0.006)
+    o.matrix_world = k @ Matrix.Translation((0.06 * s, 0.05 * s, 0.42 * s))
+
+
+def archery(n):
+    """Straw targets, a rack of bows, and a roof for the archers later on."""
+    ground([1.45, 1.5, 1.6][n - 1])
+    if n == 1:
+        lean_to(1.1, 0.75, 0.95, "leaf", -0.45, 0.7)
+    else:
+        planks(1.5, 0.9, 1.0, x=-0.3, y=0.7, m="plank" if n == 2 else "pale")
+        gable(1.5, 0.9, 1.0, 0.6, "leaf", 0.16, "plank" if n == 2 else "pale", -0.3, 0.7, 5)
+        F = Face("F", 0.22)
+        F.box("black", -0.62, 0.02, 0.4, 0.66, 0.02, 0.02, line=0)
+        F.window(0.05, 0.4, 0.34, 0.28)
+    if n == 3:
+        stones(0.62, 0.62, 1.55, x=0.95, y=0.75, rowh=0.2, brick=0.26)
+        battlement(0.62, 0.62, 1.55, x=0.95, y=0.75, s=0.15)
+        Face("F", 0.42).window(0.95, 0.95, 0.14, 0.28, "stonedark")
+        flag(0.95, 0.75, 1.75, 0.7, "leaf", 1.1)
+    target(-0.35, -0.7, 1.15)
+    if n > 1:
+        target(0.75, -0.45, 1.0)
+    # Arrows in a barrel.
+    barrel(1.1, -1.0 if n > 1 else -0.35, s=1.0)
+    bx, by = 1.1, -1.0 if n > 1 else -0.35
+    for i in range(6):
+        a = i / 6 * math.tau
+        cyl("pale", bx + 0.07 * math.cos(a), by + 0.07 * math.sin(a), 0.25, 0.014, 0.42, seg=6, bevel=0, line=0.006)
+        cyl("red" if i % 2 else "white", bx + 0.07 * math.cos(a), by + 0.07 * math.sin(a), 0.6, 0.03, 0.11, 0.02, seg=6, bevel=0, line=0.006)
+
+
+def inn(n):
+    """A tall house for travellers, with a mug of cocoa on its sign and lamps in every window."""
+    ground([1.45, 1.5, 1.6][n - 1])
+    w, d = [1.35, 1.6, 1.8][n - 1], 1.2
+    x, y = -0.2, 0.35
+    stones(w, d, 0.7, x=x, y=y)
+    F, R = Face("F", y - d / 2 - 0.04), Face("R", x + w / 2 + 0.04)
+    F.door(x - 0.3, 0, 0.38, 0.64, trim="stonedark")
+    F.window(x + 0.25, 0.26, 0.26, 0.26)
+    R.window(y, 0.26, 0.3, 0.26)
+    top = 0.7
+    if n > 1:
+        planks(w + 0.14, d + 0.14, 0.62, 0.7, "plaster", x=x, y=y, step=9)
+        Fu, Ru = Face("F", y - d / 2 - 0.1), Face("R", x + w / 2 + 0.1)
+        for u in ((-0.45, 0.0, 0.45) if n == 2 else (-0.6, -0.2, 0.2, 0.6)):
+            Fu.window(x + u, 0.9, 0.2, 0.24)
+        for u in (-0.3, 0.3):
+            Ru.window(y + u, 0.9, 0.2, 0.24)
+        Fu.box("beam", x, 0.68, w + 0.2, 0.09, 0.07)
+        Ru.box("beam", y, 0.68, d + 0.2, 0.09, 0.07)
+        top = 1.32
+    gable(w + (0.14 if n > 1 else 0), d + (0.14 if n > 1 else 0), top, 0.78, "purple", 0.17, "plaster", x, y)
+    Face("R", x + w / 2 + (0.1 if n > 1 else 0.03)).round_window(y, top + 0.26, 0.13)
+    chimney(x - 0.35, y + 0.3, top + 0.3, 0.75, 0.28)
+    if n == 3:
+        chimney(x + 0.4, y + 0.3, top + 0.3, 0.6, 0.24, False)
+        flag(x + w / 2 + 0.15, y, top + 0.85, 0.5, "gold")
+    # The sign: a mug of something warm.
+    sx, sy = 0.95, -0.85
+    box("beam", sx, sy, 0, 0.1, 0.1, 1.2)
+    u, v = (sx + sy) * math.sqrt(0.5), (sx - sy) * math.sqrt(0.5)
+    facing("door", u, v + 0.09, 0.98, 0.56, 0.52, 0.06, line=INK)
+    facing("red", u - 0.04, v + 0.15, 0.95, 0.24, 0.27, 0.04, line=0.008)
+    facing("white", u - 0.04, v + 0.16, 1.1, 0.28, 0.1, 0.05, line=0.008)
+    facing("red", u + 0.13, v + 0.15, 0.96, 0.08, 0.14, 0.03, line=0.008)
+    # A table with a bench.
+    cyl("beam", -0.7, -0.95, 0, 0.07, 0.3, seg=10)
+    cyl("pale", -0.7, -0.95, 0.3, 0.33, 0.06, seg=20)
+    for dx, dy in ((0.1, 0.05), (-0.12, -0.08)):
+        cyl("red", -0.7 + dx, -0.95 + dy, 0.36, 0.05, 0.11, seg=10)
+        ball("white", -0.7 + dx, -0.95 + dy, 0.48, 0.055, 0.6, line=0.006)
+    for sx2, sy2 in ((-0.15, -1.1), (-1.15, -0.75)):
+        cyl("log", sx2, sy2, 0, 0.12, 0.2, seg=12)
+    barrel(0.95, -0.1, s=1.2)
+    if n > 1:
+        barrel(0.98, 0.3, s=1.1)
 
 
 def stakes(r, m="gold"):
@@ -878,16 +1233,244 @@ def tower_site():
     hammer_sign(0, 0.05, 1.3)
 
 
+# ---- places and people of the story ---------------------------------------------
+
+
+def at(u, v):
+    """Ground position `u` to the right of the picture and `v` toward the viewer."""
+    k = math.sqrt(0.5)
+    return (u + v) * k, (u - v) * k
+
+
+def blob(m, u, v, z, ru, rv, rz, line=INK, turn=0.0):
+    """A ball stretched along the picture: ru across, rv toward the viewer, rz up."""
+    x, y = at(u, v)
+    o = ball(m, 0, 0, 0, 1, line=line / max(ru, rv, rz))
+    o.matrix_world = (Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Rotation(turn, 4, "Y")
+                      @ Matrix.Diagonal((ru, rv, rz, 1)))
+    return o
+
+
+def facing(m, u, v, z, w, h, d=0.03, tilt=0.0, line=0):
+    """A small plate that faces the viewer, for eyes and mouths."""
+    x, y = at(u, v)
+    o = box(m, 0, 0, 0, w, d, h, line=line, bevel=0.01)
+    o.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Rotation(tilt, 4, "Y")
+    return o
+
+
+def horn(m, u, v, z, r, h, tilt):
+    x, y = at(u, v)
+    o = cyl(m, 0, 0, 0, r, h, 0.01, seg=12, bevel=0)
+    o.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Rotation(tilt, 4, "Y") @ Matrix.Translation((0, 0, h / 2))
+    return o
+
+
+def scarecrow(x, y, straw=True):
+    cyl("beam", x, y, 0, 0.045, 1.2, seg=8)
+    box("beam", x, y, 0.72, 0.9, 0.06, 0.07)
+    box("red", x, y, 0.42, 0.42, 0.2, 0.42)
+    ball("sack", x, y, 1.05, 0.19)
+    cyl("beam", x, y, 1.16, 0.3, 0.04, seg=18)
+    cyl("beam", x, y, 1.18, 0.17, 0.2, 0.12, seg=18)
+    for s in (-1, 1):
+        ball("black", x + 0.13, y - 0.1 + s * 0.045, 1.08, 0.026, line=0)
+        if straw:
+            for j in (-1, 0, 1):
+                cyl("wheat", x + s * 0.47, y + j * 0.03, 0.75, 0.018, 0.2, 0.004, rot=(j * 0.4, s * 1.4, 0), seg=6, bevel=0, line=0.006)
+
+
+def patch(fenced=False):
+    ground(1.5)
+    crop_rows(-1.0, 1.0, -1.1, 0.35, ["leaf", "tomato", "pumpkin", "leaf"])
+    scarecrow(-0.15, 0.75, fenced)
+    sack(0.85, 0.75)
+    if fenced:
+        for a, b in (((-1.3, -1.3), (1.3, -1.3)), ((1.3, -1.3), (1.3, 1.3)), ((-1.3, 1.3), (1.3, 1.3)), ((-1.3, -1.3), (-1.3, 1.3))):
+            fence(*a, *b, 7)
+    else:
+        for x, y, a in ((-1.2, -1.25, 0.3), (1.2, -0.6, 1.1), (-1.15, 0.9, -0.4)):
+            box("white", x, y, 0, 0.5, 0.05, 0.05, rot=(0, 0, a))
+
+
+def dragon_stone():
+    """The stone under the hut, with a dragon's head and a flame carved in it."""
+    ground(1.15)
+    turn = Matrix.Rotation(math.pi / 4, 4, "Z")
+    slab = prism("stone", [(-0.8, 0), (0.82, 0), (0.88, 1.2), (0.55, 1.75), (-0.1, 1.88), (-0.7, 1.6), (-0.86, 0.9)], 0.34, (0, 0, 0), bevel=0.06)
+    slab.matrix_world = turn @ slab.matrix_world
+    f = 0.04
+    blob("wheat", 0.12, f, 1.1, 0.36, 0.05, 0.28)
+    blob("wheat", -0.24, f, 1.0, 0.32, 0.05, 0.16)
+    for tilt, u, z, h in ((0.75, 0.2, 1.24, 0.42), (0.35, 0.02, 1.3, 0.36)):
+        horn("wheat", u, f, z, 0.07, h, tilt)
+    for i in range(3):
+        horn("wheat", 0.38 - i * 0.03, f, 1.06 - i * 0.16, 0.07, 0.24, 1.2 + i * 0.25)
+    blob("dark", 0.0, 0.09, 1.16, 0.06, 0.03, 0.07, 0)
+    blob("dark", -0.46, 0.09, 1.05, 0.03, 0.03, 0.03, 0)
+    facing("dark", -0.28, 0.09, 0.9, 0.36, 0.03, tilt=0.12)
+    for u, h in ((-0.2, 0.2), (0.0, 0.32), (0.2, 0.2)):
+        horn("orange", u, f, 0.36, 0.1, h, 0)
+    for x, y, r in ((-0.9, -0.6, 0.18), (0.75, -0.85, 0.14), (0.4, -1.0, 0.1), (-0.5, -0.9, 0.12)):
+        ball("soil", x, y, 0.05, r, 0.7)
+
+
+def dragon_lantern():
+    ground(0.95)
+    cyl("iron", 0, 0, 0, 0.42, 0.1, seg=8)
+    cyl("glass", 0, 0, 0.1, 0.3, 0.62, seg=20, line=0)
+    for i in range(6):
+        a = i / 6 * math.tau
+        cyl("iron", 0.35 * math.cos(a), 0.35 * math.sin(a), 0.1, 0.035, 0.64, seg=8)
+    cyl("iron", 0, 0, 0.72, 0.44, 0.09, seg=8)
+    blob("red", 0, 0, 1.0, 0.42, 0.4, 0.3)
+    blob("red", -0.36, 0.22, 0.94, 0.32, 0.26, 0.17)
+    blob("white", -0.3, 0.3, 0.83, 0.24, 0.2, 0.06)
+    for u in (-0.55, -0.42):
+        blob("black", u, 0.42, 1.0, 0.03, 0.03, 0.03, 0)
+    blob("glass", -0.12, 0.37, 1.1, 0.09, 0.06, 0.09)
+    blob("black", -0.13, 0.43, 1.1, 0.03, 0.03, 0.06, 0)
+    horn("gold", 0.12, 0.2, 1.2, 0.08, 0.4, 0.6)
+    horn("gold", 0.02, -0.15, 1.24, 0.08, 0.38, 0.4)
+    for i in range(3):
+        horn("orange", 0.32 + i * 0.04, 0.12, 1.12 - i * 0.14, 0.07, 0.2, 1.0 + i * 0.3)
+
+
+def scale_plate():
+    """One of Emberwing's scales, as big as a table and still warm."""
+    ground(1.35, m="grass")
+    pts = [(-0.95, 0.35), (-0.8, 0.8), (-0.3, 1.1), (0, 1.16), (0.3, 1.1), (0.8, 0.8), (0.95, 0.35), (0.7, -0.35), (0, -1.12), (-0.7, -0.35)]
+    base = Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Translation((0, 0, 0.16)) @ Matrix.Rotation(-1.32, 4, "X")
+    for m, k, off in (("ember", 1.0, 0.0), ("emberpale", 0.74, -0.05), ("ember", 0.5, -0.09), ("emberpale", 0.26, -0.13)):
+        o = prism(m, [(x * k, z * k + (1 - k) * 0.35) for x, z in pts], 0.1, (0, 0, 0), bevel=0.03)
+        o.matrix_world = base @ Matrix.Translation((0, off, 0))
+    for u, v, r in ((-1.0, 0.45, 0.1), (1.05, 0.35, 0.08), (0.75, 0.85, 0.07)):
+        blob("stone", u, v, 0.05, r, r, r * 0.7)
+
+
+def cat_head(u, v, z, r, asleep):
+    blob("fur", u, v, z, r * 1.1, r, r * 0.95)
+    for s in (-1, 1):
+        horn("fur", u + s * r * 0.62, v, z + r * 0.55, r * 0.38, r * 0.75, s * 0.25)
+        horn("pink", u + s * r * 0.62, v + r * 0.2, z + r * 0.58, r * 0.2, r * 0.45, s * 0.25)
+        if asleep:
+            facing("black", u + s * r * 0.45, v + r * 0.93, z + r * 0.2, r * 0.36, r * 0.09, tilt=s * 0.25)
+        else:
+            blob("black", u + s * r * 0.42, v + r * 0.86, z + r * 0.22, r * 0.15, r * 0.12, r * 0.21, 0)
+            blob("white", u + s * r * 0.42 - r * 0.04, v + r * 0.98, z + r * 0.33, r * 0.05, r * 0.03, r * 0.06, 0)
+        blob("furpale", u + s * r * 0.2, v + r * 0.85, z - r * 0.16, r * 0.27, r * 0.24, r * 0.2, 0)
+    blob("pink", u, v + r * 1.08, z + r * 0.05, r * 0.1, r * 0.08, r * 0.08, 0)
+    for k in (-0.3, 0, 0.3):
+        facing("orange", u + k * r, v + r * 0.62, z + r * 0.78, r * 0.1, r * 0.3, tilt=k * 0.4)
+
+
+def kitten_scale():
+    scale_plate()
+    blob("fur", 0.12, 0.05, 0.52, 0.56, 0.4, 0.3)
+    for u in (0.05, 0.28, 0.48):
+        blob("orange", u, 0.1, 0.62, 0.05, 0.34, 0.215, 0)
+    for i in range(7):
+        a = 0.2 + i * 0.32
+        blob("fur" if i < 6 else "furpale", 0.12 + 0.6 * math.cos(a), 0.05 + 0.46 * math.sin(a), 0.42, 0.11, 0.11, 0.1)
+    cat_head(-0.42, 0.3, 0.6, 0.27, True)
+
+
+def kitten():
+    blob("fur", 0, 0, 0.36, 0.3, 0.26, 0.36)
+    blob("furpale", 0, 0.16, 0.36, 0.18, 0.14, 0.26, 0)
+    for s in (-1, 1):
+        blob("furpale", s * 0.14, 0.26, 0.07, 0.1, 0.13, 0.07)
+    for i in range(10):
+        a = -1.4 + i * 0.29
+        blob("fur" if i < 8 else "furpale", 0.34 + 0.2 * math.cos(a), -0.05, 0.3 + 0.24 * math.sin(a), 0.07, 0.07, 0.075)
+    cat_head(0, 0.1, 0.86, 0.32, False)
+
+
+def drum():
+    cyl("red", 0, 0, 0, 0.5, 0.5, seg=28)
+    for z in (0.0, 0.42):
+        cyl("gold", 0, 0, z, 0.54, 0.1, seg=28)
+    cyl("furpale", 0, 0, 0.5, 0.48, 0.05, seg=28, line=0.008)
+    for i in range(12):
+        a = i / 12 * math.tau
+        box("rope", 0.51 * math.cos(a), 0.51 * math.sin(a), 0.08, 0.03, 0.05, 0.36, rot=(0.25 if i % 2 else -0.25, 0, a), line=0.006)
+
+
+def ogre_face(u, v, z, r, asleep):
+    blob("ogre", u, v, z, r * 1.08, r, r)
+    for s in (-1, 1):
+        blob("ogre", u + s * r * 1.08, v, z + r * 0.05, r * 0.3, r * 0.14, r * 0.26)
+        blob("pink", u + s * r * 1.1, v + r * 0.12, z + r * 0.05, r * 0.16, r * 0.06, r * 0.15, 0)
+        if asleep:
+            facing("black", u + s * r * 0.42, v + r * 0.93, z + r * 0.18, r * 0.4, r * 0.09, tilt=-s * 0.2)
+        else:
+            blob("white", u + s * r * 0.36, v + r * 0.82, z + r * 0.24, r * 0.2, r * 0.13, r * 0.23, 0.008)
+            blob("black", u + s * r * 0.33, v + r * 0.94, z + r * 0.23, r * 0.085, r * 0.06, r * 0.11, 0)
+        facing("dark", u + s * r * 0.42, v + r * 0.84, z + r * 0.56, r * 0.48, r * 0.13, tilt=s * 0.15)
+        horn("furpale", u + s * r * 0.24, v + r * 0.92, z - r * 0.48, r * 0.07, r * 0.2, 0)
+    blob("ogrepale", u, v + r * 0.98, z - r * 0.02, r * 0.27, r * 0.24, r * 0.2)
+    facing("black", u, v + r * 0.93, z - r * 0.46, r * 0.8, r * 0.09)
+
+
+def nightcap(u, v, z, r):
+    blob("gold", u, v, z, r * 0.95, r * 0.9, r * 0.2)
+    blob("teal", u + r * 0.1, v, z + r * 0.3, r * 0.75, r * 0.7, r * 0.45)
+    blob("teal", u + r * 0.65, v, z + r * 0.45, r * 0.5, r * 0.36, r * 0.28, turn=0.5)
+    blob("gold", u + r * 1.12, v, z + r * 0.12, r * 0.2, r * 0.2, r * 0.2)
+
+
+def bumble_asleep():
+    """The ogre across the road, flat out under a patched blanket."""
+    blob("grass", 0, 0, 0.0, 2.05, 0.95, 0.07)
+    blob("ogre", 0.1, 0, 0.62, 0.92, 0.68, 0.62)
+    blob("purple", 0.38, 0.03, 0.62, 0.86, 0.72, 0.64)
+    for u, z, m in ((0.15, 0.85, "gold"), (0.62, 0.6, "teal"), (0.3, 0.45, "red")):
+        facing(m, u, 0.76 if z > 0.7 else 0.78, z, 0.24, 0.22, 0.12, 0.2, 0.008)
+    for v in (-0.3, 0.35):
+        blob("ogre", 1.35, v, 0.32, 0.3, 0.24, 0.34)
+        for k in range(3):
+            blob("ogrepale", 1.44, v + 0.12, 0.62 - k * 0.12, 0.08, 0.08, 0.07)
+    blob("sack", -1.18, -0.1, 0.24, 0.6, 0.55, 0.24)
+    ogre_face(-1.0, 0.15, 0.72, 0.5, True)
+    nightcap(-1.0, 0.02, 1.13, 0.48)
+    blob("ogre", -0.38, 0.62, 0.52, 0.42, 0.2, 0.19, turn=-0.3)
+    blob("ogrepale", -0.02, 0.72, 0.66, 0.19, 0.17, 0.16)
+
+
+def bumble_awake():
+    """The same ogre sitting beside the road with an empty bowl and a full belly."""
+    blob("grass", 0, 0, 0.0, 1.35, 1.0, 0.07)
+    blob("ogre", 0, 0, 0.72, 0.8, 0.66, 0.74)
+    blob("dark", 0, 0, 0.32, 0.78, 0.66, 0.36)
+    blob("ogrepale", 0, 0.42, 0.78, 0.5, 0.3, 0.46, 0)
+    for s in (-1, 1):
+        blob("ogre", s * 0.58, 0.6, 0.24, 0.27, 0.46, 0.24)
+        blob("ogrepale", s * 0.62, 1.0, 0.3, 0.2, 0.12, 0.26)
+    blob("ogre", -0.7, 0.42, 0.88, 0.2, 0.3, 0.36, turn=0.45)
+    blob("ogre", 0.82, 0.12, 1.22, 0.2, 0.2, 0.48, turn=0.55)
+    blob("ogrepale", 1.12, 0.12, 1.7, 0.2, 0.16, 0.22)
+    blob("beam", -0.5, 0.82, 0.62, 0.34, 0.3, 0.2)
+    blob("furpale", -0.5, 0.84, 0.74, 0.28, 0.24, 0.1, 0)
+    ogre_face(0, 0.15, 1.72, 0.52, False)
+    nightcap(0, 0.02, 2.15, 0.5)
+
+
 ALL = {
+    "patch": patch, "patch-fenced": lambda: patch(True), "dragon-stone": dragon_stone, "dragon-lantern": dragon_lantern,
+    "scale": scale_plate, "kitten-scale": kitten_scale, "kitten": kitten, "drum": drum,
+    "bumble": bumble_asleep, "bumble-awake": bumble_awake,
     "hut": hut1, "hut-2": hut2, "hut-3": hut3,
     "farm": farm1, "farm-2": farm2, "farm-3": farm3,
     "shed": shed1, "shed-2": shed2, "shed-3": shed3,
     "workshop": workshop1, "workshop-2": workshop2, "workshop-3": workshop3,
     "mill": mill1, "mill-2": mill2, "mill-3": mill3,
     "tower": tower1,
-    "tower-stone": lambda: stone_tower("stone", "roofblue", "beam"),
-    "tower-brick": lambda: stone_tower("brick", "stonedark", "beam"),
-    "tower-cement": lambda: stone_tower("cement", "blue", "stonedark", True),
+    "tower-stone": lambda: stone_tower("stone", "beam", "knight", "blue"),
+    "tower-brick": lambda: stone_tower("brick", "beam", "rogue", "red"),
+    "tower-cement": lambda: stone_tower("cement", "stonedark", "elf", "roofblue", True),
+    **{name + (f"-{n}" if n > 1 else ""): (lambda f=f, n=n: f(n)) for n in (1, 2, 3) for name, f in (
+        ("bakery", bakery), ("cottage", cottages), ("mason", mason), ("stable", stable),
+        ("fountain", fountain), ("archery", archery), ("inn", inn))},
     "hall": hall, "site": site, "tower-site": tower_site,
 }
 
@@ -923,8 +1506,8 @@ def stage():
     return sc
 
 
-def shoot(sc, name):
-    size = 640 if name.startswith(("hut", "hall")) else 512
+def frame_up(sc, size):
+    """Points the camera at everything in the scene. Tight, so the app can stand it on the ground by its bottom edge."""
     view = Vector((1, -1, 0.92)).normalized()
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cam.data.type = "ORTHO"
@@ -937,25 +1520,37 @@ def shoot(sc, name):
     lo = Vector([min(p[i] for p in pts) for i in range(3)])
     hi = Vector([max(p[i] for p in pts) for i in range(3)])
     w, h = hi.x - lo.x + 0.06, hi.y - lo.y + 0.06
-    # Tight on the drawing, so the app can stand it on the ground by its bottom edge.
     big = max(w, h)
     sc.render.resolution_x, sc.render.resolution_y = round(size * w / big), round(size * h / big)
     cam.data.ortho_scale = big
     mid = (lo + hi) / 2
     cam.location = cam.rotation_euler.to_matrix() @ Vector((mid.x, mid.y, hi.z + 5))
+
+
+def snap(sc, path):
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGBA"
     sc.render.image_settings.compression = 95
-    sc.render.filepath = str(OUT / f"{name}.png")
+    sc.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
 
 
-OUT.mkdir(parents=True, exist_ok=True)
-unknown = [n for n in args if n not in ALL]
-if unknown:
-    sys.exit(f"No such building: {', '.join(unknown)}. Pick from {', '.join(ALL)}.")
-for name in args or ALL:
-    rng.seed(name)
-    scene = stage()
-    ALL[name]()
-    shoot(scene, name)
+def shoot(sc, name):
+    frame_up(sc, 640 if name.startswith(("hut", "hall")) else 256 if name in ("kitten", "drum") else 512)
+    snap(sc, OUT / f"{name}.png")
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    unknown = [n for n in args if n not in ALL]
+    if unknown:
+        sys.exit(f"No such building: {', '.join(unknown)}. Pick from {', '.join(ALL)}.")
+    for name in args or ALL:
+        rng.seed(name)
+        scene = stage()
+        ALL[name]()
+        shoot(scene, name)
+
+
+if __name__ == "__main__":
+    main()

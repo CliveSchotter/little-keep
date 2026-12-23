@@ -1,32 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
+import { MINI_GAMES } from '../data/miniGames';
 import type { HeroId, QuestId, Resources } from '../data/types';
-import { buildPlan, isBuildSite } from '../game/build';
-import { currentLevel } from '../game/progress';
+import { buildPlan, isBuildSite, type BuildSite, type CostLine } from '../game/build';
+import { currentLevel, mapReached } from '../game/progress';
+import { questCost } from '../game/quests';
+import { heroPower } from '../game/heroes';
+import { woodHeals } from '../game/perks';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { FORT_NAMES } from '../game/world';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { BigButton } from './BigButton';
 import { BuildPanel } from './BuildPanel';
+import { CostRow } from './CostRow';
+import { HeroGrowth } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 
-export type FieldTarget =
-  | 'castle'
-  | 'wall'
-  | 'farm'
-  | 'hut'
-  | 'workshop'
-  | 'mill'
-  | 'mine'
-  | 'store'
-  | 'pip'
-  | 'mira'
-  | 'blink'
-  | 'nana'
-  | 'flag'
-  | `tower-${number}`;
+export type FieldTarget = BuildSite | HeroId | 'wall' | 'mine' | 'store' | 'flag';
 
 type Props = {
   target: FieldTarget;
@@ -43,10 +35,13 @@ function costText(cost: Partial<Resources>): string {
 export function FieldSheet({ target, onClose }: Props) {
   const buildingLevels = useKidsStore((s) => s.buildingLevels);
   const questsDone = useKidsStore((s) => s.questsDone);
-  const doQuest = useKidsStore((s) => s.doQuest);
+  const startQuest = useKidsStore((s) => s.startQuest);
   const recruit = useKidsStore((s) => s.recruit);
   const recruited = useKidsStore((s) => s.recruited);
+  const heroXp = useKidsStore((s) => s.heroXp);
   const castle = buildingLevels.castle ?? 1;
+  const levelsSeen = useKidsStore((s) => s.levelsSeen);
+  const spotStage = useKidsStore((s) => s.spotStage);
   const fortLevel = useKidsStore((s) => s.fortLevel ?? 0);
   const towerLevels = useKidsStore((s) => s.towerLevels);
   const buildingHp = useKidsStore((s) => s.buildingHp);
@@ -57,9 +52,11 @@ export function FieldSheet({ target, onClose }: Props) {
   const carryingWood = useKidsStore((s) => s.carryingWood);
   const carryingCoins = useKidsStore((s) => s.carryingCoins);
   const buildingFund = useKidsStore((s) => s.buildingFund);
+  const revealedMines = useKidsStore((s) => s.revealedMines);
+  const outposts = useKidsStore((s) => s.outposts);
   const plan = isBuildSite(target)
     ? buildPlan(
-        { buildingLevels, towerLevels, fortLevel, resources, carryingWood, carryingCoins, buildingFund },
+        { buildingLevels, towerLevels, fortLevel, resources, carryingWood, carryingCoins, buildingFund, levelsSeen, revealedMines, outposts },
         target
       )
     : null;
@@ -70,7 +67,7 @@ export function FieldSheet({ target, onClose }: Props) {
   }, [target]);
 
   const runQuest = (id: QuestId) => {
-    const result = doQuest(id);
+    const result = startQuest(id);
     if (result.ok) onClose();
     else setError(result.message);
   };
@@ -86,7 +83,7 @@ export function FieldSheet({ target, onClose }: Props) {
   const parts = repairTarget
     ? repairParts({ buildingLevels, towerLevels, buildingHp, towerHp, wallHp }, repairTarget)
     : [];
-  const repairCost = repairWood(parts);
+  const repairCost = repairWood(parts, woodHeals(buildingLevels));
   const health = parts.reduce((n, p) => n + p.hp, 0);
   const healthMax = parts.reduce((n, p) => n + p.max, 0);
 
@@ -99,6 +96,7 @@ export function FieldSheet({ target, onClose }: Props) {
   let title = '';
   let sentence = '';
   let meta: string | null = null;
+  let cost: CostLine[] = [];
   let heroId: HeroId | null = null;
   let raceLine: string | null = null;
   let primary: { label: string; tone: 'gold' | 'green' | 'coral'; onPress: () => void } | null = null;
@@ -118,28 +116,23 @@ export function FieldSheet({ target, onClose }: Props) {
     sentence = 'Stand on the square in front to empty your back. Every square in the camp fills from here and from your back.';
   } else if (target === 'mine') {
     title = 'Gold Mine';
-    sentence = 'Chop the pines hiding this vein, then walk in to gather coins.';
+    sentence = 'Walk up to it and stand still to dig for coins. Then carry them to the Storage Hall.';
   } else if (target === 'flag') {
-    const chapter = currentLevel({
-      questsDone,
-      recruited,
-      buildingLevels,
-    });
+    const chapter = currentLevel({ levelsSeen });
+    const open = QUESTS.filter((q) => mapReached({ levelsSeen }) >= q.fromMap && !q.onField && !questsDone.includes(q.id));
     const preferred = chapter.flagQuest
       ? QUESTS.find((q) => q.id === chapter.flagQuest)
       : undefined;
-    const quest =
-      preferred && castle >= preferred.unlockCastle && !questsDone.includes(preferred.id)
-        ? preferred
-        : QUESTS.find((q) => castle >= q.unlockCastle && !questsDone.includes(q.id));
+    const quest = preferred && open.includes(preferred) ? preferred : open.find((q) => castle >= q.unlockCastle);
     if (!quest) {
       title = 'Gate';
-      sentence = 'All adventures done.';
+      sentence = chapter.winSpot && spotStage < 2 ? chapter.map.spot!.hints[spotStage] : 'No adventure at the gate now. Look at the goal on Home.';
     } else {
       title = quest.name;
       sentence = quest.blurb;
       meta = `Needs power ${quest.powerNeeded}`;
-      primary = { label: 'Go Adventure', tone: 'green', onPress: () => runQuest(quest.id) };
+      cost = questCost({ resources, carryingWood, carryingCoins }, quest);
+      primary = { label: MINI_GAMES[quest.id] ? 'Play' : 'Go Adventure', tone: 'green', onPress: () => runQuest(quest.id) };
     }
   } else {
     const hero = HEROES.find((h) => h.id === (target as HeroId))!;
@@ -148,8 +141,10 @@ export function FieldSheet({ target, onClose }: Props) {
     title = `${hero.name} ${hero.title}`;
     raceLine = `${hero.race} · ${hero.role}`;
     sentence = inParty ? hero.presence : hero.blurb;
-    meta = `Power ${hero.power}${inParty ? ' · In the party' : ' · Waiting to join'}`;
-    if (!inParty) {
+    meta = `Power ${heroPower(hero.id, heroXp[hero.id])}${inParty ? ' · In the party' : ' · Waiting to join'}`;
+    if (!inParty && mapReached({ levelsSeen }) < hero.fromMap) {
+      meta = `Power ${hero.power} · Joins later in the story`;
+    } else if (!inParty) {
       const cost = costText(hero.recruitCost);
       meta = `${meta}${cost ? ` · ${cost}` : ' · Free friend'}`;
       primary = {
@@ -186,6 +181,8 @@ export function FieldSheet({ target, onClose }: Props) {
           </>
         )}
         {plan ? <BuildPanel plan={plan} /> : <Text style={styles.sentence}>{sentence}</Text>}
+        {cost.length ? <CostRow cost={cost} /> : null}
+        {heroId && recruited.includes(heroId) ? <HeroGrowth id={heroId} /> : null}
         {repairCost ? <Text style={styles.meta}>{`Health ${health} of ${healthMax}`}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {repairTarget && repairCost ? (

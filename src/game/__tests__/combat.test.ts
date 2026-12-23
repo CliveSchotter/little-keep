@@ -1,11 +1,13 @@
 import {
-  FORT,
   clampToWalls,
   hordeSize,
   maxBuildingHp,
   maxTowerHp,
   maxWallEdgeHp,
 } from '../combat';
+import { townOf } from '../town';
+
+const FORT = townOf(1).ring;
 
 describe('combat hit points', () => {
   it('scales castle HP with level and treats lookout and wall as unhittable buildings', () => {
@@ -41,7 +43,7 @@ describe('clampToWalls', () => {
   const walls = [10, 10, 10, 10];
 
   it('does not clamp when the fort is not built', () => {
-    expect(clampToWalls(50, 30, 50, 40, walls, 0)).toEqual({
+    expect(clampToWalls(50, 30, 50, 40, walls, 0, FORT)).toEqual({
       x: 50,
       y: 40,
       hit: null,
@@ -49,13 +51,13 @@ describe('clampToWalls', () => {
   });
 
   it('stops a northward crossing on a living north wall', () => {
-    const hit = clampToWalls(50, FORT.t - 4, 50, FORT.t + 1, walls, 1);
+    const hit = clampToWalls(50, FORT.t - 4, 50, FORT.t + 1, walls, 1, FORT);
     expect(hit).toEqual({ x: 50, y: FORT.t - 0.6, hit: { kind: 'wall', i: 0 } });
   });
 
   it('lets a crossing through when that wall edge is already down', () => {
     const open = [0, 10, 10, 10];
-    const hit = clampToWalls(50, FORT.t - 4, 50, FORT.t + 1, open, 1);
+    const hit = clampToWalls(50, FORT.t - 4, 50, FORT.t + 1, open, 1, FORT);
     expect(hit).toEqual({ x: 50, y: FORT.t + 1, hit: null });
   });
 });

@@ -3,6 +3,7 @@ import type { CostLine } from '../game/build';
 import { colors, fonts } from '../theme/theme';
 
 export function CostIcon({ kind, size = 16 }: { kind: CostLine['kind']; size?: number }) {
+  if (kind === 'food') return <Text style={{ fontSize: size, lineHeight: size * 1.3 }}>🍎</Text>;
   if (kind === 'coins') {
     return <View style={[styles.coin, { width: size, height: size, borderRadius: size / 2 }]} />;
   }
@@ -13,7 +14,7 @@ export function CostIcon({ kind, size = 16 }: { kind: CostLine['kind']; size?: n
   );
 }
 
-const WORD = { wood: 'Wood', coins: 'Coins' } as const;
+const WORD = { wood: 'Wood', coins: 'Coins', food: 'Food' } as const;
 
 /** What you have against what it costs, with a bar that fills and turns green when there is enough. */
 export function CostRow({ cost }: { cost: CostLine[] }) {

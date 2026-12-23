@@ -17,11 +17,13 @@ type Props = {
   faded?: boolean;
   /** The hero is standing on the empty plot. */
   active: boolean;
+  /** Drawn in place of the building's still picture. */
+  art?: React.ReactNode;
   children?: React.ReactNode;
 };
 
 /** A plot on the field: the building with its name, or the square to stand on while there is none. */
-export function BuildSpot({ plan, x, y, w, h, faded, active, children }: Props) {
+export function BuildSpot({ plan, x, y, w, h, faded, active, art, children }: Props) {
   const pop = useRef(new Animated.Value(1)).current;
   const born = useRef(Date.now());
   const seen = useRef(plan.level);
@@ -48,11 +50,11 @@ export function BuildSpot({ plan, x, y, w, h, faded, active, children }: Props) 
           transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) }],
         }}
       >
-        <Image source={siteArt(plan.site, plan.level)} style={{ width: w, height: h }} resizeMode="contain" />
+        {art ?? <Image source={siteArt(plan.site, plan.level)} style={{ width: w, height: h }} resizeMode="contain" />}
       </Animated.View>
       <View style={styles.tagHold}>
         <View style={styles.tag}>
-          <Text style={styles.tagText}>{`${plan.short} ${plan.level}`}</Text>
+          <Text style={styles.tagText}>{plan.maxLevel > 1 ? `${plan.short} ${plan.level}` : plan.short}</Text>
         </View>
         {children}
       </View>

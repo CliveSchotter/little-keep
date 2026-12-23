@@ -13,3 +13,6 @@ assets/WhatsApp*
 
 # Test coverage
 coverage/
+
+# Python
+__pycache__/
