@@ -80,7 +80,7 @@ export function skillText(id: HeroId, rank: number): { name: string; text: strin
     case 'mira':
       return { name: 'Long Shot', text: `Arrows fly ${Math.round((reachExtra(id, level) / 7.2) * 100)}% further.` };
     case 'blink':
-      return { name: 'Dazzle', text: `A troll that gets hit stands still for ${dazeMs(id, level) / 1000} seconds.` };
+      return { name: 'Dazzle', text: `A troll that gets hit stands still for ${dazeMs(id, level) / 1000} ${dazeMs(id, level) === 1000 ? 'second' : 'seconds'}.` };
     case 'nana':
       return { name: 'Mending', text: `Each troll Nana shoos mends the camp by ${mendHp(id, level)}.` };
   }

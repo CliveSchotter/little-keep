@@ -64,6 +64,22 @@ Rules and numbers are in `src/game/heroes.ts`. A **hero level** is not a map; ma
 - A new friend joins one level behind the best. Saves from before this get 80 XP for every won map.
 - Trolls get tougher from map to map faster than heroes do, see "Raids and monsters".
 
+### Jobs in the camp
+
+Daniel agreed to this on 2026-12-23: the heroes nobody plays are in the camp and work by themselves. Rules and numbers are first choices, in `src/game/helpers.ts`; `CampHelper` draws them.
+
+| Hero | Job | With levels |
+|---|---|---|
+| Pip | stands outside the gate and shoos raiders near it or inside the walls | hits harder, sweeps |
+| Mira | runs along the inside of the wall to the nearest raider, for the gaps between the archers | hits harder, shoots further |
+| Blink | flies over the wall for small pines near the camp and puts the wood in the hall | 3 logs a trip, one more every 4 levels |
+| Nana | mends walls, towers and buildings for free; broken ones wait until the raid is over | 2 health at a time, one more every 5 levels |
+
+- They hit half as hard as when they are played, and slower. A troll they shoo gives everyone half XP, like one a tower shoos.
+- Big pines, pines on gold and pines the goal asks for are left to the player. So are the trolls that guard a place in the woods.
+- Tapping a portrait swaps: the new hero is where the player stands, and the old one walks off to work.
+- Those on foot use the gate, and it opens only while they walk through. Raiders are stopped at the wall all the same.
+
 ## Quests (gentle)
 
 Baddies are **trolls, ogres, and other lumpy mischief** — shoo, trick, or send home. No killing.
@@ -365,5 +381,6 @@ Daniel chose these on 2026-12-23. The wall has the rank of the weakest corner to
 
 - Rules: `src/game/walls.ts`, health in `maxWallEdgeHp`. Below half health a side looks hurt, and at none only rubble is left.
 - `wallHp` has the camp's four sides (north, west, east, south) and then one for each mine yard. Saves from before the new walls have four numbers and lower limits; `savedWallHp` keeps the same share of their health.
-- Pictures: `scripts/build-walls.py`, about a minute for all four. Towers: `scripts/build-art.py`, then `scripts/build-tower-anim.py`.
+- Every wall has its own gate, at the camp and, smaller, at the door to a mine yard: log doors, oak doors with shields, an iron portcullis that sinks into the ground, and bars of rune light. Gates open when the hero comes near and stay shut on raiders (`gateOpen`). They share the health of the south side, so they crack and break with it, and raiders get in only once it is broken. The square of the Storage Hall lies just outside the camp's gate.
+- Pictures: `scripts/build-walls.py`, about a minute and a half for all four; `--doors` draws only the gates. Towers: `scripts/build-art.py`, then `scripts/build-tower-anim.py`.
 - The far mine changes place on every map, and is the one map 7 asks for (`farGoldFound`).

@@ -38,7 +38,7 @@ import { errandOf, heldBlock } from '../game/quests';
 import { QUILL_ART } from '../data/questArt';
 import { edgeDist, makeFoe, monsterOf, namesOf, raidParty, type MonsterKind } from '../game/monsters';
 import { nextRaidDelay, raidsOut, spreadOut, trollMarks } from '../game/raids';
-import { helpersFor, hurtParts, stepHelpers, type Helper } from '../game/helpers';
+import { helpersFor, hurtParts, opensGate, stepHelpers, type Helper } from '../game/helpers';
 import { campaignComplete, currentLevel, levelGoals, mapReached, storyWaits, farGoldFound } from '../game/progress';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { XP, dazeMs, hitList, hitMs, hitPower, hurt, levelOf, mendHp, reachExtra, sweepExtra } from '../game/heroes';
@@ -79,7 +79,7 @@ import {
   type MineDef,
 } from '../game/world';
 import { TOWER_GAP, TOWER_SHOT_MS, landArrow, nextTowerShot, roundTower, towerRange, towerTarget, type TowerShot } from '../game/towers';
-import { RUNE_DAZE_MS, nextWall, runesFlash, thornPrick, wallBash, wallLook, wallPoint, wallRuns, wallSides } from '../game/walls';
+import { RUNE_DAZE_MS, gateOpen, gateways, nextWall, runesFlash, thornPrick, wallBash, wallLook, wallPoint, wallRuns, wallSides } from '../game/walls';
 import { useKidsStore, useProgress, type KidsState } from '../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../theme/theme';
 import { Arrow, IDLE_MS, Sprite, Troll } from './Actor';
@@ -94,11 +94,12 @@ import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTa
 import { Ground } from './Ground';
 import { GuideStrip, STRIP_PX } from './GuideStrip';
 import { CampHelper } from './CampHelper';
+import { Gate } from './Gate';
 import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 import { TrollMarkers } from './TrollMarkers';
-import { WallSide } from './WallSide';
+import { DOOR_POST, WallSide } from './WallSide';
 import { Weather } from './Weather';
 
 const MINE_ART = require('../../assets/game/mine.png') as ImageSourcePropType;
@@ -1511,16 +1512,31 @@ export function KeepField() {
             : null}
 
           {ringLevel >= 1
+            ? gateways(town).map((gate, i) => (
+                <Gate
+                  key={`gate-${i}`}
+                  x={Math.round((gate[0] / 100) * world.w)}
+                  y={Math.round((town.ring.b / 100) * world.h)}
+                  w={Math.round((gate[1] / 100) * world.w) - Math.round((gate[0] / 100) * world.w)}
+                  size={i ? DOOR_POST : 1}
+                  rank={ringLevel}
+                  look={wallLook(wallHp[3], maxWallEdgeHp(ringLevel))}
+                  open={gateOpen(gate, town.ring.b, hero, raiders) || helpersRef.current.some((h) => opensGate(h, gate, town.ring.b))}
+                />
+              ))
+            : null}
+
+          {ringLevel >= 1
             ? wallSides(town).map((side) => {
                 const runs = wallRuns(town, side);
                 const last = runs[runs.length - 1];
-                // In the middle of a side, over the gate on the south, and at the far end of a mine yard.
+                // In the middle of a side, on the gate on the south, and at the far end of a mine yard.
                 const at =
                   side === 3
                     ? { x: CAMP.x, y: last.y }
                     : { x: last.x + (last.flat ? last.length / 2 : 0), y: last.y + (last.flat ? 0 : last.length / 2) };
                 return (
-                  <View key={`whp-${side}`} style={{ position: 'absolute', left: `${at.x}%`, top: `${at.y}%`, marginLeft: -20, marginTop: 6, zIndex: 5 }}>
+                  <View key={`whp-${side}`} style={{ position: 'absolute', left: `${at.x}%`, top: `${at.y}%`, marginLeft: -20, marginTop: side === 3 ? -7 : 6, zIndex: 5 }}>
                     <HpMark hp={wallHp[side]} max={maxWallEdgeHp(ringLevel)} />
                   </View>
                 );

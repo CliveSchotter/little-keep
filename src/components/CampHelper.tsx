@@ -26,7 +26,9 @@ export const CampHelper = memo(function CampHelper({ id, face, doing, struckAt, 
       {Array.from({ length: wood }, (_, i) => (
         <View key={i} style={[styles.log, { left: face > 0 ? -8 : HELPER_SIZE - 8, bottom: 14 + i * 6 }]} />
       ))}
-      <Sprite who={id} action={action} size={HELPER_SIZE} dir={face} cycleMs={cycle} take={doing === 'fight' ? struckAt : 0} />
+      <View style={id === 'blink' ? styles.flying : undefined}>
+        <Sprite who={id} action={action} size={HELPER_SIZE} dir={face} cycleMs={cycle} take={doing === 'fight' ? struckAt : 0} />
+      </View>
       {doing === 'mend' ? <Text style={styles.tool}>🔨</Text> : null}
       <Text style={styles.name} numberOfLines={1}>
         {HEROES.find((h) => h.id === id)?.name}
@@ -39,10 +41,13 @@ const styles = StyleSheet.create({
   // Over the towers and walls they work at, under the trolls.
   wrap: { position: 'absolute', left: 0, top: 0, width: HELPER_SIZE, height: HELPER_SIZE, alignItems: 'center', zIndex: 5 },
   shadow: { position: 'absolute', bottom: 0, width: 34, height: 10, borderRadius: 999, backgroundColor: 'rgba(14, 44, 26, 0.3)' },
+  // Blink crosses the wall through the air.
+  flying: { marginTop: -10, marginBottom: 10 },
   log: { position: 'absolute', width: 16, height: 6, borderRadius: 3, backgroundColor: '#8B5A2B', borderWidth: 1.5, borderColor: '#4A2E16' },
   tool: { position: 'absolute', right: -6, top: -6, fontSize: 16 },
   name: {
-    marginTop: -2,
+    position: 'absolute',
+    top: HELPER_SIZE - 3,
     fontFamily: fonts.bodyBold,
     fontSize: 10,
     color: colors.white,

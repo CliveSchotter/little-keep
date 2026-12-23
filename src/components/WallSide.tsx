@@ -15,7 +15,7 @@ function Piece({ art, x, y, w, h, wide, high }: { art: ImageSourcePropType; x: n
 }
 
 /** The door to a mine yard is small, and a square to build on lies just north of it. */
-const DOOR_POST = 0.6;
+export const DOOR_POST = 0.6;
 
 /** One side of the camp's wall. The pictures for each rank come from `wallArt`. */
 export const WallSide = memo(function WallSide({ walls, side, rank, look, flash, worldW, worldH }: Props) {

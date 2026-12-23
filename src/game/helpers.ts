@@ -184,6 +184,14 @@ function walk(h: Helper, to: { x: number; y: number }, scene: Scene, dt: number)
   return { h: { ...h, x: h.x + (aim.x - h.x) * k, y: h.y + (aim.y - h.y) * k, face, doing: 'walk' }, there };
 }
 
+/**
+ * A gate opens for a helper only while they walk through it. That is how it looks: raiders are stopped at the
+ * line of the wall all the same, so nobody slips in behind them. Blink flies over.
+ */
+export function opensGate(h: Helper, [from, to]: [number, number], y: number): boolean {
+  return h.id !== 'blink' && h.doing === 'walk' && h.x >= from && h.x <= to && Math.abs(h.y - y) <= 2.4;
+}
+
 function goPost(h: Helper, scene: Scene, dt: number): Helper {
   const went = walk(h, helperPost(h.id, scene.town), scene, dt);
   return went.there ? { ...h, doing: 'idle' } : went.h;

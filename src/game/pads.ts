@@ -42,7 +42,7 @@ export function planUnder(hero: Spot, plans: BuildPlan[], town: Town): BuildPlan
   return plans.find((p) => (p.status === 'ready' || p.status === 'short') && onPad(hero, padFor(p.site, p.level, town)));
 }
 
-/** Close enough to the Storage Hall to empty your back into it. */
+/** Close enough to the Storage Hall to empty your back into it, or on its square outside the gate. */
 export function nearHall(hero: Spot): boolean {
-  return distPct(hero.x, hero.y, PLOTS.store.x, PLOTS.store.y + 1.8) <= 6;
+  return onPad(hero, HALL_PAD) || distPct(hero.x, hero.y, PLOTS.store.x, PLOTS.store.y + 1.8) <= 6;
 }
