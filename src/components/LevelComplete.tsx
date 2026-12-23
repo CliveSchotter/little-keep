@@ -4,7 +4,11 @@ import { useEffect, useState } from 'react';
 import { Animated, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LAND_END, LEVELS } from '../data/campaign';
 import { STORY_ART } from '../data/storyArt';
+import { siteArt } from '../data/buildingArt';
+import { newOnMap } from '../game/build';
 import { XP } from '../game/heroes';
+import { withBonus } from '../game/perks';
+import { ringArea } from '../game/town';
 import { currentLevel, levelGoals, levelsCleared } from '../game/progress';
 import { useKidsStore, useProgress } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
@@ -46,6 +50,8 @@ export function LevelComplete() {
 
   const played = currentLevel(snap);
   const next = won ? LEVELS[snap.levelsSeen + 1] : snap.levelsSeen < LEVELS.length ? played : undefined;
+  const opens = next && newOnMap(next.n);
+  const grows = next && next.n > 1 && ringArea(next.n) > ringArea(next.n - 1);
   // The next map starts with nothing counted yet.
   const fresh = won ? { ...snap, raidsShooed: 0, spotStage: 0, revealedMines: [] } : snap;
 
@@ -60,7 +66,7 @@ export function LevelComplete() {
               <Text style={styles.title}>{`⭐ Level ${played.n} complete!`}</Text>
               <Image source={STORY_ART[played.pic][1]} style={styles.pic} resizeMode="contain" />
               <Text style={styles.story}>{played.ending}</Text>
-              <Text style={styles.up}>{`+${XP.map} XP for everyone in the party`}</Text>
+              <Text style={styles.up}>{`+${withBonus(XP.map, snap.buildingLevels)} XP for everyone in the party`}</Text>
             </>
           ) : null}
           {next ? (
@@ -72,6 +78,15 @@ export function LevelComplete() {
               {levelGoals(next, fresh).map((goal) => (
                 <GoalLine key={goal.id} goal={goal} />
               ))}
+              {opens ? (
+                <View style={styles.opens}>
+                  <Image source={siteArt(opens.id, 1)} style={styles.opensArt} resizeMode="contain" />
+                  <View style={styles.opensCopy}>
+                    <Text style={styles.up}>{`New to build: ${opens.name}`}</Text>
+                    <Text style={styles.opensText}>{`${grows ? 'Your walls move out to make room. ' : ''}${opens.blurb}`}</Text>
+                  </View>
+                </View>
+              ) : null}
             </View>
           ) : (
             <Text style={styles.story}>{LAND_END}</Text>
@@ -92,6 +107,10 @@ export function LevelComplete() {
 }
 
 const styles = StyleSheet.create({
+  opens: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+  opensArt: { width: 84, height: 84 },
+  opensCopy: { flex: 1, gap: 2 },
+  opensText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: colors.ink },
   cover: {
     ...StyleSheet.absoluteFill,
     zIndex: 60,

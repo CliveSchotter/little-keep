@@ -1,12 +1,5 @@
 import type { BuildingId } from '../data/types';
-import { TOWER_SLOTS } from './world';
-
-export const FORT = {
-  l: TOWER_SLOTS[0].x,
-  r: TOWER_SLOTS[1].x,
-  t: TOWER_SLOTS[0].y,
-  b: TOWER_SLOTS[2].y,
-};
+import type { Ring } from './town';
 
 export const BASH_MS = 720;
 export const BASH_REACH = 5.4;
@@ -49,10 +42,11 @@ export function clampToWalls(
   nx: number,
   ny: number,
   wallHp: number[],
-  fortLevel: number
+  fortLevel: number,
+  ring: Ring
 ): { x: number; y: number; hit: BashHit | null } {
   if (fortLevel < 1) return { x: nx, y: ny, hit: null };
-  const { l, r, t, b } = FORT;
+  const { l, r, t, b } = ring;
   const pad = 0.6;
 
   if (y < t && ny >= t - pad && nx >= l && nx <= r && (wallHp[0] ?? 0) > 0) {

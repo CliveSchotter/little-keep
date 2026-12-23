@@ -1,6 +1,8 @@
 export type ResourceKey = 'food' | 'wood' | 'stars' | 'coins';
 
-export type BuildingId = 'castle' | 'wall' | 'farm' | 'hut' | 'workshop' | 'lookout' | 'mill';
+/** Buildings of the growing town: each opens on its own map. */
+export type TownBuildingId = 'bakery' | 'cottage' | 'mason' | 'stable' | 'fountain' | 'archery' | 'inn';
+export type BuildingId = 'castle' | 'wall' | 'farm' | 'hut' | 'workshop' | 'lookout' | 'mill' | TownBuildingId;
 
 export type HeroId = 'pip' | 'mira' | 'blink' | 'nana';
 
@@ -31,7 +33,7 @@ export interface BuildingDef {
   /** Map from which it can be built. */
   fromMap?: number;
   baseCost: Partial<Resources>;
-  produces?: Partial<Pick<Resources, 'food' | 'wood'>>;
+  produces?: Partial<Pick<Resources, 'food' | 'wood' | 'coins'>>;
 }
 
 export interface HeroDef {

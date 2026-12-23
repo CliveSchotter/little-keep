@@ -14,6 +14,7 @@ import {
   type MineDef,
   type TreeDef,
 } from './world';
+import { townOf, type Ring } from './town';
 
 /**
  * Every pine in the forest. All of them can be chopped, one tree per chop.
@@ -50,8 +51,14 @@ const camp = tileOrigin(CAMP_COL, CAMP_ROW);
 const campEnd = tileOrigin(CAMP_COL + 1, CAMP_ROW + 1);
 
 /** Pines stand up from their trunk, so the south side needs the widest margin. */
-export function inCampClearing(x: number, y: number) {
-  return x > camp.x - 1.6 && x < campEnd.x + 1.6 && y > camp.y - 0.6 && y < campEnd.y + 4;
+export function inCampClearing(x: number, y: number, ring: Ring) {
+  const first = townOf(1).ring;
+  return (
+    x > camp.x - 1.6 + (ring.l - first.l) &&
+    x < campEnd.x + 1.6 + (ring.r - first.r) &&
+    y > camp.y - 0.6 + (ring.t - first.t) &&
+    y < campEnd.y + 4
+  );
 }
 
 function lookOf(roll: number): PineLook {
@@ -111,6 +118,7 @@ function mapTrees(n: number, map: MapDef): { trees: TreeDef[]; mines: MineDef[];
   const over = mineCover(map.mine);
   const mines = [{ id: 'gold-n', ...map.mine, coins: 10, tile: tileAt(map.mine), cover: over.map((t) => t.id) }];
   const spot = map.spot;
+  const { ring } = townOf(n);
   const cover: TreeDef[] = (spot?.cover ?? []).map(([dx, dy], i) => {
     const p = { x: spot!.x + dx, y: spot!.y + dy };
     return { id: `spot-${i}`, ...p, wood: 4, tile: tileAt(p) };
@@ -119,7 +127,7 @@ function mapTrees(n: number, map: MapDef): { trees: TreeDef[]; mines: MineDef[];
   TREES.filter((t) => !t.id.startsWith('cover')).forEach((t, i) => {
     const x = Math.max(4, Math.min(96, t.x + (noise(i, n, 11) - 0.5) * 9));
     const y = Math.max(6, Math.min(97, t.y + (noise(i, n, 12) - 0.5) * 8));
-    if (inCampClearing(x, y) || nearTrail(map.trail, x, y) || nearSpot(map, x, y)) return;
+    if (inCampClearing(x, y, ring) || nearTrail(map.trail, x, y) || nearSpot(map, x, y)) return;
     if (distPct(x, y, map.mine.x, map.mine.y) < 6.5 || hidesMine(mines, x, y)) return;
     if (trees.some((o) => distPct(o.x, o.y, x, y) < 4)) return;
     trees.push({ ...t, x, y, tile: tileAt({ x, y }) });
@@ -131,6 +139,7 @@ function buildForest(n: number): Forest {
   const map = LEVELS[n - 1].map;
   const { trees, mines, cover } = mapTrees(n, map);
   const salt = (n - 1) * 20;
+  const { ring } = townOf(n);
   const pines: ForestPine[] = trees.map((t, i) => ({
     id: t.id,
     main: true,
@@ -147,7 +156,7 @@ function buildForest(n: number): Forest {
     for (let c = 0; c <= cols; c++) {
       const x = (c + (r % 2) * 0.5 + (noise(c, r, salt + 1) - 0.5) * 0.7) * STEP_X;
       const y = (r + (noise(c, r, salt + 2) - 0.5) * 0.7) * STEP_Y;
-      if (inCampClearing(x, y)) continue;
+      if (inCampClearing(x, y, ring)) continue;
       if (hidesMine(mines, x, y) || crowdsTree(trees, x, y)) continue;
       if (nearTrail(map.trail, x, y) || nearSpot(map, x, y)) continue;
       pines.push({

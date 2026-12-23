@@ -1,26 +1,96 @@
 import { memo } from 'react';
 import { Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
-import type { MapDef, Point } from '../data/campaign';
+import type { MapDef, Point, Season } from '../data/campaign';
 import { MAP, cellKey, tileOrigin } from '../game/world';
 
 /** Drawn by scripts/build-ground.py as one picture cut in nine, by row then column. */
-const TILES: ImageSourcePropType[][] = [
-  [
-    require('../../assets/game/ground/0-0.webp'),
-    require('../../assets/game/ground/1-0.webp'),
-    require('../../assets/game/ground/2-0.webp'),
+const TILES: Record<'summer' | Season, ImageSourcePropType[][]> = {
+  summer: [
+    [
+      require('../../assets/game/ground/0-0.webp'),
+      require('../../assets/game/ground/1-0.webp'),
+      require('../../assets/game/ground/2-0.webp'),
+    ],
+    [
+      require('../../assets/game/ground/0-1.webp'),
+      require('../../assets/game/ground/1-1.webp'),
+      require('../../assets/game/ground/2-1.webp'),
+    ],
+    [
+      require('../../assets/game/ground/0-2.webp'),
+      require('../../assets/game/ground/1-2.webp'),
+      require('../../assets/game/ground/2-2.webp'),
+    ],
   ],
-  [
-    require('../../assets/game/ground/0-1.webp'),
-    require('../../assets/game/ground/1-1.webp'),
-    require('../../assets/game/ground/2-1.webp'),
+  gold: [
+    [
+      require('../../assets/game/ground/gold/0-0.webp'),
+      require('../../assets/game/ground/gold/1-0.webp'),
+      require('../../assets/game/ground/gold/2-0.webp'),
+    ],
+    [
+      require('../../assets/game/ground/gold/0-1.webp'),
+      require('../../assets/game/ground/gold/1-1.webp'),
+      require('../../assets/game/ground/gold/2-1.webp'),
+    ],
+    [
+      require('../../assets/game/ground/gold/0-2.webp'),
+      require('../../assets/game/ground/gold/1-2.webp'),
+      require('../../assets/game/ground/gold/2-2.webp'),
+    ],
   ],
-  [
-    require('../../assets/game/ground/0-2.webp'),
-    require('../../assets/game/ground/1-2.webp'),
-    require('../../assets/game/ground/2-2.webp'),
+  autumn: [
+    [
+      require('../../assets/game/ground/autumn/0-0.webp'),
+      require('../../assets/game/ground/autumn/1-0.webp'),
+      require('../../assets/game/ground/autumn/2-0.webp'),
+    ],
+    [
+      require('../../assets/game/ground/autumn/0-1.webp'),
+      require('../../assets/game/ground/autumn/1-1.webp'),
+      require('../../assets/game/ground/autumn/2-1.webp'),
+    ],
+    [
+      require('../../assets/game/ground/autumn/0-2.webp'),
+      require('../../assets/game/ground/autumn/1-2.webp'),
+      require('../../assets/game/ground/autumn/2-2.webp'),
+    ],
   ],
-];
+  frost: [
+    [
+      require('../../assets/game/ground/frost/0-0.webp'),
+      require('../../assets/game/ground/frost/1-0.webp'),
+      require('../../assets/game/ground/frost/2-0.webp'),
+    ],
+    [
+      require('../../assets/game/ground/frost/0-1.webp'),
+      require('../../assets/game/ground/frost/1-1.webp'),
+      require('../../assets/game/ground/frost/2-1.webp'),
+    ],
+    [
+      require('../../assets/game/ground/frost/0-2.webp'),
+      require('../../assets/game/ground/frost/1-2.webp'),
+      require('../../assets/game/ground/frost/2-2.webp'),
+    ],
+  ],
+  snow: [
+    [
+      require('../../assets/game/ground/snow/0-0.webp'),
+      require('../../assets/game/ground/snow/1-0.webp'),
+      require('../../assets/game/ground/snow/2-0.webp'),
+    ],
+    [
+      require('../../assets/game/ground/snow/0-1.webp'),
+      require('../../assets/game/ground/snow/1-1.webp'),
+      require('../../assets/game/ground/snow/2-1.webp'),
+    ],
+    [
+      require('../../assets/game/ground/snow/0-2.webp'),
+      require('../../assets/game/ground/snow/1-2.webp'),
+      require('../../assets/game/ground/snow/2-2.webp'),
+    ],
+  ],
+};
 const FOG = require('../../assets/game/ground/fog.png') as ImageSourcePropType;
 /** The fog picture is this much wider than a tile, so it can fade out over its neighbours. */
 const FOG_SPREAD = 4 / 3;
@@ -42,7 +112,7 @@ export const Ground = memo(function Ground({ worldW, revealed, map }: { worldW: 
   if (worldW <= 0) return null;
   const tile = worldW / MAP;
   const fog = tile * FOG_SPREAD;
-  const cells = TILES.flatMap((row, r) => row.map((art, c) => ({ art, c, r, at: tileOrigin(c, r) })));
+  const cells = TILES[map.season ?? 'summer'].flatMap((row, r) => row.map((art, c) => ({ art, c, r, at: tileOrigin(c, r) })));
   const dirt = (key: string, p: Point, w: number) => (
     <Image
       key={key}

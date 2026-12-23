@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { HeroId, QuestId, Resources } from '../data/types';
-import { buildPlan, isBuildSite, type CostLine } from '../game/build';
+import { buildPlan, isBuildSite, type BuildSite, type CostLine } from '../game/build';
 import { currentLevel, mapReached } from '../game/progress';
 import { questCost } from '../game/quests';
 import { heroPower } from '../game/heroes';
+import { woodHeals } from '../game/perks';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { FORT_NAMES } from '../game/world';
 import { useKidsStore } from '../store/kidsStore';
@@ -16,21 +17,7 @@ import { CostRow } from './CostRow';
 import { HeroGrowth } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 
-export type FieldTarget =
-  | 'castle'
-  | 'wall'
-  | 'farm'
-  | 'hut'
-  | 'workshop'
-  | 'mill'
-  | 'mine'
-  | 'store'
-  | 'pip'
-  | 'mira'
-  | 'blink'
-  | 'nana'
-  | 'flag'
-  | `tower-${number}`;
+export type FieldTarget = BuildSite | HeroId | 'wall' | 'mine' | 'store' | 'flag';
 
 type Props = {
   target: FieldTarget;
@@ -93,7 +80,7 @@ export function FieldSheet({ target, onClose }: Props) {
   const parts = repairTarget
     ? repairParts({ buildingLevels, towerLevels, buildingHp, towerHp, wallHp }, repairTarget)
     : [];
-  const repairCost = repairWood(parts);
+  const repairCost = repairWood(parts, woodHeals(buildingLevels));
   const health = parts.reduce((n, p) => n + p.hp, 0);
   const healthMax = parts.reduce((n, p) => n + p.max, 0);
 

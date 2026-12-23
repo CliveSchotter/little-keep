@@ -39,7 +39,7 @@ export const CAMP = { x: 50, y: 50 };
 export const HOME = { x: 46.2, y: 50.4 };
 
 /**
- * Camp plots inside the tower ring (36.5–63.5).
+ * Camp plots inside the tower ring.
  * `w` is the footprint as % of the whole 3×3 world — sprites must not exceed this.
  * The square that pays for each upgrade is in `PADS`, on the ground just below its building.
  */
@@ -50,10 +50,19 @@ export const PLOTS = {
   castle: { x: 50, y: 43.4, w: 9.2 },
   hut: { x: 59.1, y: 53.2, w: 6.4 },
   store: { x: 50, y: 57, w: 9.4 },
+  // The yards that open as the town grows, see `townOf`. Far enough out that they never crowd the first camp.
+  bakery: { x: 32.4, y: 53.2, w: 6.4 },
+  cottage: { x: 67.6, y: 53.2, w: 6.4 },
+  mason: { x: 40.9, y: 29.5, w: 6.4 },
+  stable: { x: 67.6, y: 41.6, w: 6.4 },
+  fountain: { x: 50, y: 29.5, w: 6.4 },
+  archery: { x: 59.1, y: 29.5, w: 6.4 },
+  inn: { x: 32.4, y: 41.6, w: 6.4 },
 } as const;
 
 export const FLAG = { x: 54.2, y: 66 };
 
+/** The corners of the first camp. Later maps have theirs further out, see `townOf`. */
 export const TOWER_SLOTS = [
   { i: 0, x: 36.5, y: 36.5 },
   { i: 1, x: 63.5, y: 36.5 },
@@ -66,7 +75,7 @@ export const PLOT_SIZE = 5.6;
 export const CORNER_SIZE = 4.4;
 export const PAD_SIZE = 3.8;
 
-/** The squares in front of buildings. The hall's takes what is on your back, the rest pay for the next level. */
+/** The squares in front of buildings, not of towers: those are in `padFor`. The hall's takes what is on your back, the rest pay for the next level. */
 export const PADS = {
   mill: { x: 40.9, y: 47.3 },
   workshop: { x: 59.1, y: 47.3 },
@@ -74,11 +83,13 @@ export const PADS = {
   castle: { x: 50, y: 50.2 },
   hut: { x: 59.1, y: 59.2 },
   store: { x: 50, y: 63.2 },
-  // Outside the ring, so the walls never run through them.
-  'tower-0': { x: 32.8, y: 37.4 },
-  'tower-1': { x: 67.2, y: 37.4 },
-  'tower-2': { x: 32.8, y: 64.4 },
-  'tower-3': { x: 67.2, y: 64.4 },
+  bakery: { x: 32.4, y: 59.2 },
+  cottage: { x: 67.6, y: 59.2 },
+  mason: { x: 40.9, y: 35.4 },
+  stable: { x: 67.6, y: 47.3 },
+  fountain: { x: 50, y: 35.4 },
+  archery: { x: 59.1, y: 35.4 },
+  inn: { x: 32.4, y: 47.3 },
 } as const;
 
 /** Courtyard invite pads for unrecruited friends, clear of the hall, every square, and the joystick and action button on short screens. */
@@ -171,10 +182,10 @@ export const WALK_SPEED = 18;
 /** How much of that pace a full back takes away. */
 const LOAD_DRAG = 0.42;
 
-/** `push` is how far the stick is pushed and `load` how full the back is, both 0 to 1. */
-export function walkSpeed(push: number, load: number): number {
+/** `push` is how far the stick is pushed and `load` how full the back is, both 0 to 1. `pace` is the stable's help. */
+export function walkSpeed(push: number, load: number, pace = 1): number {
   const clamp = (n: number) => Math.max(0, Math.min(1, n));
-  return WALK_SPEED * clamp(push) * (1 - LOAD_DRAG * clamp(load));
+  return WALK_SPEED * pace * clamp(push) * (1 - LOAD_DRAG * clamp(load));
 }
 
 export const TROLL_HP = 3;

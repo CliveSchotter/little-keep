@@ -1,7 +1,9 @@
+import { COURT_PADS, FLAG } from './world';
+import { HEROES, QUESTS } from '../data/catalog';
 import type { HeroId, QuestDef, QuestId, Resources } from '../data/types';
 import type { CostLine } from './build';
 import { partyPower, type HeroXp } from './heroes';
-import { mapReached } from './progress';
+import { mapReached, type LevelGoal } from './progress';
 
 export type QuestSnap = {
   resources: Resources;
@@ -22,7 +24,7 @@ const WHERE = {
 } as const;
 
 /** What a quest costs against what you have, counting what is on your back like everywhere else. */
-export function questCost(s: Pick<QuestSnap, 'resources' | 'carryingWood' | 'carryingCoins'>, quest: QuestDef): CostLine[] {
+export function questCost(s: Pick<QuestSnap, 'resources' | 'carryingWood' | 'carryingCoins'>, quest: { cost: Partial<Resources> }): CostLine[] {
   const back = { food: 0, wood: s.carryingWood, coins: s.carryingCoins };
   return KINDS.filter((kind) => quest.cost[kind]).map((kind) => ({
     kind,
@@ -46,4 +48,43 @@ export function questBlock(s: QuestSnap, quest: QuestDef): string | null {
   const power = partyPower(s.recruited, s.heroXp);
   if (power < quest.powerNeeded) return `Need ${quest.powerNeeded} power (you have ${power}). Recruit friends or level up!`;
   return null;
+}
+
+/** Where to go for a goal that is met by talking to somebody, and what to say about it. */
+export type Errand = { title: string; hero?: HeroId; cost: CostLine[]; hint: string; /** Only when there is enough to go. */ at?: { x: number; y: number } };
+
+/**
+ * The quest or friend that is all a map still needs, once everything else is done.
+ * Without this, Home would go on suggesting buildings while the map waits for a visit to the flag.
+ */
+export function errandOf(s: QuestSnap, left: LevelGoal[]): Errand | null {
+  const goal = left[0];
+  if (!goal || left.some((g) => g.tab !== 'quests' && g.tab !== 'friends')) return null;
+  const quest = QUESTS.find((q) => q.id === goal.id);
+  if (quest) {
+    const block = questBlock(s, quest);
+    return {
+      title: quest.name,
+      cost: questCost(s, quest),
+      hint: block ?? 'You have enough! Follow the arrow to the red flag and start the quest.',
+      at: block ? undefined : FLAG,
+    };
+  }
+  const hero = HEROES.find((h) => h.id === goal.id);
+  const at = COURT_PADS.find((p) => p.id === goal.id);
+  if (!hero || !at) return null;
+  // Friends are paid from the hall only, so what is on your back doesn't count yet.
+  const cost = questCost({ ...s, carryingWood: 0, carryingCoins: 0 }, { cost: hero.recruitCost });
+  const short = cost.filter((l) => l.have < l.need).map((l) => `${Math.ceil(l.need - l.have)} more ${l.kind}`);
+  const stars = (hero.recruitCost.stars ?? 0) - s.resources.stars;
+  if (stars > 0) short.push(`${stars} more ${stars === 1 ? 'star' : 'stars'}`);
+  return {
+    title: `Invite ${hero.name}`,
+    hero: hero.id,
+    cost,
+    hint: short.length
+      ? `${hero.name} will join for ${short.join(' and ')} in the Storage Hall.`
+      : `You have enough! Follow the arrow to ${hero.name}.`,
+    at: short.length ? undefined : at,
+  };
 }

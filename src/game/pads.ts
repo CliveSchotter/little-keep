@@ -1,5 +1,6 @@
 import { CAMP_SITES, TOWER_SITES, towerIndex, type BuildPlan, type BuildSite } from './build';
-import { CORNER_SIZE, PADS, PAD_SIZE, PLOTS, PLOT_SIZE, TOWER_SLOTS, distPct } from './world';
+import { CORNER_SIZE, PADS, PAD_SIZE, PLOTS, PLOT_SIZE, distPct } from './world';
+import type { Town } from './town';
 
 export type Spot = { x: number; y: number };
 export type Pad = Spot & { size: number };
@@ -7,15 +8,19 @@ export type Pad = Spot & { size: number };
 export const ALL_SITES: BuildSite[] = [...CAMP_SITES, ...TOWER_SITES];
 
 /** Where a building or its empty plot stands. */
-export function siteAt(site: BuildSite): Spot {
+export function siteAt(site: BuildSite, town: Town): Spot {
   const i = towerIndex(site);
-  return i >= 0 ? TOWER_SLOTS[i] : PLOTS[site as keyof typeof PLOTS];
+  return i >= 0 ? town.slots[i] : PLOTS[site as keyof typeof PLOTS];
 }
 
 /** The square you stand on to pay: the whole plot while it is empty, then a smaller one in front of the building. */
-export function padFor(site: BuildSite, level: number): Pad {
-  if (level > 0) return { ...PADS[site as keyof typeof PADS], size: PAD_SIZE };
-  return { ...siteAt(site), size: towerIndex(site) >= 0 ? CORNER_SIZE : PLOT_SIZE };
+export function padFor(site: BuildSite, level: number, town: Town): Pad {
+  const i = towerIndex(site);
+  if (level <= 0) return { ...siteAt(site, town), size: i >= 0 ? CORNER_SIZE : PLOT_SIZE };
+  if (i < 0) return { ...PADS[site as keyof typeof PADS], size: PAD_SIZE };
+  // Outside the ring, so the walls never run through it.
+  const at = town.slots[i];
+  return { x: at.x + (i % 2 ? 3.7 : -3.7), y: at.y + 0.9, size: PAD_SIZE };
 }
 
 export const HALL_PAD: Pad = { ...PADS.store, size: PAD_SIZE };
@@ -30,8 +35,8 @@ export function onPad(hero: Spot, pad: Pad): boolean {
 }
 
 /** The open square the hero stands on. A locked or finished one takes nothing, so it doesn't count. */
-export function planUnder(hero: Spot, plans: BuildPlan[]): BuildPlan | undefined {
-  return plans.find((p) => (p.status === 'ready' || p.status === 'short') && onPad(hero, padFor(p.site, p.level)));
+export function planUnder(hero: Spot, plans: BuildPlan[], town: Town): BuildPlan | undefined {
+  return plans.find((p) => (p.status === 'ready' || p.status === 'short') && onPad(hero, padFor(p.site, p.level, town)));
 }
 
 /** Close enough to the Storage Hall to empty your back into it. */

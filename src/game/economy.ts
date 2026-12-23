@@ -35,14 +35,16 @@ export function scaleCost(
 }
 
 /** What one tap on the farm brings in. */
-export function collectYield(buildingLevels: Record<BuildingId, number>): { food: number; wood: number } {
+export function collectYield(buildingLevels: Record<BuildingId, number>): { food: number; wood: number; coins: number } {
   let food = 8;
   let wood = 6;
+  let coins = 0;
   for (const b of BUILDINGS) {
     const level = buildingLevels[b.id];
     if (!level || !b.produces) continue;
     food += (b.produces.food ?? 0) * level;
     wood += (b.produces.wood ?? 0) * level;
+    coins += (b.produces.coins ?? 0) * level;
   }
-  return { food, wood };
+  return { food, wood, coins };
 }

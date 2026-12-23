@@ -1,14 +1,40 @@
 import { memo, useEffect, useState } from 'react';
 import { Animated, Easing, Image, type ImageSourcePropType, View } from 'react-native';
+import type { Season } from '../data/campaign';
 import { type ForestPine } from '../game/forest';
 import { MAP } from '../game/world';
 import { colors } from '../theme/theme';
 
-const PINE_ART = [
-  require('../../assets/game/pine.png'),
-  require('../../assets/game/pine-deep.png'),
-  require('../../assets/game/pine-light.png'),
-] as ImageSourcePropType[];
+type PineSeason = 'summer' | Season;
+
+/** By look, see `PineLook`. The seasons are recoloured by scripts/build-seasons.py. */
+const PINE_ART: Record<PineSeason, ImageSourcePropType[]> = {
+  summer: [
+    require('../../assets/game/pine.png'),
+    require('../../assets/game/pine-deep.png'),
+    require('../../assets/game/pine-light.png'),
+  ],
+  gold: [
+    require('../../assets/game/pines/gold-0.webp'),
+    require('../../assets/game/pines/gold-1.webp'),
+    require('../../assets/game/pines/gold-2.webp'),
+  ],
+  autumn: [
+    require('../../assets/game/pines/autumn-0.webp'),
+    require('../../assets/game/pines/autumn-1.webp'),
+    require('../../assets/game/pines/autumn-2.webp'),
+  ],
+  frost: [
+    require('../../assets/game/pines/frost-0.webp'),
+    require('../../assets/game/pines/frost-1.webp'),
+    require('../../assets/game/pines/frost-2.webp'),
+  ],
+  snow: [
+    require('../../assets/game/pines/snow-0.webp'),
+    require('../../assets/game/pines/snow-1.webp'),
+    require('../../assets/game/pines/snow-2.webp'),
+  ],
+};
 const STUMP_ART = require('../../assets/game/pine-stump.png') as ImageSourcePropType;
 
 /** Shows for a moment while the ground loads. */
@@ -46,6 +72,7 @@ export function pineHides(pine: ForestPine, x: number, y: number, worldW: number
 
 type PineProps = {
   pine: ForestPine;
+  season?: PineSeason;
   worldW: number;
   chopped: boolean;
   faded: boolean;
@@ -55,7 +82,7 @@ type PineProps = {
 };
 
 /** Memoised: the field re-renders many times a second, a pine almost never changes. */
-export const Pine = memo(function Pine({ pine, worldW, chopped, faded, tilt, aimed }: PineProps) {
+export const Pine = memo(function Pine({ pine, season = 'summer', worldW, chopped, faded, tilt, aimed }: PineProps) {
   const { w, h } = pineSize(pine, worldW);
   if (chopped) {
     const s = pine.main ? 40 : 28;
@@ -115,7 +142,7 @@ export const Pine = memo(function Pine({ pine, worldW, chopped, faded, tilt, aim
         />
       ) : null}
       <Image
-        source={PINE_ART[pine.look]}
+        source={PINE_ART[season][pine.look]}
         style={{ width: w, height: h, transform: [{ scaleX: pine.flip ? -1 : 1 }, { rotate: `${tilt}deg` }] }}
         resizeMode="contain"
       />
@@ -126,7 +153,7 @@ export const Pine = memo(function Pine({ pine, worldW, chopped, faded, tilt, aim
 export const FALL_MS = 520;
 
 /** The one tree just chopped, tipping over away from the hero. Its stump is already drawn by `Pine`. */
-export function FallingPine({ pine, worldW, away }: { pine: ForestPine; worldW: number; away: 1 | -1 }) {
+export function FallingPine({ pine, season = 'summer', worldW, away }: { pine: ForestPine; season?: PineSeason; worldW: number; away: 1 | -1 }) {
   const { w, h } = pineSize(pine, worldW);
   const [fall] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -155,7 +182,7 @@ export function FallingPine({ pine, worldW, away }: { pine: ForestPine; worldW: 
       }}
     >
       <Image
-        source={PINE_ART[pine.look]}
+        source={PINE_ART[season][pine.look]}
         style={{ width: w, height: h, transform: [{ scaleX: pine.flip ? -1 : 1 }] }}
         resizeMode="contain"
       />

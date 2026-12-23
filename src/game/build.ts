@@ -1,11 +1,13 @@
 import { HUT_FROM, LEVELS } from '../data/campaign';
 import { BUILDINGS } from '../data/catalog';
-import type { BuildingId, Fund, Resources } from '../data/types';
+import type { BuildingId, Fund, Resources, TownBuildingId } from '../data/types';
 import { collectYield, scaleCost } from './economy';
 import { TOWER_MAX_RANK, keepCanGrow, towerCanGrow, towerRanks, type KeepSnap } from './keep';
-import { FORT_NAMES, TOWER_COST } from './world';
+import { pace, withBonus, woodHeals } from './perks';
+import { inRing, townOf } from './town';
+import { FORT_NAMES, PLOTS, TOWER_COST } from './world';
 
-export type BuildSite = 'castle' | 'farm' | 'hut' | 'workshop' | 'mill' | `tower-${number}`;
+export type BuildSite = 'castle' | 'farm' | 'hut' | 'workshop' | 'mill' | TownBuildingId | `tower-${number}`;
 
 export type BuildSnap = KeepSnap & {
   resources: Resources;
@@ -37,7 +39,22 @@ export type BuildPlan = {
 };
 
 export const TOWER_SITES: BuildSite[] = ['tower-0', 'tower-1', 'tower-2', 'tower-3'];
-export const CAMP_SITES: BuildSite[] = ['castle', 'farm', 'hut', 'workshop', 'mill'];
+const FIRST_SITES: BuildSite[] = ['castle', 'farm', 'hut', 'workshop', 'mill'];
+/** In the order the maps bring them. */
+export const TOWN_SITES: TownBuildingId[] = ['bakery', 'cottage', 'mason', 'stable', 'fountain', 'archery', 'inn'];
+export const CAMP_SITES: BuildSite[] = [...FIRST_SITES, ...TOWN_SITES];
+
+/** The building that opens on this map, if it brings one. */
+export function newOnMap(n: number) {
+  return BUILDINGS.find((b) => b.fromMap === n);
+}
+
+/** Whether a plot is marked out on this map: it has room inside the walls, and opens now or on the next map. */
+export function onMap(site: BuildSite, n: number): boolean {
+  if (!TOWN_SITES.includes(site as TownBuildingId)) return true;
+  const from = BUILDINGS.find((b) => b.id === site)?.fromMap ?? 1;
+  return n + 1 >= from && inRing(townOf(n).ring, PLOTS[site as TownBuildingId]);
+}
 
 export function isBuildSite(target: string): target is BuildSite {
   return CAMP_SITES.includes(target as BuildSite) || TOWER_SITES.includes(target as BuildSite);
@@ -75,11 +92,20 @@ function gainText(state: BuildSnap, site: BuildSite, level: number): string {
     if (opens) return `Opens the ${opens.name}, and towers can grow to ${FORT_NAMES[level + 1]}.`;
     return level + 1 <= TOWER_MAX_RANK ? `Towers can grow to ${FORT_NAMES[level + 1]}.` : 'Your hut becomes a grand castle.';
   }
+  const levels = state.buildingLevels;
+  const grown = { ...levels, [site]: level + 1 };
   if (site === 'workshop') return 'Everything you build costs a bit less.';
-  const now = collectYield(state.buildingLevels);
-  const then = collectYield({ ...state.buildingLevels, [site]: level + 1 });
+  if (site === 'mason') return `Each piece of wood mends ${woodHeals(grown)} health instead of ${woodHeals(levels)}.`;
+  if (site === 'stable') return `Your heroes walk ${Math.round((pace(grown) - 1) * 100)}% faster.`;
+  if (site === 'fountain') return `Everyone earns ${withBonus(100, grown) - 100}% more XP.`;
+  if (site === 'archery') return level ? 'The towers shoot farther still.' : 'All your towers shoot farther.';
+  const now = collectYield(levels);
+  const then = collectYield(grown);
   if (site === 'farm' && level === 0) return `Tap the farm to collect ${then.food} food and ${then.wood} wood.`;
-  const more = site === 'hut' ? `${then.wood - now.wood} more wood` : `${then.food - now.food} more food`;
+  const more = (['food', 'wood', 'coins'] as const)
+    .filter((kind) => then[kind] > now[kind])
+    .map((kind) => `${then[kind] - now[kind]} more ${kind === 'coins' && then.coins - now.coins === 1 ? 'coin' : kind}`)
+    .join(' and ');
   return `${more} each time you collect from the farm.`;
 }
 

@@ -30,14 +30,18 @@ export interface SpotDef extends Point {
   quest?: QuestId;
 }
 
+export type Season = 'gold' | 'autumn' | 'frost' | 'snow';
+
 export interface MapDef {
   mine: Point;
   /** A cleared path through the pines, from the camp outwards. */
   trail: Point[];
   spot?: SpotDef;
+  /** The ground and the pines. The valley gets colder from map to map. */
+  season?: Season;
   /** Mirrors the painted ground, so neighbouring maps don't look the same. */
   flip?: boolean;
-  /** Laid over the whole field. The valley gets colder from map to map. */
+  /** Laid over the whole field. */
   tint?: string;
   /** Snowflakes in the air. */
   snow?: number;
@@ -109,8 +113,8 @@ export const LEVELS: LevelDef[] = [
     map: {
       mine: { x: 14, y: 52 },
       trail: [{ x: 50, y: 34 }, { x: 53, y: 26 }, { x: 47, y: 17 }, { x: 52, y: 8 }, { x: 50, y: 0 }],
+      season: 'gold',
       flip: true,
-      tint: 'rgba(255, 196, 92, 0.10)',
     },
   },
   {
@@ -125,7 +129,9 @@ export const LEVELS: LevelDef[] = [
     winSpot: true,
     map: {
       mine: { x: 20, y: 18 },
-      trail: [{ x: 66, y: 50 }, { x: 74, y: 53 }, { x: 80, y: 51 }, { x: 87, y: 52 }],
+      trail: [{ x: 73, y: 47.5 }, { x: 77, y: 50.5 }, { x: 81, y: 51 }, { x: 87, y: 52 }],
+      season: 'gold',
+      tint: 'rgba(255, 140, 60, 0.12)',
       spot: {
         id: 'patch',
         name: 'Vegetable patch',
@@ -159,6 +165,7 @@ export const LEVELS: LevelDef[] = [
     map: {
       mine: { x: 84, y: 82 },
       trail: [{ x: 50, y: 66 }, { x: 47, y: 74 }, { x: 53, y: 83 }, { x: 49, y: 92 }, { x: 50, y: 100 }],
+      season: 'autumn',
       flip: true,
     },
   },
@@ -173,8 +180,9 @@ export const LEVELS: LevelDef[] = [
     winBuildings: { workshop: 1 },
     map: {
       mine: { x: 84, y: 16 },
-      trail: [{ x: 34, y: 50 }, { x: 26, y: 47 }, { x: 17, y: 52 }, { x: 8, y: 49 }, { x: 0, y: 50 }],
-      tint: 'rgba(255, 170, 96, 0.10)',
+      trail: [{ x: 28, y: 50.5 }, { x: 24, y: 48 }, { x: 17, y: 52 }, { x: 8, y: 49 }, { x: 0, y: 50 }],
+      season: 'autumn',
+      tint: 'rgba(255, 150, 80, 0.12)',
     },
   },
   {
@@ -189,6 +197,7 @@ export const LEVELS: LevelDef[] = [
     map: {
       mine: { x: 86, y: 40 },
       trail: [{ x: 34, y: 66 }, { x: 28, y: 71 }, { x: 25, y: 79 }],
+      season: 'autumn',
       flip: true,
       spot: {
         id: 'kitten',
@@ -221,8 +230,9 @@ export const LEVELS: LevelDef[] = [
     winMine: true,
     map: {
       mine: { x: 85, y: 80 },
-      trail: [{ x: 66, y: 60 }, { x: 72, y: 66 }],
-      tint: 'rgba(150, 120, 220, 0.10)',
+      trail: [{ x: 68, y: 65 }, { x: 72, y: 70 }, { x: 77, y: 74 }],
+      season: 'frost',
+      tint: 'rgba(150, 120, 220, 0.12)',
     },
   },
   {
@@ -236,9 +246,9 @@ export const LEVELS: LevelDef[] = [
     winSpot: true,
     map: {
       mine: { x: 17, y: 82 },
-      trail: [{ x: 60, y: 33 }, { x: 67, y: 28 }, { x: 74, y: 25 }],
+      trail: [{ x: 72.5, y: 27.5 }, { x: 76, y: 25.5 }, { x: 80, y: 24.5 }],
+      season: 'frost',
       flip: true,
-      tint: 'rgba(150, 190, 225, 0.12)',
       spot: {
         id: 'far-tower',
         name: 'Watch tower',
@@ -272,9 +282,9 @@ export const LEVELS: LevelDef[] = [
     winBuildings: { castle: 3 },
     map: {
       mine: { x: 50, y: 86 },
-      trail: [{ x: 50, y: 34 }, { x: 46, y: 25 }, { x: 52, y: 15 }, { x: 49, y: 0 }],
-      tint: 'rgba(160, 200, 235, 0.16)',
-      snow: 10,
+      trail: [{ x: 50, y: 24 }, { x: 47, y: 18 }, { x: 52, y: 10 }, { x: 49, y: 0 }],
+      season: 'snow',
+      snow: 12,
     },
   },
   {
@@ -291,9 +301,10 @@ export const LEVELS: LevelDef[] = [
     map: {
       mine: { x: 16, y: 20 },
       trail: [{ x: 50, y: 66 }, { x: 48, y: 74 }, { x: 51, y: 82 }, { x: 50, y: 91 }, { x: 50, y: 100 }],
+      season: 'snow',
+      tint: 'rgba(120, 150, 210, 0.16)',
       flip: true,
-      tint: 'rgba(170, 208, 240, 0.20)',
-      snow: 16,
+      snow: 26,
       spot: {
         id: 'bumble',
         name: 'Bumble the ogre',

@@ -30,6 +30,41 @@ const STAGES: Partial<Record<BuildingId, ImageSourcePropType[]>> = {
     require('../../assets/game/mill-2.png'),
     require('../../assets/game/mill-3.png'),
   ],
+  bakery: [
+    require('../../assets/game/town/bakery.webp'),
+    require('../../assets/game/town/bakery-2.webp'),
+    require('../../assets/game/town/bakery-3.webp'),
+  ],
+  cottage: [
+    require('../../assets/game/town/cottage.webp'),
+    require('../../assets/game/town/cottage-2.webp'),
+    require('../../assets/game/town/cottage-3.webp'),
+  ],
+  mason: [
+    require('../../assets/game/town/mason.webp'),
+    require('../../assets/game/town/mason-2.webp'),
+    require('../../assets/game/town/mason-3.webp'),
+  ],
+  stable: [
+    require('../../assets/game/town/stable.webp'),
+    require('../../assets/game/town/stable-2.webp'),
+    require('../../assets/game/town/stable-3.webp'),
+  ],
+  fountain: [
+    require('../../assets/game/town/fountain.webp'),
+    require('../../assets/game/town/fountain-2.webp'),
+    require('../../assets/game/town/fountain-3.webp'),
+  ],
+  archery: [
+    require('../../assets/game/town/archery.webp'),
+    require('../../assets/game/town/archery-2.webp'),
+    require('../../assets/game/town/archery-3.webp'),
+  ],
+  inn: [
+    require('../../assets/game/town/inn.webp'),
+    require('../../assets/game/town/inn-2.webp'),
+    require('../../assets/game/town/inn-3.webp'),
+  ],
 };
 
 const TOWERS: ImageSourcePropType[] = [

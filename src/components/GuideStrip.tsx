@@ -11,7 +11,7 @@ import { GoalLine } from './GoalLine';
 /** The height of the strip while it is rolled up, with its gap above. */
 export const STRIP_PX = 44;
 
-type Quest = { title: string; art: ImageSourcePropType; cost: CostLine[] };
+type Quest = { title: string; art?: ImageSourcePropType; cost: CostLine[] };
 type Props = { plan: BuildPlan | null; quest?: Quest; hint: string; onPlan: () => void };
 
 /**

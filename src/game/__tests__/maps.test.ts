@@ -1,6 +1,7 @@
 import { LEVELS } from '../../data/campaign';
 import { forestOf, inCampClearing } from '../forest';
 import { onSpotPad } from '../spots';
+import { townOf } from '../town';
 import { CHOP_REACH, distPct, mineIsOpen } from '../world';
 
 describe.each(LEVELS.map((l) => [l.n, l] as const))('the woods of map %i', (n, level) => {
@@ -10,7 +11,7 @@ describe.each(LEVELS.map((l) => [l.n, l] as const))('the woods of map %i', (n, l
   it('are full of pines, all different, and out of the camp', () => {
     expect(woods.pines.length).toBeGreaterThan(350);
     expect(woods.byId.size).toBe(woods.pines.length);
-    if (n > 1) expect(woods.pines.filter((p) => inCampClearing(p.x, p.y))).toEqual([]);
+    if (n > 1) expect(woods.pines.filter((p) => inCampClearing(p.x, p.y, townOf(n).ring))).toEqual([]);
   });
 
   it('hide the gold under trees that are really there', () => {

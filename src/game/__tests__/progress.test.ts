@@ -19,6 +19,13 @@ const buildings = (over: Partial<Record<BuildingId, number>> = {}): Record<Build
   workshop: 0,
   lookout: 0,
   mill: 0,
+  bakery: 0,
+  cottage: 0,
+  mason: 0,
+  stable: 0,
+  fountain: 0,
+  archery: 0,
+  inn: 0,
   ...over,
 });
 

@@ -11,6 +11,7 @@ import { Toast } from '../../src/components/Toast';
 import { TopBar } from '../../src/components/TopBar';
 import { QUESTS } from '../../src/data/catalog';
 import { XP, partyPower } from '../../src/game/heroes';
+import { withBonus } from '../../src/game/perks';
 import { mapReached } from '../../src/game/progress';
 import { questBlock, questCost } from '../../src/game/quests';
 import type { QuestId } from '../../src/data/types';
@@ -61,7 +62,7 @@ export default function QuestsScreen() {
           const rewardBits = [`${q.rewardStars} stars`];
           if (q.rewardFood) rewardBits.push(`${q.rewardFood} food`);
           if (q.rewardWood) rewardBits.push(`${q.rewardWood} wood`);
-          rewardBits.push(`${XP.quest} XP`);
+          rewardBits.push(`${withBonus(XP.quest, snap.buildingLevels)} XP`);
           return (
             <Bubble key={q.id} style={done ? styles.doneCard : undefined}>
               <View style={styles.head}>

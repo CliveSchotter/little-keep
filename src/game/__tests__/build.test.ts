@@ -1,3 +1,4 @@
+import { NOTHING_BUILT } from '../../data/catalog';
 import type { BuildingId } from '../../data/types';
 import { buildPlan, findText, nextBuild, shortText, type BuildSnap } from '../build';
 
@@ -5,12 +6,13 @@ type Over = Partial<Omit<BuildSnap, 'buildingLevels'>> & { levels?: Partial<Reco
 
 function snap({ levels, ...over }: Over = {}): BuildSnap {
   return {
-    buildingLevels: { castle: 1, wall: 0, farm: 0, hut: 0, workshop: 0, lookout: 0, mill: 0, ...levels },
+    buildingLevels: { ...NOTHING_BUILT, castle: 1, ...levels },
     towerLevels: [0, 0, 0, 0],
     resources: { food: 0, wood: 0, stars: 0, coins: 0 },
     carryingWood: 0,
     carryingCoins: 0,
     buildingFund: {},
+    levelsSeen: 0,
     ...over,
   };
 }

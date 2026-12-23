@@ -4,7 +4,8 @@
 
 Each building is modelled from a small kit of parts (logs, shingles, stones), inked with
 a dark outline, and rendered on a transparent background. No names renders all of them.
-The story's pictures are kept as WebP in assets/game/story, so render those elsewhere and convert them.
+The story's pictures are kept as WebP in assets/game/story, and those of the buildings that come
+with later maps in assets/game/town, so render those elsewhere and convert them.
 """
 import math
 import random
@@ -842,6 +843,302 @@ def hall():
     R.round_window(0.5, 1.42, 0.15)
 
 
+def loaf(x, y, z, s=1.0, turn=0.0):
+    o = ball("log", 0, 0, 0, 1, line=INK * 5)
+    o.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Diagonal((0.2 * s, 0.1 * s, 0.1 * s, 1))
+
+
+def bakery(n):
+    """Whitewashed, with a round brick oven that is always lit and bread on a table outside."""
+    ground([1.45, 1.45, 1.55][n - 1])
+    w, h = (1.35, 0.95) if n == 1 else (1.55, 1.1)
+    if n == 1:
+        planks(w, 1.2, h, m="pale", x=-0.35, y=0.35)
+    else:
+        stones(w, 1.2, 0.35, x=-0.35, y=0.35)
+        planks(w, 1.2, h - 0.35, 0.35, "plaster", x=-0.35, y=0.35, step=9)
+    gable(w, 1.2, h, 0.7, "thatch" if n == 1 else "brick", 0.17, "plaster" if n > 1 else "pale", -0.35, 0.35)
+    F, R = Face("F", -0.29), Face("R", -0.35 + w / 2 + 0.03)
+    F.door(-0.72, 0, 0.36, 0.7)
+    F.window(-0.1, 0.36, 0.42, 0.32)
+    R.round_window(0.35, h + 0.18, 0.12)
+    chimney(-0.7, 0.75, h + 0.2, 0.75, 0.3, m="brick")
+    # The oven, with its mouth to the viewer.
+    ox, oy = 0.85, 0.05
+    ou, ov = (ox + oy) * math.sqrt(0.5), (ox - oy) * math.sqrt(0.5)
+    round_stones(0.42, 0.34, x=ox, y=oy, m="brick", n=12, rowh=0.17)
+    ball("brick", ox, oy, 0.36, 0.42, 0.95)
+    blob("black", ou, ov + 0.36, 0.48, 0.17, 0.08, 0.16, 0)
+    blob("fire", ou, ov + 0.42, 0.42, 0.11, 0.05, 0.08, 0)
+    # Bread on a table.
+    box("beam", -0.25, -0.95, 0.3, 1.1, 0.42, 0.07)
+    for sx in (-0.72, 0.22):
+        box("beam", sx, -0.95, 0, 0.09, 0.3, 0.3)
+    for i, x in enumerate((-0.6, -0.25, 0.1)):
+        loaf(x, -1.0, 0.45, 1.0, 0.7)
+        if n > 1:
+            loaf(x + 0.02, -0.82, 0.55, 0.9, 0.5)
+    sack(0.75, -0.75, s=1.05)
+    if n > 1:
+        sack(1.05, -0.62, s=0.95)
+        for i in range(7):
+            F.box("red" if i % 2 else "white", -0.1 + (i - 3) * 0.1, 0.78, 0.1, 0.1, 0.24, 0.05, line=0.006)
+    if n == 3:
+        flag(-0.35 + w / 2 + 0.1, 0.35, h + 0.8, 0.55, "orange")
+        # A pretzel ring on a post.
+        box("beam", -1.2, -0.55, 0, 0.09, 0.09, 1.15)
+        for a in range(10):
+            t = a / 10 * math.tau
+            blob("orange", (-1.2 - 0.55) * math.sqrt(0.5) + 0.17 * math.cos(t), (-1.2 + 0.55) * math.sqrt(0.5) + 0.08, 1.28 + 0.17 * math.sin(t), 0.07, 0.06, 0.07)
+
+
+def cottage(x, y, s, wall, roof, smoke=True):
+    planks(0.95 * s, 0.85 * s, 0.62 * s, m=wall, x=x, y=y, step=9)
+    gable(0.95 * s, 0.85 * s, 0.62 * s, 0.52 * s, roof, 0.13, wall, x, y, 4, 0.17)
+    Face("F", y - 0.425 * s - 0.03).door(x - 0.2 * s, 0, 0.26 * s, 0.46 * s)
+    Face("F", y - 0.425 * s - 0.03).window(x + 0.2 * s, 0.24 * s, 0.17 * s, 0.17 * s)
+    Face("R", x + 0.475 * s + 0.03).window(y, 0.24 * s, 0.2 * s, 0.2 * s)
+    chimney(x - 0.22 * s, y + 0.12 * s, 0.85 * s, 0.42 * s, 0.18, smoke)
+
+
+def cottages(n):
+    """Small homes round a yard: one, then two, then three."""
+    ground([1.35, 1.5, 1.6][n - 1])
+    if n == 1:
+        cottage(-0.1, 0.25, 1.45, "plaster", "thatch")
+        crop_rows(-0.9, 0.3, -1.05, -0.7, ["leaf"])
+    else:
+        cottage(-0.62, 0.7, 1.2, "plaster", "red")
+        cottage(0.72, 0.35, 1.1, "white", "roofblue", n == 2)
+        if n == 3:
+            cottage(-0.72, -0.72, 1.0, "pale", "leaf", False)
+    lx = 0.75 if n == 1 else 0.35
+    # Washing on a line, so it reads as somewhere people live.
+    for x in (lx - 0.3, lx + 0.72):
+        box("beam", x, -0.95, 0, 0.07, 0.07, 0.72)
+    cyl("rope", lx + 0.21, -0.95, 0.68, 0.015, 1.0, rot=XROT, seg=6, bevel=0, line=0.006)
+    for i, m in enumerate(("red", "white", "blue")):
+        box(m, lx - 0.08 + i * 0.3, -0.95, 0.36, 0.22, 0.03, 0.32, bevel=0.01)
+    if n > 1:
+        for i in range(6):
+            tuft(-0.1 + rng.uniform(-0.2, 0.2), -0.2 + rng.uniform(-0.2, 0.2))
+        for x, y, m in ((-0.12, -0.1, "red"), (0.05, -0.25, "gold"), (-0.2, -0.3, "white")):
+            ball(m, x, y, 0.17, 0.05, line=0.008)
+    barrel(1.1 if n == 1 else 1.3, 0.0 if n == 1 else -0.35, s=1.1)
+
+
+def mason(n):
+    """The stonecutter's yard: blocks of stone, a hoist, and a shelter that grows."""
+    ground([1.45, 1.5, 1.55][n - 1])
+    if n == 1:
+        lean_to(1.35, 0.9, 0.9, "blue", -0.35, 0.5)
+    else:
+        stones(1.35, 1.0, 0.95, x=-0.4, y=0.55)
+        gable(1.35, 1.0, 0.95, 0.6, "blue", 0.16, "stone", -0.4, 0.55, 5)
+        Face("F", 0.02).door(-0.7, 0, 0.36, 0.68, trim="stonedark")
+        Face("F", 0.02).window(-0.1, 0.4, 0.28, 0.28, "stonedark")
+    for x, z in ((0.65, 0), (1.05, 0), (0.85, 0.3)):
+        box("stone", x, -0.25, z, 0.38, 0.42, 0.29)
+    # A half-cut block with a mallet and chisel on it.
+    box("stone", -0.45, -0.75, 0, 0.75, 0.55, 0.42, bevel=0.04)
+    box("stonedark", -0.45, -0.75, 0.42, 0.5, 0.32, 0.03, line=0)
+    cyl("beam", -0.3, -0.75, 0.56, 0.03, 0.42, rot=(0, 1.2, 0.4), seg=8)
+    cyl("pale", -0.5, -0.85, 0.52, 0.09, 0.2, rot=(1.3, 0, 0.4), seg=12)
+    for x, y, r in ((0.2, -1.05, 0.08), (0.35, -0.9, 0.06), (0.05, -0.95, 0.05), (-1.05, -0.5, 0.09)):
+        ball("stone", x, y, 0.04, r, 0.7)
+    # The hoist.
+    hx, hy, hh = 1.0, 0.75, 1.5 if n < 3 else 1.9
+    box("beam", hx, hy, 0, 0.13, 0.13, hh)
+    box("beam", hx - 0.12, hy - 0.4, hh - 0.08, 0.1, 1.1, 0.1)
+    cyl("rope", hx - 0.12, hy - 0.85, hh - 0.55, 0.018, 0.5, seg=6, bevel=0, line=0.006)
+    box("stone", hx - 0.12, hy - 0.85, hh - 0.85, 0.3, 0.3, 0.26)
+    if n > 1:
+        for x, y, z in ((-1.1, -0.95, 0), (0.55, -0.95, 0), (0.92, -0.95, 0), (0.73, -0.95, 0.27)):
+            box("brick" if n == 3 else "stone", x, y, z, 0.34, 0.34, 0.25)
+    if n == 3:
+        flag(-0.4, 0.55, 1.6, 0.55, "gold")
+        gear(hx - 0.12, hy - 0.05, hh + 0.08, 0.16, "iron", XROT, 0.06)
+
+
+def hay(x, y, z=0.0, m="wheat"):
+    box(m, x, y, z, 0.42, 0.3, 0.26, bevel=0.05)
+    for k in (-0.1, 0.1):
+        box("orange", x + k, y, z - 0.005, 0.03, 0.32, 0.275, line=0)
+
+
+def horse(u, v, m, mane, s=1.0):
+    blob(m, u, v, 0.5 * s, 0.34 * s, 0.19 * s, 0.2 * s)
+    for du, dv in ((-0.2, 0.08), (0.2, 0.08), (-0.2, -0.1), (0.2, -0.1)):
+        x, y = at(u + du * s, v + dv * s)
+        cyl(m, x, y, 0, 0.055 * s, 0.4 * s, 0.07 * s, seg=10)
+        cyl("dark", x, y, 0, 0.06 * s, 0.07 * s, seg=10, line=0)
+    blob(m, u - 0.34 * s, v, 0.72 * s, 0.12 * s, 0.11 * s, 0.24 * s, turn=-0.5)
+    blob(m, u - 0.52 * s, v + 0.03, 0.88 * s, 0.17 * s, 0.1 * s, 0.1 * s, turn=-0.3)
+    for k in range(4):
+        blob(mane, u - (0.42 - k * 0.07) * s, v, (0.98 - k * 0.09) * s, 0.06 * s, 0.05 * s, 0.09 * s)
+    horn(m, u - 0.43 * s, v + 0.05, 0.95 * s, 0.04 * s, 0.13 * s, -0.1)
+    blob(mane, u + 0.38 * s, v, 0.46 * s, 0.06 * s, 0.06 * s, 0.2 * s, turn=-0.3)
+    blob("black", u - 0.54 * s, v + 0.12 * s, 0.92 * s, 0.022 * s, 0.02 * s, 0.028 * s, 0)
+
+
+def stable(n):
+    """Open stalls with hay, and one more pony at every step."""
+    ground([1.45, 1.5, 1.6][n - 1])
+    if n < 3:
+        lean_to(1.5 if n == 1 else 1.9, 0.95, 1.05, "thatch" if n == 1 else "red", -0.1, 0.55)
+    else:
+        planks(2.0, 1.0, 1.1, m="plank", x=-0.05, y=0.6, trim="white")
+        gable(2.0, 1.0, 1.1, 0.7, "red", 0.16, "plank", -0.05, 0.6, 5, ridge="white")
+        F = Face("F", 0.06)
+        for u in (-0.65, -0.02, 0.6):
+            F.box("white", u, 0, 0.5, 0.82, 0.03)
+            F.box("black", u, 0.4, 0.4, 0.36, 0.02, 0.03, line=0)
+            F.box("door", u, 0.02, 0.42, 0.38, 0.04, 0.03)
+        flag(-0.05, 0.6, 1.85, 0.5, "blue")
+    hay(-0.9, -0.75)
+    hay(-0.9, -0.42)
+    hay(-0.9, -0.6, 0.26)
+    # A water trough.
+    box("beam", 1.0, -0.2, 0, 0.3, 0.75, 0.24)
+    box("blue", 1.0, -0.2, 0.2, 0.2, 0.63, 0.045, line=0)
+    horse(0.05, 0.95, "log", "dark", 1.15)
+    if n > 1:
+        horse(0.95, 0.62, "white", "wheat", 1.05)
+    fence(-1.25, -1.3, 1.1, -1.3, 6)
+
+
+def fountain(n):
+    """Blink's fairy light, floating over a stone basin."""
+    ground([1.2, 1.3, 1.45][n - 1], m="grass")
+    r = [0.72, 0.85, 1.0][n - 1]
+    round_stones(r, 0.32, m="cement" if n == 3 else "stone", rowh=0.16, n=18)
+    cyl("stonedark" if n < 3 else "gold", 0, 0, 0.32, r + 0.07, 0.07, seg=32)
+    cyl("blue", 0, 0, 0.36, r - 0.08, 0.05, seg=32, line=0)
+    cyl("cement", 0, 0, 0.3, 0.16, 0.7 if n < 3 else 0.6, 0.11, seg=16)
+    z = 1.0
+    if n > 1:
+        cyl("cement", 0, 0, 0.88, 0.18, 0.12, 0.42, seg=24)
+        cyl("blue", 0, 0, 0.99, 0.36, 0.03, seg=24, line=0)
+        for i in range(8):
+            a = i / 8 * math.tau
+            cyl("steel", 0.42 * math.cos(a), 0.42 * math.sin(a), 0.4, 0.022, 0.55, seg=6, bevel=0, line=0)
+        z = 1.12
+    if n == 3:
+        cyl("gold", 0, 0, 0.98, 0.08, 0.42, 0.06, seg=12)
+        z = 1.5
+    k = [0.24, 0.27, 0.32][n - 1]
+    pts = [((k if i % 2 == 0 else k * 0.48) * math.sin(i * math.pi / 5), (k if i % 2 == 0 else k * 0.48) * math.cos(i * math.pi / 5)) for i in range(10)]
+    star = prism("glass", pts, 0.12, (0, 0, 0), bevel=0.03)
+    star.matrix_world = Matrix.Translation((0, 0, z + k)) @ Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Translation((0, -0.06, 0))
+    for i in range(4 + n * 3):
+        a = i * 2.4
+        ball("glass", 0.62 * math.cos(a) * r, 0.62 * math.sin(a) * r, 0.6 + (i * 0.37) % 0.9, 0.035, line=0)
+    for i in range(6 + n * 2):
+        a = -2.7 + i * 0.36
+        x, y = math.cos(a) * (r + 0.24), math.sin(a) * (r + 0.24)
+        tuft(x, y)
+        ball(("purple", "pink", "white")[i % 3], x, y - 0.03, 0.16, 0.055, line=0.01)
+    if n > 1:
+        # Glowing mushrooms.
+        for u, v, q in ((-1.05, 0.35, 1.0), (1.08, 0.3, 0.85)) if n == 2 else ((-1.2, 0.4, 1.2), (1.22, 0.35, 1.05), (-1.0, 0.75, 0.75)):
+            x, y = at(u, v)
+            cyl("furpale", x, y, 0, 0.06 * q, 0.26 * q, seg=10)
+            blob("purple", u, v, 0.3 * q, 0.19 * q, 0.19 * q, 0.13 * q)
+            for d in (-0.08, 0.06):
+                blob("glass", u + d * q, v + 0.15 * q, 0.34 * q, 0.03 * q, 0.03 * q, 0.03 * q, 0)
+
+
+def target(x, y, s=1.0):
+    """A straw target on legs, turned to the viewer."""
+    k = Matrix.Translation((x, y, 0.62 * s)) @ Matrix.Rotation(math.pi / 4, 4, "Z") @ Matrix.Rotation(math.pi / 2 - 0.12, 4, "X")
+    for m, r, d in (("wheat", 0.42, 0.14), ("white", 0.36, 0.17), ("red", 0.27, 0.19), ("white", 0.18, 0.21), ("red", 0.09, 0.23)):
+        o = cyl(m, 0, 0, 0, r * s, d * s, seg=28, line=INK if r > 0.4 else 0.004)
+        o.matrix_world = k
+    for u in (-0.26, 0.26):
+        dx, dy = at(u * s, -0.05)
+        cyl("beam", x + dx, y + dy, 0, 0.04 * s, 0.72 * s, seg=8)
+    o = cyl("pale", 0, 0, 0, 0.018, 0.4 * s, seg=6, bevel=0, line=0.008)
+    o.matrix_world = k @ Matrix.Translation((0.06 * s, 0.05 * s, 0.24 * s))
+    o = cyl("red", 0, 0, 0, 0.05 * s, 0.1 * s, 0.03 * s, seg=4, bevel=0, line=0.006)
+    o.matrix_world = k @ Matrix.Translation((0.06 * s, 0.05 * s, 0.42 * s))
+
+
+def archery(n):
+    """Straw targets, a rack of bows, and a roof for the archers later on."""
+    ground([1.45, 1.5, 1.6][n - 1])
+    if n == 1:
+        lean_to(1.1, 0.75, 0.95, "leaf", -0.45, 0.7)
+    else:
+        planks(1.5, 0.9, 1.0, x=-0.3, y=0.7, m="plank" if n == 2 else "pale")
+        gable(1.5, 0.9, 1.0, 0.6, "leaf", 0.16, "plank" if n == 2 else "pale", -0.3, 0.7, 5)
+        F = Face("F", 0.22)
+        F.box("black", -0.62, 0.02, 0.4, 0.66, 0.02, 0.02, line=0)
+        F.window(0.05, 0.4, 0.34, 0.28)
+    if n == 3:
+        stones(0.62, 0.62, 1.55, x=0.95, y=0.75, rowh=0.2, brick=0.26)
+        battlement(0.62, 0.62, 1.55, x=0.95, y=0.75, s=0.15)
+        Face("F", 0.42).window(0.95, 0.95, 0.14, 0.28, "stonedark")
+        flag(0.95, 0.75, 1.75, 0.7, "leaf", 1.1)
+    target(-0.35, -0.7, 1.15)
+    if n > 1:
+        target(0.75, -0.45, 1.0)
+    # Arrows in a barrel.
+    barrel(1.1, -1.0 if n > 1 else -0.35, s=1.0)
+    bx, by = 1.1, -1.0 if n > 1 else -0.35
+    for i in range(6):
+        a = i / 6 * math.tau
+        cyl("pale", bx + 0.07 * math.cos(a), by + 0.07 * math.sin(a), 0.25, 0.014, 0.42, seg=6, bevel=0, line=0.006)
+        cyl("red" if i % 2 else "white", bx + 0.07 * math.cos(a), by + 0.07 * math.sin(a), 0.6, 0.03, 0.11, 0.02, seg=6, bevel=0, line=0.006)
+
+
+def inn(n):
+    """A tall house for travellers, with a mug of cocoa on its sign and lamps in every window."""
+    ground([1.45, 1.5, 1.6][n - 1])
+    w, d = [1.35, 1.6, 1.8][n - 1], 1.2
+    x, y = -0.2, 0.35
+    stones(w, d, 0.7, x=x, y=y)
+    F, R = Face("F", y - d / 2 - 0.04), Face("R", x + w / 2 + 0.04)
+    F.door(x - 0.3, 0, 0.38, 0.64, trim="stonedark")
+    F.window(x + 0.25, 0.26, 0.26, 0.26)
+    R.window(y, 0.26, 0.3, 0.26)
+    top = 0.7
+    if n > 1:
+        planks(w + 0.14, d + 0.14, 0.62, 0.7, "plaster", x=x, y=y, step=9)
+        Fu, Ru = Face("F", y - d / 2 - 0.1), Face("R", x + w / 2 + 0.1)
+        for u in ((-0.45, 0.0, 0.45) if n == 2 else (-0.6, -0.2, 0.2, 0.6)):
+            Fu.window(x + u, 0.9, 0.2, 0.24)
+        for u in (-0.3, 0.3):
+            Ru.window(y + u, 0.9, 0.2, 0.24)
+        Fu.box("beam", x, 0.68, w + 0.2, 0.09, 0.07)
+        Ru.box("beam", y, 0.68, d + 0.2, 0.09, 0.07)
+        top = 1.32
+    gable(w + (0.14 if n > 1 else 0), d + (0.14 if n > 1 else 0), top, 0.78, "purple", 0.17, "plaster", x, y)
+    Face("R", x + w / 2 + (0.1 if n > 1 else 0.03)).round_window(y, top + 0.26, 0.13)
+    chimney(x - 0.35, y + 0.3, top + 0.3, 0.75, 0.28)
+    if n == 3:
+        chimney(x + 0.4, y + 0.3, top + 0.3, 0.6, 0.24, False)
+        flag(x + w / 2 + 0.15, y, top + 0.85, 0.5, "gold")
+    # The sign: a mug of something warm.
+    sx, sy = 0.95, -0.85
+    box("beam", sx, sy, 0, 0.1, 0.1, 1.2)
+    u, v = (sx + sy) * math.sqrt(0.5), (sx - sy) * math.sqrt(0.5)
+    facing("door", u, v + 0.09, 0.98, 0.56, 0.52, 0.06, line=INK)
+    facing("red", u - 0.04, v + 0.15, 0.95, 0.24, 0.27, 0.04, line=0.008)
+    facing("white", u - 0.04, v + 0.16, 1.1, 0.28, 0.1, 0.05, line=0.008)
+    facing("red", u + 0.13, v + 0.15, 0.96, 0.08, 0.14, 0.03, line=0.008)
+    # A table with a bench.
+    cyl("beam", -0.7, -0.95, 0, 0.07, 0.3, seg=10)
+    cyl("pale", -0.7, -0.95, 0.3, 0.33, 0.06, seg=20)
+    for dx, dy in ((0.1, 0.05), (-0.12, -0.08)):
+        cyl("red", -0.7 + dx, -0.95 + dy, 0.36, 0.05, 0.11, seg=10)
+        ball("white", -0.7 + dx, -0.95 + dy, 0.48, 0.055, 0.6, line=0.006)
+    for sx2, sy2 in ((-0.15, -1.1), (-1.15, -0.75)):
+        cyl("log", sx2, sy2, 0, 0.12, 0.2, seg=12)
+    barrel(0.95, -0.1, s=1.2)
+    if n > 1:
+        barrel(0.98, 0.3, s=1.1)
+
+
 def stakes(r, m="gold"):
     pts = [(-r, -r), (r, -r), (r, r), (-r, r)]
     for x, y in pts:
@@ -1115,6 +1412,9 @@ ALL = {
     "tower-stone": lambda: stone_tower("stone", "roofblue", "beam"),
     "tower-brick": lambda: stone_tower("brick", "stonedark", "beam"),
     "tower-cement": lambda: stone_tower("cement", "blue", "stonedark", True),
+    **{name + (f"-{n}" if n > 1 else ""): (lambda f=f, n=n: f(n)) for n in (1, 2, 3) for name, f in (
+        ("bakery", bakery), ("cottage", cottages), ("mason", mason), ("stable", stable),
+        ("fountain", fountain), ("archery", archery), ("inn", inn))},
     "hall": hall, "site": site, "tower-site": tower_site,
 }
 

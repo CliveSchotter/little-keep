@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import { LEVELS } from '../data/campaign';
-import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
+import { BUILDINGS, HEROES, NOTHING_BUILT, QUESTS } from '../data/catalog';
 import type { BuildingId, Fund, HeroId, QuestId, Resources } from '../data/types';
 import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
@@ -14,6 +14,7 @@ import { emptySpotFund, firstStage, spotCost, spotOf, type SpotFund } from '../g
 import { forestOf } from '../game/forest';
 import { canAfford, collectYield, gain, pay } from '../game/economy';
 import { questBlock } from '../game/quests';
+import { withBonus, woodHeals } from '../game/perks';
 import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { OLD_SAVE_MAP_XP, XP, joinXp, shareXp, type HeroXp, type LevelUpNews } from '../game/heroes';
 
@@ -162,7 +163,7 @@ const initial = (): Omit<
   playerName: '',
   started: false,
   resources: { food: 22, wood: 4, stars: 0, coins: 0 },
-  buildingLevels: { castle: 1, wall: 0, farm: 0, hut: 0, workshop: 0, lookout: 0, mill: 0 },
+  buildingLevels: { ...NOTHING_BUILT, castle: 1 },
   recruited: ['pip'],
   questsDone: [],
   lastMessage: null,
@@ -174,15 +175,7 @@ const initial = (): Omit<
   towerLevels: [0, 0, 0, 0],
   fortLevel: 0,
   towerCharge: [0, 0, 0, 0],
-  buildingHp: {
-    castle: maxBuildingHp('castle', 1),
-    wall: 0,
-    farm: 0,
-    hut: 0,
-    workshop: 0,
-    lookout: 0,
-    mill: 0,
-  },
+  buildingHp: { ...NOTHING_BUILT, castle: maxBuildingHp('castle', 1) },
   towerHp: [0, 0, 0, 0],
   wallHp: [0, 0, 0, 0],
   levelsSeen: 0,
@@ -195,7 +188,7 @@ const initial = (): Omit<
 
 /** Experience for the party, with the news of who levelled up. */
 function gainXp(state: KidsState, n: number, who?: HeroId): Pick<KidsState, 'heroXp' | 'levelUps'> {
-  const { heroXp, ups } = shareXp(state.recruited, state.heroXp, n, who);
+  const { heroXp, ups } = shareXp(state.recruited, state.heroXp, withBonus(n, state.buildingLevels), who);
   return { heroXp, levelUps: ups.length ? [...state.levelUps, ...ups] : state.levelUps };
 }
 
@@ -313,9 +306,11 @@ export const useKidsStore = create<KidsState>()(
           return { ok: false, message: `Wait ${secs}s for more supplies!` };
         }
 
-        const { food, wood } = collectYield(state.buildingLevels);
-        const resources = gain(state.resources, { food, wood });
-        const message = `Collected +${food} food and +${wood} wood!`;
+        const { food, wood, coins } = collectYield(state.buildingLevels);
+        const resources = gain(state.resources, { food, wood, coins });
+        const message = coins
+          ? `Collected +${food} food, +${wood} wood and +${coins} ${coins === 1 ? 'coin' : 'coins'}!`
+          : `Collected +${food} food and +${wood} wood!`;
         set({ resources, lastCollectAt: now, lastMessage: message });
         return { ok: true, message };
       },
@@ -357,7 +352,7 @@ export const useKidsStore = create<KidsState>()(
           food: quest.rewardFood ?? 0,
           wood: quest.rewardWood ?? 0,
         });
-        const message = `Quest complete! +${quest.rewardStars} stars ⭐ +${XP.quest} XP`;
+        const message = `Quest complete! +${quest.rewardStars} stars ⭐ +${withBonus(XP.quest, state.buildingLevels)} XP`;
         set({
           resources,
           carryingWood: state.carryingWood - pulled.takeCarryW,
@@ -541,11 +536,12 @@ export const useKidsStore = create<KidsState>()(
       repair: (target) => {
         const state = get();
         const parts = repairParts(state, target);
-        const need = repairWood(parts);
+        const heals = woodHeals(state.buildingLevels);
+        const need = repairWood(parts, heals);
         if (!need) return { ok: false, done: true, message: 'Nothing to repair here.' };
         const { takeW, takeCarryW, takeBankW } = pullLoot(state, need, 0);
         if (!takeW) return { ok: false, done: false, message: 'You need wood to repair this.' };
-        const hp = applyRepair(parts, takeW);
+        const hp = applyRepair(parts, takeW, heals);
         const left = need - takeW;
         const message = left ? `Patched with ${takeW} wood. ${left} more to finish.` : 'Good as new!';
         const tower = /^tower-(\d)$/.exec(target);
@@ -722,7 +718,7 @@ export const useKidsStore = create<KidsState>()(
           resources.coins += dumpC;
         }
         const hydrated = hydrateTowers(p.towerLevels, p.fortLevel);
-        const buildingLevels = { ...current.buildingLevels, mill: 0, ...p.buildingLevels };
+        const buildingLevels = { ...current.buildingLevels, ...p.buildingLevels };
         buildingLevels.wall = hydrated.fortLevel;
         // Saves from before the story maps have no spot. Their woods are the ones of map 1.
         const old = p.spotStage === undefined;
