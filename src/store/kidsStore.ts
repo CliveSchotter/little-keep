@@ -14,6 +14,7 @@ import { emptySpotFund, firstStage, spotCost, spotOf, type SpotFund } from '../g
 import { forestOf } from '../game/forest';
 import { canAfford, collectYield, gain, pay } from '../game/economy';
 import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
+import { OLD_SAVE_MAP_XP, XP, joinXp, partyPower, shareXp, type HeroXp, type LevelUpNews } from '../game/heroes';
 
 export type Payment = {
   ok: boolean;
@@ -61,6 +62,9 @@ export interface KidsState {
   /** How far the place this map is about has come, see `SpotDef`. */
   spotStage: number;
   spotFund: SpotFund;
+  heroXp: HeroXp;
+  /** Level ups still to be told, oldest first. */
+  levelUps: LevelUpNews[];
 
   startGame: (name: string) => void;
   collect: () => { ok: boolean; message: string };
@@ -87,6 +91,12 @@ export interface KidsState {
   /** Closes a story card. After a won map, the camp moves on to the next one. */
   seeLevels: () => void;
   countRaids: (n: number) => void;
+  /** Experience for the party: all of it for `who` and half for the rest, or all of it for everyone. */
+  earnXp: (n: number, who?: HeroId) => void;
+  /** The first level up has been told. */
+  nextLevelUp: () => void;
+  /** Gives everything still standing in the camp some health back. */
+  mendCamp: (n: number) => void;
   /** The place on this map is reached, cleared or brought home. */
   advanceSpot: () => void;
   /** Puts food, wood and coins into the square of the place on this map. */
@@ -135,6 +145,9 @@ const initial = (): Omit<
   | 'saveFoes'
   | 'seeLevels'
   | 'countRaids'
+  | 'earnXp'
+  | 'nextLevelUp'
+  | 'mendCamp'
   | 'advanceSpot'
   | 'paySpot'
   | 'markHordeWave'
@@ -169,8 +182,16 @@ const initial = (): Omit<
   wallHp: [0, 0, 0, 0],
   levelsSeen: 0,
   introSeen: false,
+  heroXp: { pip: 0 },
+  levelUps: [],
   ...freshMap(1),
 });
+
+/** Experience for the party, with the news of who levelled up. */
+function gainXp(state: KidsState, n: number, who?: HeroId): Pick<KidsState, 'heroXp' | 'levelUps'> {
+  const { heroXp, ups } = shareXp(state.recruited, state.heroXp, n, who);
+  return { heroXp, levelUps: ups.length ? [...state.levelUps, ...ups] : state.levelUps };
+}
 
 /** Marks a quest done and pays its reward, once. */
 function questReward(state: KidsState, id: QuestId | undefined): Partial<KidsState> {
@@ -179,6 +200,7 @@ function questReward(state: KidsState, id: QuestId | undefined): Partial<KidsSta
   return {
     questsDone: [...state.questsDone, quest.id],
     resources: gain(state.resources, { stars: quest.rewardStars, food: quest.rewardFood ?? 0, wood: quest.rewardWood ?? 0 }),
+    ...gainXp(state, XP.quest),
   };
 }
 
@@ -262,10 +284,6 @@ function fullWallHp(fortLevel: number): number[] {
   return [max, max, max, max];
 }
 
-function partyPower(recruited: HeroId[]): number {
-  return HEROES.filter((h) => recruited.includes(h.id)).reduce((sum, h) => sum + h.power, 0);
-}
-
 export const useKidsStore = create<KidsState>()(
   persist(
     (set, get) => ({
@@ -310,6 +328,7 @@ export const useKidsStore = create<KidsState>()(
         set({
           resources: pay(state.resources, hero.recruitCost),
           recruited: [...state.recruited, id],
+          heroXp: { ...state.heroXp, [id]: joinXp(state.recruited, state.heroXp) },
           lastMessage: `${hero.name} the ${hero.race.toLowerCase()} ${hero.role.toLowerCase()} joined your party!`,
         });
         return {
@@ -333,11 +352,11 @@ export const useKidsStore = create<KidsState>()(
         if (!canAfford(state.resources, quest.cost)) {
           return { ok: false, message: 'Pack more supplies first.' };
         }
-        const power = partyPower(state.recruited);
+        const power = partyPower(state.recruited, state.heroXp);
         if (power < quest.powerNeeded) {
           return {
             ok: false,
-            message: `Need ${quest.powerNeeded} power (you have ${power}). Recruit friends!`,
+            message: `Need ${quest.powerNeeded} power (you have ${power}). Recruit friends or level up!`,
           };
         }
         let resources = pay(state.resources, quest.cost);
@@ -346,10 +365,11 @@ export const useKidsStore = create<KidsState>()(
           food: quest.rewardFood ?? 0,
           wood: quest.rewardWood ?? 0,
         });
-        const message = `Quest complete! +${quest.rewardStars} stars ⭐`;
+        const message = `Quest complete! +${quest.rewardStars} stars ⭐ +${XP.quest} XP`;
         set({
           resources,
           questsDone: [...state.questsDone, id],
+          ...gainXp(state, XP.quest),
           lastMessage: message,
         });
         return { ok: true, message };
@@ -558,7 +578,7 @@ export const useKidsStore = create<KidsState>()(
         const won = levelsCleared(state);
         if (won <= state.levelsSeen) set({ introSeen: true });
         // The last map stays as it is, to play on in.
-        else set({ introSeen: true, levelsSeen: won, ...(campaignComplete({ levelsSeen: won }) ? {} : freshMap(won + 1)) });
+        else set({ introSeen: true, levelsSeen: won, ...gainXp(state, XP.map * (won - state.levelsSeen)), ...(campaignComplete({ levelsSeen: won }) ? {} : freshMap(won + 1)) });
       },
 
       countRaids: (n) => {
@@ -567,6 +587,22 @@ export const useKidsStore = create<KidsState>()(
         const goal = currentLevel(state).winRaids;
         const news = goal && raidsShooed <= goal ? { lastMessage: `Raid shooed! ${raidsShooed} of ${goal}.`, messageAt: Date.now() } : {};
         set({ raidsShooed, ...news });
+      },
+
+      earnXp: (n, who) => set(gainXp(get(), n, who)),
+
+      nextLevelUp: () => set({ levelUps: get().levelUps.slice(1) }),
+
+      mendCamp: (n) => {
+        const { wallHp, towerHp, buildingHp, fortLevel, towerLevels, buildingLevels } = get();
+        const mend = (hp: number, max: number) => (hp > 0 ? Math.min(Math.max(hp, max), hp + n) : hp);
+        set({
+          wallHp: wallHp.map((hp) => mend(hp, maxWallEdgeHp(fortLevel))),
+          towerHp: towerHp.map((hp, i) => mend(hp, maxTowerHp(towerLevels[i] > 0, towerLevels[i]))),
+          buildingHp: Object.fromEntries(
+            (Object.entries(buildingHp) as [BuildingId, number][]).map(([id, hp]) => [id, mend(hp, maxBuildingHp(id, buildingLevels[id]))])
+          ) as Record<BuildingId, number>,
+        });
       },
 
       advanceSpot: () => {
@@ -701,12 +737,17 @@ export const useKidsStore = create<KidsState>()(
               buildingLevels,
             })
           : Math.max(0, Math.min(LEVELS.length, p.levelsSeen ?? 0));
+        const recruited = p.recruited ?? current.recruited;
+        // Saves from before heroes had levels get them for the maps they have won.
+        const heroXp = p.heroXp ?? Object.fromEntries(recruited.map((id) => [id, levelsSeen * OLD_SAVE_MAP_XP]));
         const moved = old && levelsSeen > 0 ? freshMap(Math.min(LEVELS.length, levelsSeen + 1)) : {};
         return {
           ...current,
           ...p,
           // A toast belongs to the session that raised it, so don't replay it on load.
           lastMessage: null,
+          levelUps: [],
+          heroXp,
           resources,
           buildingLevels,
           levelsSeen,
@@ -764,5 +805,3 @@ export function useProgress(): ProgressSnap {
     }))
   );
 }
-
-export { partyPower };

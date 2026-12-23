@@ -53,6 +53,17 @@ Classic tabletop roles, kinder faces:
 3. **Blink the Fairy** — fairy wizard, sparkly helper  
 4. **Nana the Cleric** — high elf healer, kind and prepared  
 
+### Heroes level up
+
+Rules and numbers are in `src/game/heroes.ts`. A **hero level** is not a map; maps are called levels in the game too, so the text always says "hero level".
+
+- **XP** comes from shooing trolls (4, a boss 20, 2 when a tower does it), big pines (1), quests (20) and won maps (30). The hero being played gets all of it for trolls and pines and the others half. Towers, quests and maps pay everyone in full.
+- Level 2 takes 20 XP and every step 20 more than the last, up to level 30. That is meant to last about 50 maps.
+- Every level hits 10% harder (of a first-level hit) and a little faster, and adds 2 power, which quests ask for.
+- Each hero learns one skill at level 3 that grows at 8, 15 and 25: Pip's **Big Sweep** hits more trolls at once, Mira's **Long Shot** reaches further, Blink's **Dazzle** makes trolls stand still, Nana's **Mending** gives the camp health back for every troll she shoos.
+- A new friend joins one level behind the best. Saves from before this get 80 XP for every won map.
+- Trolls have 3 health on every map so far. From hero level 21 one hit is enough, so later lands need tougher trolls.
+
 ## Quests (gentle)
 
 Baddies are **trolls, ogres, and other lumpy mischief** — shoo, trick, or send home. No killing.

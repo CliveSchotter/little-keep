@@ -7,20 +7,20 @@ import { Shell } from '../../src/components/Shell';
 import { Toast } from '../../src/components/Toast';
 import { TopBar } from '../../src/components/TopBar';
 import { QUESTS } from '../../src/data/catalog';
+import { XP, partyPower } from '../../src/game/heroes';
 import { mapReached } from '../../src/game/progress';
-import { partyPower, useKidsStore } from '../../src/store/kidsStore';
+import { useKidsStore } from '../../src/store/kidsStore';
 import { colors, fonts } from '../../src/theme/theme';
 
 export default function QuestsScreen() {
   const insets = useSafeAreaInsets();
   const castle = useKidsStore((s) => s.buildingLevels.castle);
-  const recruited = useKidsStore((s) => s.recruited);
   const questsDone = useKidsStore((s) => s.questsDone);
   const doQuest = useKidsStore((s) => s.doQuest);
   const say = useKidsStore((s) => s.say);
   const reset = useKidsStore((s) => s.reset);
   const lastMessage = useKidsStore((s) => s.lastMessage);
-  const power = partyPower(recruited);
+  const power = useKidsStore((s) => partyPower(s.recruited, s.heroXp));
 
   const reached = useKidsStore((s) => mapReached(s));
   const available = QUESTS.filter((q) => questsDone.includes(q.id) || (reached >= q.fromMap && (q.onField || castle >= q.unlockCastle)));
@@ -44,6 +44,7 @@ export default function QuestsScreen() {
           const rewardBits = [`${q.rewardStars} stars`];
           if (q.rewardFood) rewardBits.push(`${q.rewardFood} food`);
           if (q.rewardWood) rewardBits.push(`${q.rewardWood} wood`);
+          rewardBits.push(`${XP.quest} XP`);
           return (
             <Bubble key={q.id} style={done ? styles.doneCard : undefined}>
               <View style={styles.head}>

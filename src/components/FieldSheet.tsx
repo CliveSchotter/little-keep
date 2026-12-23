@@ -4,12 +4,14 @@ import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { HeroId, QuestId, Resources } from '../data/types';
 import { buildPlan, isBuildSite } from '../game/build';
 import { currentLevel, mapReached } from '../game/progress';
+import { heroPower } from '../game/heroes';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { FORT_NAMES } from '../game/world';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { BigButton } from './BigButton';
 import { BuildPanel } from './BuildPanel';
+import { HeroGrowth } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 
 export type FieldTarget =
@@ -46,6 +48,7 @@ export function FieldSheet({ target, onClose }: Props) {
   const doQuest = useKidsStore((s) => s.doQuest);
   const recruit = useKidsStore((s) => s.recruit);
   const recruited = useKidsStore((s) => s.recruited);
+  const heroXp = useKidsStore((s) => s.heroXp);
   const castle = buildingLevels.castle ?? 1;
   const levelsSeen = useKidsStore((s) => s.levelsSeen);
   const spotStage = useKidsStore((s) => s.spotStage);
@@ -144,7 +147,7 @@ export function FieldSheet({ target, onClose }: Props) {
     title = `${hero.name} ${hero.title}`;
     raceLine = `${hero.race} · ${hero.role}`;
     sentence = inParty ? hero.presence : hero.blurb;
-    meta = `Power ${hero.power}${inParty ? ' · In the party' : ' · Waiting to join'}`;
+    meta = `Power ${heroPower(hero.id, heroXp[hero.id])}${inParty ? ' · In the party' : ' · Waiting to join'}`;
     if (!inParty && mapReached({ levelsSeen }) < hero.fromMap) {
       meta = `Power ${hero.power} · Joins later in the story`;
     } else if (!inParty) {
@@ -184,6 +187,7 @@ export function FieldSheet({ target, onClose }: Props) {
           </>
         )}
         {plan ? <BuildPanel plan={plan} /> : <Text style={styles.sentence}>{sentence}</Text>}
+        {heroId && recruited.includes(heroId) ? <HeroGrowth id={heroId} /> : null}
         {repairCost ? <Text style={styles.meta}>{`Health ${health} of ${healthMax}`}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {repairTarget && repairCost ? (

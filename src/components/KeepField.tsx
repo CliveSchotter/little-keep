@@ -34,6 +34,7 @@ import { ALL_SITES, HALL_PAD, nearHall, onPad, padFor, planUnder, siteAt, type P
 import { inCamp, nextRaidDelay, raidSize, raidsOut, spreadOut, trollMarks } from '../game/raids';
 import { campaignComplete, currentLevel, mapReached, storyWaits } from '../game/progress';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
+import { XP, dazeMs, hitList, hitMs, hitPower, hurt, levelOf, mendHp, reachExtra, sweepExtra } from '../game/heroes';
 import {
   COURT_PADS,
   PLOTS,
@@ -81,6 +82,7 @@ import { canPaySpot, onSpotPad, spotCost, spotOf, spotReady } from '../game/spot
 import { FieldSheet, type FieldTarget } from './FieldSheet';
 import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTapped } from './Forest';
 import { Ground } from './Ground';
+import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 import { TrollMarkers } from './TrollMarkers';
@@ -227,8 +229,12 @@ function hitPct(px: number, py: number, x: number, y: number, size: number, worl
   return Math.abs(px - x) <= halfX && Math.abs(py - y) <= halfY;
 }
 
-function heroReach(id: HeroId) {
-  return id === 'mira' ? BOW_REACH : REACH;
+function heroLevel(id: HeroId) {
+  return levelOf(useKidsStore.getState().heroXp[id]);
+}
+
+function heroReach(id: HeroId, level = heroLevel(id)) {
+  return (id === 'mira' ? BOW_REACH : REACH) + reachExtra(id, level);
 }
 
 function plotPx(worldW: number, pct: number) {
@@ -553,7 +559,8 @@ export function KeepField() {
       // Hold everything still behind a story card.
       if (storyWaits(useKidsStore.getState())) return;
       const who = avatarRef.current;
-      const reachNow = heroReach(who);
+      const level = heroLevel(who);
+      const reachNow = heroReach(who, level);
       const chopping = nowTick < chopUntil.current;
       const mining = nowTick < mineUntil.current;
       // A finished swing stays busy until it pays out below, or holding a direction would restart it forever.
@@ -625,6 +632,7 @@ export function KeepField() {
           choppedRef.current = { ...choppedRef.current, [id]: true };
           setChopped((s) => ({ ...s, [id]: true }));
           chopTreeRef.current(id);
+          if (tree.main) useKidsStore.getState().earnXp(XP.bigPine, who);
           setFelled({ id, away: tree.x >= posRef.current.x ? 1 : -1 });
           minesOpenRef.current = useKidsStore.getState().revealedMines;
           dropsRef.current = dropsRef.current.concat(burstDrops(tree.x, tree.y, tree.wood, 'wood', `${id}-w`));
@@ -714,7 +722,7 @@ export function KeepField() {
       const fortNow = snap.fortLevel ?? 0;
       let trollsMoved = false;
       foesRef.current = foesRef.current.map((f) => {
-        if (f.hp <= 0 || f.still) return f;
+        if (f.hp <= 0 || f.still || nowTick < (f.dazedUntil ?? 0)) return f;
         const dCamp = distPct(f.x, f.y, CAMP.x, CAMP.y);
         const step = HORDE_SPEED * dt;
         const d = Math.max(0.2, dCamp);
@@ -788,9 +796,10 @@ export function KeepField() {
           if (!foe) continue;
           foesRef.current = foesRef.current.map((f) => {
             if (f.id !== foe.id || f.hp <= 0) return f;
-            const hp = f.hp - 1;
+            const { hp } = hurt(f, 1);
             if (hp <= 0) {
               dropsRef.current = dropsRef.current.concat(burstDrops(f.x, f.y, f.coins, 'coin', f.id));
+              useKidsStore.getState().earnXp(XP.towerTroll);
             }
             return { ...f, hp };
           });
@@ -810,18 +819,24 @@ export function KeepField() {
         }
       }
       const inRange = nearest !== null && nearestD <= reachNow ? nearest : null;
-      if (inRange && nowTick - lastHit.current >= HIT_MS[who]) {
+      if (inRange && nowTick - lastHit.current >= hitMs(HIT_MS[who], level)) {
         lastHit.current = nowTick;
-        const hitId = inRange.id;
+        const hits = hitList(foesRef.current, inRange, p, reachNow, sweepExtra(who, level));
+        const daze = dazeMs(who, level);
+        let shooed = 0;
         foesRef.current = foesRef.current.map((f) => {
-          if (f.id !== hitId || f.hp <= 0) return f;
-          const hp = f.hp - 1;
-          if (hp <= 0) {
+          if (!hits.includes(f.id) || f.hp <= 0) return f;
+          const next = hurt(f, hitPower(level));
+          if (next.hp <= 0) {
+            shooed += 1;
+            useKidsStore.getState().earnXp(f.boss ? XP.boss : XP.troll, who);
             dropsRef.current = dropsRef.current.concat(burstDrops(f.x, f.y, f.coins, 'coin', f.id));
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
           }
-          return { ...f, hp };
+          return daze ? { ...next, dazedUntil: nowTick + daze } : next;
         });
+        const mend = mendHp(who, level) * shooed;
+        if (mend) useKidsStore.getState().mendCamp(mend);
         setStruckAt(nowTick);
         if (mag <= 0.15) setFace(inRange.x >= p.x ? 1 : -1);
         // The knight's sword does its own reaching; the others send something across.
@@ -1091,7 +1106,7 @@ export function KeepField() {
     if (chopTarget.current || mineTarget.current) return;
     const act = actionNow();
     const { say, repair } = useKidsStore.getState();
-    if (act.kind === 'fight') lastHit.current -= HIT_MS[avatarRef.current] / 2;
+    if (act.kind === 'fight') lastHit.current -= hitMs(HIT_MS[avatarRef.current], heroLevel(avatarRef.current)) / 2;
     else if (act.kind === 'build') payInto(act.plan.site, padFor(act.plan.site, act.plan.level), true);
     else if (act.kind === 'spot') paySpot(true);
     else if (act.kind === 'store') storing.current = true;
@@ -1704,6 +1719,7 @@ export function KeepField() {
                 take={striking ? struckAt : 0}
               />
             </View>
+            <LevelUpBurst id={avatar} size={HERO_SIZE} />
             {mineId ? <Text style={styles.chopFx}>🪙</Text> : null}
             {under ? <PayTag plan={under} /> : null}
             {spot?.pad && spotLines.length && onSpotPad(hero, spot) ? <PayTag plan={{ name: spot.name, cost: spotLines }} /> : null}
@@ -1799,7 +1815,7 @@ export function KeepField() {
               style={[styles.avatarBtn, active && styles.avatarOn]}
             >
               <HeroPortrait id={h.id} size={42} selected={active} dimmed={false} />
-              {locked ? <View style={styles.avatarLockBadge} pointerEvents="none" /> : null}
+              {locked ? <View style={styles.avatarLockBadge} pointerEvents="none" /> : <HeroLevelTag id={h.id} />}
             </Pressable>
           );
         })}
