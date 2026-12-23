@@ -14,5 +14,9 @@
   "golem": "When the dragon stone came out of the ground, its old guard woke up. Mossbeard is a golem, made of rock, and he has slept for a hundred years. He is very, very grumpy, and nobody has told him that you are friends.",
   "golem-twist": "Oh dear, you stepped on his toe! He starts with his stone skin on.",
   "golem-help": "The old runes are glowing. You start with two sparks.",
-  "golem-great": "He is still yawning! He misses his first turn, and you start with three sparks."
+  "golem-great": "He is still yawning! He misses his first turn, and you start with three sparks.",
+  "tiptoe": "The dragon scale is lovely and warm, so the trolls have carried it off for a pillow. Now they are snoring in the woods, all along the path to it. Tiptoe in and bring it back, and do not wake them.",
+  "tiptoe-twist": "The leaves are dry tonight, and somebody ate one of the bushes. You can hide one time less.",
+  "tiptoe-help": "A firefly comes along to light the way. You start with one spark.",
+  "tiptoe-great": "Listen to them snore! You start five steps ahead, with two sparks."
 }

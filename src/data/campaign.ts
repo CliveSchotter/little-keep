@@ -229,6 +229,7 @@ export const LEVELS: LevelDef[] = [
     ending: 'Blink tells of Emberwing, the dragon who once kept a great hearth burning on the mountain. It warmed the whole valley.',
     hordes: 4,
     winQuests: [],
+    flagQuest: 'tiptoe',
     winRecruited: ['blink'],
     winMine: true,
     map: {

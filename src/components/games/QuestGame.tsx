@@ -21,6 +21,7 @@ import { JewelMatch } from './JewelMatch';
 import { RoadPuzzle } from './RoadPuzzle';
 import { RockSlide } from './RockSlide';
 import { StrawThieves } from './StrawThieves';
+import { Tiptoe } from './Tiptoe';
 
 /** Covers every tab while a quest is played. */
 export function QuestGame() {
@@ -136,6 +137,8 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
           <RockSlide key={round} rules={game.rules} luck={luck} onWin={win} />
         ) : game.kind === 'boss' ? (
           <BossFight key={round} rules={game.rules} luck={luck} losses={losses} onWin={win} onLose={lose} />
+        ) : game.kind === 'tiptoe' ? (
+          <Tiptoe key={round} rules={game.rules} luck={luck} losses={losses} onWin={win} onLose={lose} />
         ) : (
           <EscapeRun key={round} rules={easier(game.rules, losses)} active={phase === 'play'} onWin={win} onLose={lose} />
         )}
@@ -166,7 +169,7 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
                   </>
                 ) : (
                   <>
-                    <Text style={styles.title}>{game.kind === 'run' ? 'Caught!' : game.kind === 'boss' ? 'Out of puff!' : 'So close!'}</Text>
+                    <Text style={styles.title}>{game.kind === 'run' ? 'Caught!' : game.kind === 'boss' ? 'Out of puff!' : game.kind === 'tiptoe' ? 'They woke up!' : 'So close!'}</Text>
                     <Text style={styles.text}>{'lost' in game ? game.lost : ''}</Text>
                     <Text style={styles.note}>
                       {game.die ? 'It cost you nothing. The next try is a bit easier, and you roll again.' : 'It cost you nothing. The trolls are a bit slower this time.'}

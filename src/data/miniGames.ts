@@ -92,6 +92,24 @@ export type BossRules = {
   easier: { grumps: number; hearts: number; times: number };
 };
 
+/** Sneak along the stones past sleeping trolls, one die at a time, see src/game/tiptoe.ts. */
+export type TiptoeRules = {
+  /** Steps from the first bush to the scale. */
+  steps: number;
+  /** Which steps lie beside a troll, and how many on each side of it are close too. */
+  trolls: number[];
+  near: number;
+  /** A die that shows this or less snaps a twig, and the same close to a troll. */
+  snap: number;
+  snapNear: number;
+  /** Snaps that wake them all, and how often you can hide. */
+  snaps: number;
+  hides: number;
+  luck: Record<Luck, { sparks: number; hides: number; /** Steps ahead at the start. */ ahead: number }>;
+  /** After a lost try: snaps more, and how many tries that goes on for. */
+  easier: { snaps: number; times: number };
+};
+
 type Words = {
   /** What is going on, told before it starts. */
   story: string;
@@ -109,6 +127,7 @@ export type MiniGame = Words &
     | { kind: 'thieves'; rules: ThiefRules; lost: string }
     | { kind: 'slide'; rules: SlideRules }
     | { kind: 'boss'; rules: BossRules; lost: string }
+    | { kind: 'tiptoe'; rules: TiptoeRules; lost: string }
   );
 
 /** Quests with a game in them. A quest that isn't here is done with one tap, as before. */
@@ -251,6 +270,33 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
         great: { sparks: 3, skin: false, asleep: 1 },
       },
       easier: { grumps: 0.1, hearts: 4, times: 4 },
+    },
+  },
+  tiptoe: {
+    kind: 'tiptoe',
+    story: 'The dragon scale is lovely and warm, so the trolls have carried it off for a pillow. Now they are snoring in the woods, all along the path to it. Tiptoe in and bring it back, and do not wake them.',
+    how: 'Roll the die and sneak that many steps. But a 1 snaps a twig: a troll stirs, and you run back to your last bush. Hide to put a bush where you stand. A 6 finds a spark, and a bubble hushes one snap.',
+    won: 'You lift the scale, as warm as fresh bread, and tiptoe out again. Behind you a troll turns over and cuddles a pine cone instead.',
+    lost: 'The trolls sit up, see you, and get a bigger fright than you did. Everybody runs! Soon they are back, and snoring again.',
+    die: {
+      twist: 'The leaves are dry tonight, and somebody ate one of the bushes. You can hide one time less.',
+      help: 'A firefly comes along to light the way. You start with one spark.',
+      great: 'Listen to them snore! You start five steps ahead, with two sparks.',
+    },
+    rules: {
+      steps: 35,
+      trolls: [13, 22, 31],
+      near: 2,
+      snap: 1,
+      snapNear: 2,
+      snaps: 3,
+      hides: 4,
+      luck: {
+        twist: { sparks: 0, hides: -1, ahead: 0 },
+        help: { sparks: 1, hides: 0, ahead: 0 },
+        great: { sparks: 2, hides: 0, ahead: 5 },
+      },
+      easier: { snaps: 1, times: 2 },
     },
   },
 };

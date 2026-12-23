@@ -13,6 +13,7 @@ export type QuestId =
   | 'scarecrow'
   | 'stone'
   | 'golem'
+  | 'tiptoe'
   | 'garden'
   | 'kitten'
   | 'woods'

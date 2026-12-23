@@ -282,6 +282,18 @@ export const QUESTS: QuestDef[] = [
     unlockCastle: 1,
   },
   {
+    id: 'tiptoe',
+    fromMap: 7,
+    name: 'Tiptoe for the Scale',
+    blurb: 'Trolls carried off the warm dragon scale and fell asleep around it. Roll the die to sneak past, and hide before a twig snaps.',
+    emoji: '🤫',
+    powerNeeded: 10,
+    cost: {},
+    rewardStars: 5,
+    rewardFood: 25,
+    unlockCastle: 1,
+  },
+  {
     id: 'garden',
     fromMap: 3,
     onField: true,

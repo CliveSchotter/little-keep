@@ -9,7 +9,7 @@ const PATCH_FENCED = require('../../assets/game/story/patch-fenced.webp') as Ima
 /** Made by scripts/dragon-stone. */
 const STONE = require('../../assets/game/story/stone-lit.webp') as ImageSourcePropType;
 const LANTERN = require('../../assets/game/story/dragon-lantern.webp') as ImageSourcePropType;
-const SCALE = require('../../assets/game/story/scale.webp') as ImageSourcePropType;
+export const SCALE_ART = require('../../assets/game/story/scale.webp') as ImageSourcePropType;
 const KITTEN_SCALE = require('../../assets/game/story/kitten-scale.webp') as ImageSourcePropType;
 const BUMBLE = require('../../assets/game/story/bumble.webp') as ImageSourcePropType;
 const BUMBLE_AWAKE = require('../../assets/game/story/bumble-awake.webp') as ImageSourcePropType;
@@ -19,7 +19,7 @@ export const DRUM_ART = require('../../assets/game/story/drum.webp') as ImageSou
 /** A place before and after its goal is met. */
 export const SPOT_ART: Record<SpotDef['id'], [ImageSourcePropType, ImageSourcePropType]> = {
   patch: [PATCH, PATCH_FENCED],
-  kitten: [KITTEN_SCALE, SCALE],
+  kitten: [KITTEN_SCALE, SCALE_ART],
   'far-tower': [siteArt('tower-0', 0), siteArt('tower-0', 1)],
   bumble: [BUMBLE, BUMBLE_AWAKE],
 };

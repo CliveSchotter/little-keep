@@ -98,6 +98,17 @@ describe('trying a mini game out by its link', () => {
     expect(game()).toMatchObject({ playing: null, trying: false, resources, questsDone, heroXp });
   });
 
+  it('is not needed for a side quest that is an extra, which pays once from its own map on', () => {
+    expect(game().startQuest('tiptoe').ok).toBe(false);
+    useKidsStore.setState({ introSeen: true, levelsSeen: 6 });
+    expect(game().startQuest('tiptoe').ok).toBe(true);
+    const { stars } = game().resources;
+    game().doQuest('tiptoe');
+    expect(game().questsDone).toContain('tiptoe');
+    game().doQuest('tiptoe');
+    expect(game().resources.stars).toBe(stars + 5);
+  });
+
   it('does nothing for a quest without a game', () => {
     game().tryQuest('fair');
     expect(game().playing).toBeNull();

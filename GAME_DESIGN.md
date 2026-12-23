@@ -121,8 +121,18 @@ Daniel asked on 2026-12-23 for a boss fight and for "DnD concepts like dice roll
 - Every friend in the party brings 3 more hearts. Every lost try takes a tenth of his grumps away and adds 4 hearts, up to four times.
 - **How hard it is**: `bossFight.test.ts` plays 600 fights each way. Somebody who follows the hints wins about 8 of 10 first tries alone and more with a friend; somebody who only attacks wins about 1 of 10 first tries and nearly every one after four losses. No person has tested it.
 - **For another game with dice**: `toss` and `tossPlain`, `MOVES` and the sparks, `DiceThrow`, `RollingDie`, `SixDie` and `LuckDie` (`src/components/games/Dice.tsx`) know nothing of the golem. `bossFight.ts` takes its numbers from `BossRules` in `miniGames.ts`; the golem's pictures are named in `BossFight.tsx`.
-- **To try any mini game on any map**: `/home?play=golem` (or `gate`, `scarecrow`, `stone`, `sled`, `baker`) in a browser with a started game. It gives and costs nothing (`trying` in the store).
+- **To try any mini game on any map**: `/home?play=golem` (or `gate`, `scarecrow`, `stone`, `tiptoe`, `sled`, `baker`) in a browser with a started game. It gives and costs nothing (`trying` in the store).
 - Pictures: `scripts/build-golem.py`, kept in `assets/game/boss`.
+
+### Tiptoe for the Scale
+
+A second game with dice, played by nerve instead of in turns. It takes the "sneaking escape" that the plan had for map 6 and plays it with a die. Everything here is a first choice, not asked for by Daniel.
+
+- **Where**: a quest (`tiptoe`) that Old Quill offers from map 7, not needed to finish the map. On map 6 it would give away where Whiskers is, because the scale is only found at the end of that map. `/home?play=tiptoe` opens it on any map.
+- **How it goes** (`src/game/tiptoe.ts`): one six-sided die says how many of the 35 steps you sneak. A 1 snaps a twig, and within two steps of a troll (the red stones) a 2 does too. A snap brings you back to your last bush, and the third one wakes them all and ends the try. **Hide** puts a bush where you stand, four times in a game. A 6 finds a spark, and a **Bubble** (1 spark, the same as in the boss fight) hushes one snap.
+- **Old Quill's die**: a low roll takes one bush, a middling one gives a spark, and a high one gives two sparks and five steps ahead. No roll can lose the game. Every lost try allows one more snap, up to two more.
+- **How hard it is**: `tiptoe.test.ts` plays 2,000 games each way. Somebody who follows the hints wins between 7 and 9 of 10 first tries, and somebody who never hides fewer than 4. No person has tested it.
+- Screen: `src/components/games/Tiptoe.tsx`. Pictures: `scripts/build-tiptoe.py`, kept in `assets/game/tiptoe`.
 
 ## Visual direction
 
