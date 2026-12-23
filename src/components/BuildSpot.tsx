@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 import { siteArt } from '../data/buildingArt';
 import type { BuildPlan } from '../game/build';
+import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { FillPad } from './FillPad';
 
@@ -27,6 +28,8 @@ export function BuildSpot({ plan, x, y, w, h, faded, active, art, children }: Pr
   const pop = useRef(new Animated.Value(1)).current;
   const born = useRef(Date.now());
   const seen = useRef(plan.level);
+  /** An ending scene shows the camp without its name tags. */
+  const bare = useKidsStore((s) => Boolean(s.scene));
 
   useEffect(() => {
     const grew = plan.level > seen.current;
@@ -52,7 +55,7 @@ export function BuildSpot({ plan, x, y, w, h, faded, active, art, children }: Pr
       >
         {art ?? <Image source={siteArt(plan.site, plan.level)} style={{ width: w, height: h }} resizeMode="contain" />}
       </Animated.View>
-      <View style={styles.tagHold}>
+      <View style={[styles.tagHold, bare && styles.hidden]}>
         <View style={styles.tag}>
           <Text style={styles.tagText}>{plan.maxLevel > 1 ? `${plan.short} ${plan.level}` : plan.short}</Text>
         </View>
@@ -64,6 +67,7 @@ export function BuildSpot({ plan, x, y, w, h, faded, active, art, children }: Pr
 
 const styles = StyleSheet.create({
   spot: { position: 'absolute', alignItems: 'center' },
+  hidden: { opacity: 0 },
   burst: {
     position: 'absolute',
     left: '5%',

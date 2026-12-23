@@ -1,4 +1,5 @@
-"""Records Old Quill's tales from src/data/quillTales.json into assets/game/voice, over a soft lute.
+"""Records Old Quill's tales from src/data/quillTales.json, and what he says in the ending scenes from
+src/data/sceneLines.json, into assets/game/voice, over a soft lute.
 
   python3 scripts/build-quill-voice.py --model model.onnx --voices voices [--out assets/game/voice] [clip ...]
 
@@ -33,6 +34,8 @@ ROUGH = 0.25
 PAUSE = 0.5
 # Seconds of lute before he speaks. A line about the die waits until it has stopped rolling (ROLL_MS in DieRoll.tsx).
 LEAD_TALE, LEAD_DIE = 0.9, 1.35
+# A line in a scene is timed by the scene (SCENE_LEAD in src/data/quillVoice.ts), so it starts almost at once.
+LEAD_SCENE = 0.5
 BARS = [
     [38, 57, 62, 65, 69, 65], [36, 55, 60, 64, 67, 64], [34, 53, 58, 62, 65, 62], [33, 52, 57, 61, 64, 61],
     [38, 57, 62, 65, 74, 69], [43, 55, 58, 62, 67, 62], [33, 52, 57, 64, 61, 57], [38, 57, 62, 66, 69, 62],
@@ -126,7 +129,7 @@ def record(clip, text):
         parts += [age(say(sentence), rng), np.zeros(int(PAUSE * SR))]
     voice = level(np.concatenate(parts[:-1])).astype(np.float32)
     voice = level(Pedalboard([HighpassFilter(65), LowShelfFilter(180, 2), Compressor(-20, 2.2, 5, 120)])(voice, SR))
-    lead = int((LEAD_DIE if "-" in clip else LEAD_TALE) * SR)
+    lead = int((LEAD_SCENE if clip.startswith("scene-") else LEAD_DIE if "-" in clip else LEAD_TALE) * SR)
     music = lute((lead + len(voice)) / SR + 0.3, rng)
     talking = np.zeros(len(music))
     talking[lead - 4000:lead + len(voice)] = 1
@@ -141,6 +144,6 @@ def record(clip, text):
     print(clip, round(len(sound) / SR, 1), "s", flush=True)
 
 
-tales = json.loads((ROOT / "src/data/quillTales.json").read_text())
+tales = {**json.loads((ROOT / "src/data/quillTales.json").read_text()), **json.loads((ROOT / "src/data/sceneLines.json").read_text())}
 for clip in args.clips or tales:
     record(clip, tales[clip])

@@ -79,6 +79,7 @@ import {
   type MineDef,
 } from '../game/world';
 import { TOWER_GAP, TOWER_SHOT_MS, landArrow, nextTowerShot, roundTower, towerRange, towerTarget, type TowerShot } from '../game/towers';
+import { STONE, sceneDue, stoneStands } from '../game/scenes';
 import { RUNE_DAZE_MS, gateOpen, gateways, nextWall, runesFlash, thornPrick, wallBash, wallLook, wallPoint, wallRuns, wallSides } from '../game/walls';
 import { useKidsStore, useProgress, type KidsState } from '../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../theme/theme';
@@ -100,6 +101,7 @@ import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 import { QuillCamp } from './Quill';
+import { DragonStone, StoneSceneField, stoneShot } from './StoneScene';
 import { TrollMarkers } from './TrollMarkers';
 import { DOOR_POST, WallSide } from './WallSide';
 import { Weather } from './Weather';
@@ -159,6 +161,8 @@ const DOES: Record<Exclude<Action['kind'], 'build' | 'spot' | 'fight' | 'idle'>,
 const STRIKE_MS = 360;
 /** One step cycle with an empty back. A load slows the feet as well as the pace. */
 const STEP_MS = 440;
+/** Where the stone scene ends: the south gate, in % of the world. */
+const GATE = { x: 50, y: 63.5 };
 const HIT_MS: Record<HeroId, number> = { pip: 400, mira: 520, blink: 460, nana: 600 };
 
 type Drop = { id: string; x: number; y: number; kind: 'coin' | 'wood'; n: number };
@@ -343,6 +347,11 @@ export function KeepField() {
   const [selected, setSelected] = useState<FieldTarget | null>(null);
   const [floats, setFloats] = useState<{ key: number; food: number; wood: number; coins: number } | null>(null);
   const avatar = useKidsStore((s) => s.avatar);
+  const scene = useKidsStore((s) => s.scene);
+  const playScene = useKidsStore((s) => s.playScene);
+  const started = useKidsStore((s) => s.started);
+  const questOpen = useKidsStore((s) => s.playing);
+  const sceneSeenAt = useKidsStore((s) => s.sceneSeenAt);
   const playAs = useKidsStore((s) => s.playAs);
   const [walking, setWalking] = useState(false);
   const [face, setFace] = useState(1);
@@ -378,6 +387,9 @@ export function KeepField() {
   boxRef.current = box;
   worldRef.current = world;
   const [camXY, setCamXY] = useState({ x: 0, y: 0 });
+  /** Standing in the camp. While its scene is still to come, the ground is whole. */
+  const stoneUp = stoneStands(progress) && !sceneDue({ ...progress, started, playing: questOpen, scene, sceneSeenAt });
+  const stonePx = (world.w * STONE.w) / 100;
   const camNow = useRef({ x: 0, y: 0 });
   const dragged = useRef(false);
   const partyAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
@@ -598,6 +610,18 @@ export function KeepField() {
   useEffect(() => {
     if (hordeLevelN === chapter.n) waveRef.current = hordeWave;
   }, [hordeLevelN, hordeWave, chapter.n]);
+
+  // The stone scene is watched from the square, with the hero beside the stone and looking at it.
+  useEffect(() => {
+    if (scene !== 'stone') return;
+    posRef.current = { ...HOME };
+    stickRef.current = { x: 0, y: 0 };
+    setSelected(null);
+    setFace(-1);
+    setWalking(false);
+    syncAvatar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene]);
 
   useEffect(() => {
     const restore = () => {
@@ -1239,6 +1263,11 @@ export function KeepField() {
       setSelected(helper.id);
       return;
     }
+    // Tapping the dragon stone tells how it came up again.
+    if (stoneUp && hitPct(px, py, STONE.x, STONE.y - STONE.h / 2, stonePx, world.w, world.h)) {
+      playScene('stone');
+      return;
+    }
     // The flag stands close to the hut, so it gets the tap before the buildings.
     if (hitPct(px, py, FLAG.x, FLAG.y, 40, world.w, world.h)) {
       setSelected('flag');
@@ -1345,6 +1374,22 @@ export function KeepField() {
   const heroCycle = { chop: SMALL_CHOP_MS, attack: STRIKE_MS, walk: STEP_MS * (1 + 0.5 * carryLoad({ carryingWood, carryingCoins })), idle: IDLE_MS }[heroAction];
   const hero = posRef.current;
   const feetY = hero.y + (world.h > 0 ? (HERO_FEET / world.h) * 100 : 0);
+  const inScene = scene === 'stone';
+  // The scene's camera: the whole world is moved and made bigger about its own middle.
+  const sceneShot = useMemo(
+    () =>
+      inScene && world.w > 0
+        ? stoneShot(
+            { x: camXY.x + (world.w * STONE.x) / 100, y: camXY.y + (world.h * (STONE.y - STONE.h / 2)) / 100 },
+            { x: camXY.x + (world.w * GATE.x) / 100, y: camXY.y + (world.h * GATE.y) / 100 },
+            stonePx,
+            box,
+            { x: camXY.x + world.w / 2, y: camXY.y + world.h / 2 }
+          )
+        : null,
+    [inScene, world.w, world.h, camXY.x, camXY.y, stonePx, box]
+  );
+  const stone = inScene || stoneUp ? <DragonStone worldW={world.w} worldH={world.h} rising={inScene} /> : null;
   const pinesShown = world.w > 0 ? woods.pines.filter((p) => pineInView(p, camXY, box, world)) : [];
   const pinesBack = pinesShown.filter((p) => p.y <= feetY);
   const pinesFront = pinesShown.filter((p) => p.y > feetY);
@@ -1463,7 +1508,7 @@ export function KeepField() {
       }}
     >
       <View style={[styles.viewport, HOLD_STILL]} {...panResponder.panHandlers}>
-        <View style={[styles.world, { width: world.w, height: world.h, left: camXY.x, top: camXY.y }]}>
+        <Animated.View style={[styles.world, { width: world.w, height: world.h, left: camXY.x, top: camXY.y }, sceneShot]}>
           <Ground worldW={world.w} revealed={revealedSet} map={map} yards={town.yards} />
 
           {spot ? (
@@ -1627,7 +1672,7 @@ export function KeepField() {
             ]}
           >
             <Image source={HALL_ART} style={{ width: hallSize, height: hallSize }} resizeMode="contain" />
-            <View style={styles.storeTag}>
+            <View style={[styles.storeTag, inScene && { opacity: 0 }]}>
               <Text style={styles.storeName} numberOfLines={1}>
                 Storage Hall
               </Text>
@@ -1753,16 +1798,17 @@ export function KeepField() {
                   zIndex: 5,
                 }}
               >
-                <View style={styles.courtPad} />
+                {inScene ? null : <View style={styles.courtPad} />}
                 <Sprite who={pad.id} action="idle" size={48} cycleMs={IDLE_MS} />
-                <Text style={styles.courtTag} numberOfLines={1}>
+                <Text style={[styles.courtTag, inScene && { opacity: 0 }]} numberOfLines={1}>
                   {hero?.name ?? pad.id}
                 </Text>
               </View>
             );
           })}
 
-          <QuillCamp worldW={world.w} telling={!!errand && errand.at === FLAG} />
+          <QuillCamp worldW={world.w} telling={inScene || (!!errand && errand.at === FLAG)} />
+          {feetY >= STONE.y ? stone : null}
 
           {pinesBack.map(renderPine)}
 
@@ -1802,6 +1848,7 @@ export function KeepField() {
             <View
               style={[
                 styles.rangeRing,
+                inScene && { opacity: 0 },
                 {
                   width: reachPx * 2,
                   height: reachPx * 2,
@@ -1845,6 +1892,7 @@ export function KeepField() {
             ) : null}
           </Animated.View>
 
+          {feetY < STONE.y ? stone : null}
           {pinesFront.map(renderPine)}
           {glints.map((p, i) => (
             <Text
@@ -1909,13 +1957,16 @@ export function KeepField() {
               {`+${floats.food} 🍎${floats.coins ? ` +${floats.coins} 🪙` : ''}`}
             </Text>
           ) : null}
-        </View>
+          {inScene ? <StoneSceneField worldW={world.w} worldH={world.h} gate={GATE} /> : null}
+        </Animated.View>
       </View>
 
       <Weather map={map} width={box.width} height={box.height} now={now} />
 
       <LinearGradient colors={['rgba(180, 214, 224, 0)', 'rgba(180, 214, 224, 0.5)']} style={styles.mist} />
 
+      {inScene ? null : (
+        <>
       <GuideStrip
         plan={seekSpot || seekMine || errand ? null : goal}
         quest={seekSpot && spot ? { title: spot.goal.short, art: spot.id === 'kitten' ? KITTEN_ART : SPOT_ART[spot.id][spot.id === 'far-tower' ? 1 : 0], cost: spotLines } : errand && !seekMine ? { title: errand.title, art: errand.hero ? HERO_ART[errand.hero] : errand.first ? QUILL_ART : undefined, cost: errand.cost } : undefined}
@@ -1977,13 +2028,16 @@ export function KeepField() {
 
       <ActionButton glyph={does.glyph} label={does.label} lit={lit} wood={carryingWood / CARRY_MAX} coins={carryingCoins / CARRY_MAX} onPress={doAction} />
 
-      {selected ? <FieldSheet target={selected} onClose={() => setSelected(null)} /> : null}
+        </>
+      )}
+
+      {selected && !inScene ? <FieldSheet target={selected} onClose={() => setSelected(null)} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  fieldBox: { flex: 1, backgroundColor: colors.meadowDeep },
+  fieldBox: { flex: 1, overflow: 'hidden', backgroundColor: colors.meadowDeep },
   viewport: { flex: 1, overflow: 'hidden' },
   world: { position: 'absolute', pointerEvents: 'none', backgroundColor: FOREST_FLOOR },
   pointer: {

@@ -228,6 +228,18 @@ The camp, the party and the stores go along from map to map. The woods around th
 - Friends, quests, the workshop and hut levels wait for their map (`fromMap`, `HUT_FROM`), so nobody finishes a map before reaching it. After map 10 the camp stays open to play in, and Nana can join.
 - The goal's trees can be chopped with a full back, or a player with a full back would be stuck.
 
+### Ending scenes: the dragon stone of map 4
+
+A map can end on a scene that is watched on the field itself, before its story card. Map 4 is the first and the test; Daniel said "Yes, build it" on 2026-12-23 after a storyboard. The other maps still end on the card alone.
+
+- **What happens**, in about 20 seconds: the ground shakes, the dragon stone comes up beside the hut under its moss, the view goes close, the moss falls, and the flame and DRAGONHOLD light up. Then the view comes back with the game's name over the camp, and ends at dusk on the broken lantern at the gate, which is what map 5 is about. A tap anywhere skips it. The story card follows.
+- **Old Quill** says two lines, in his voice and as words on the screen (`src/data/sceneLines.json`, recorded by `scripts/build-quill-voice.py`). The 🔊 button in the scene is the same switch as in the quest games.
+- **Afterwards** the stone stays in the camp. Tapping it plays the scene again, without the story card. In a browser, `/home?scene=stone` plays it on any started save.
+- **Where things are**: `src/game/scenes.ts` has which map ends on which scene, where the stone stands and the time of each beat. `src/components/StoneScene.tsx` has one clock that the field's camera, the stone and the cover (bars, words, name, skip) all read, so they can't drift apart. `KeepField` holds still and hides its buttons, squares and name tags while `scene` is set in the store.
+- **The save** keeps nothing of it: `scene` and `sceneSeenAt` start empty on every load, so a scene whose card was not closed plays again.
+- **The pictures** (`assets/game/story/stone-*.webp`) are made by the two scripts in `scripts/dragon-stone`.
+- A browser on an iPhone only lets a sound start by itself after a touch has started one, so the first touch of a session starts the audio element on silence (`wakeClipsOnTouch`).
+
 ### The town grows from map to map
 
 Daniel asked for this on 2026-12-23. Which buildings, what they do and how far the walls move are first choices, easy to change.

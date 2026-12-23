@@ -26,3 +26,11 @@ export const DIE_VOICE: Partial<Record<QuestId, Record<Luck, number>>> = {
     great: require('../../assets/game/voice/stone-great.mp3'),
   },
 };
+
+/** What he says in the dragon stone scene, in order. The words are in sceneLines.json. */
+export const STONE_VOICE: number[] = [
+  require('../../assets/game/voice/scene-stone-1.mp3'),
+  require('../../assets/game/voice/scene-stone-2.mp3'),
+];
+/** Seconds of lute before he speaks in a scene clip (LEAD_SCENE in scripts/build-quill-voice.py). */
+export const SCENE_LEAD = 0.5;

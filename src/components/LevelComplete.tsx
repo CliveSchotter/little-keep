@@ -10,6 +10,7 @@ import { XP } from '../game/heroes';
 import { withBonus } from '../game/perks';
 import { ringArea } from '../game/town';
 import { currentLevel, levelGoals, levelsCleared } from '../game/progress';
+import { sceneDue } from '../game/scenes';
 import { useKidsStore, useProgress } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { BigButton } from './BigButton';
@@ -26,7 +27,11 @@ export function LevelComplete() {
   const snap = useProgress();
   const won = levelsCleared(snap) > snap.levelsSeen;
   const playing = useKidsStore((s) => s.playing);
-  const due = started && !playing && (won || !introSeen);
+  const scene = useKidsStore((s) => s.scene);
+  const sceneSeenAt = useKidsStore((s) => s.sceneSeenAt);
+  // A map with an ending scene shows it first.
+  const sceneFirst = Boolean(scene) || Boolean(sceneDue({ ...snap, started, playing, scene, sceneSeenAt }));
+  const due = started && !playing && !sceneFirst && (won || !introSeen);
   const [open, setOpen] = useState(false);
   const [pop] = useState(() => new Animated.Value(0));
 

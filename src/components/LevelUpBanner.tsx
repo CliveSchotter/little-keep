@@ -20,7 +20,8 @@ export function LevelUpBanner() {
   const next = useKidsStore((s) => s.nextLevelUp);
   const introSeen = useKidsStore((s) => s.introSeen);
   const playing = useKidsStore((s) => s.playing);
-  const waits = storyWaits({ ...useProgress(), introSeen, playing });
+  const scene = useKidsStore((s) => s.scene);
+  const waits = storyWaits({ ...useProgress(), introSeen, playing, scene });
   const [drop] = useState(() => new Animated.Value(0));
 
   useEffect(() => {

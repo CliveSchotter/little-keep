@@ -6,7 +6,8 @@ import { HERO_ART } from './heroArt';
 /** Drawn by scripts/build-art.py. */
 const PATCH = require('../../assets/game/story/patch.webp') as ImageSourcePropType;
 const PATCH_FENCED = require('../../assets/game/story/patch-fenced.webp') as ImageSourcePropType;
-const STONE = require('../../assets/game/story/dragon-stone.webp') as ImageSourcePropType;
+/** Made by scripts/dragon-stone. */
+const STONE = require('../../assets/game/story/stone-lit.webp') as ImageSourcePropType;
 const LANTERN = require('../../assets/game/story/dragon-lantern.webp') as ImageSourcePropType;
 const SCALE = require('../../assets/game/story/scale.webp') as ImageSourcePropType;
 const KITTEN_SCALE = require('../../assets/game/story/kitten-scale.webp') as ImageSourcePropType;

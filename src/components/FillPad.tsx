@@ -1,6 +1,7 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { siteArt } from '../data/buildingArt';
 import { paidShare, type BuildPlan, type CostLine } from '../game/build';
+import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { CostIcon } from './CostRow';
 
@@ -22,6 +23,8 @@ type SquareProps = {
 
 /** A square marked out on the ground that fills from the bottom up. */
 function Square({ x, y, size, title, share = 0, active, bright, dim, children }: SquareProps) {
+  // An ending scene shows the camp without its squares.
+  if (useKidsStore((state) => state.scene)) return null;
   return (
     <View
       style={[

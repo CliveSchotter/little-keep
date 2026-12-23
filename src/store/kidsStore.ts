@@ -20,6 +20,7 @@ import { canAfford, collectYield, gain, pay } from '../game/economy';
 import { heldBlock, questBlock } from '../game/quests';
 import { withBonus, woodHeals } from '../game/perks';
 import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
+import type { SceneId } from '../game/scenes';
 import { OLD_SAVE_MAP_XP, XP, joinXp, shareXp, type HeroXp, type LevelUpNews } from '../game/heroes';
 
 export type Payment = {
@@ -81,6 +82,10 @@ export interface KidsState {
   playing: QuestId | null;
   /** Old Quill reads his tales aloud. */
   sound: boolean;
+  /** The ending scene playing on the field. Everything else holds still. */
+  scene: SceneId | null;
+  /** How many maps were won when the last ending scene was watched, so it plays once before its story card. */
+  sceneSeenAt: number | null;
 
   startGame: (name: string) => void;
   collect: () => { ok: boolean; message: string };
@@ -90,6 +95,9 @@ export interface KidsState {
   /** Closes the mini game. Nothing is paid or won by leaving. */
   leaveQuest: () => void;
   toggleSound: () => void;
+  playScene: (id: SceneId) => void;
+  /** The scene is over or was skipped. */
+  endScene: () => void;
   /** Pays for the quest and gives its reward, once. */
   doQuest: (id: QuestId) => { ok: boolean; message: string };
   pickWood: (n: number, quiet?: boolean) => { ok: boolean; message: string; taken: number; leftover: number };
@@ -166,6 +174,8 @@ const initial = (): Omit<
   | 'startQuest'
   | 'leaveQuest'
   | 'toggleSound'
+  | 'playScene'
+  | 'endScene'
   | 'doQuest'
   | 'pickWood'
   | 'pickCoins'
@@ -225,6 +235,8 @@ const initial = (): Omit<
   levelUps: [],
   playing: null,
   sound: true,
+  scene: null,
+  sceneSeenAt: null,
   ...freshMap(1),
 });
 
@@ -407,6 +419,10 @@ export const useKidsStore = create<KidsState>()(
       leaveQuest: () => set({ playing: null }),
 
       toggleSound: () => set({ sound: !get().sound }),
+
+      playScene: (id) => set({ scene: id }),
+
+      endScene: () => set({ scene: null, sceneSeenAt: get().levelsSeen }),
 
       doQuest: (id) => {
         const state = get();
@@ -839,6 +855,8 @@ export const useKidsStore = create<KidsState>()(
           lastMessage: null,
           levelUps: [],
           playing: null,
+          scene: null,
+          sceneSeenAt: null,
           questsDone,
           heroXp,
           avatar: p.avatar && recruited.includes(p.avatar) ? p.avatar : 'pip',

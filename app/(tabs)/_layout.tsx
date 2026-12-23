@@ -3,6 +3,7 @@ import { Redirect, Tabs } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 import { Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { LevelComplete } from '../../src/components/LevelComplete';
+import { StoneSceneCover } from '../../src/components/StoneScene';
 import { LevelUpBanner } from '../../src/components/LevelUpBanner';
 import { QuestGame } from '../../src/components/games/QuestGame';
 import { useKidsStore } from '../../src/store/kidsStore';
@@ -82,6 +83,7 @@ export default function TabsLayout() {
         />
       </Tabs>
       <QuestGame />
+      <StoneSceneCover />
       <LevelComplete />
       <LevelUpBanner />
     </View>

@@ -46,9 +46,9 @@ export function levelsCleared(s: ProgressSnap): number {
   return s.levelsSeen + (isLevelMet(currentLevel(s), s) ? 1 : 0);
 }
 
-/** True while a story card should cover the game, so the field holds still. */
-export function storyWaits(s: ProgressSnap & { introSeen: boolean; playing?: QuestId | null }): boolean {
-  return !s.introSeen || Boolean(s.playing) || levelsCleared(s) > s.levelsSeen;
+/** True while a story card should cover the game or an ending scene plays, so the field holds still. */
+export function storyWaits(s: ProgressSnap & { introSeen: boolean; playing?: QuestId | null; scene?: string | null }): boolean {
+  return !s.introSeen || Boolean(s.playing) || Boolean(s.scene) || levelsCleared(s) > s.levelsSeen;
 }
 
 /**
