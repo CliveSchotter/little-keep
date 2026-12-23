@@ -1,6 +1,6 @@
 import { NOTHING_BUILT } from '../../data/catalog';
 import type { BuildingId } from '../../data/types';
-import { buildPlan, findText, nextBuild, shortText, type BuildSnap } from '../build';
+import { TOWN_SITES, buildPlan, findText, nextBuild, shortText, type BuildSnap } from '../build';
 
 type Over = Partial<Omit<BuildSnap, 'buildingLevels'>> & { levels?: Partial<Record<BuildingId, number>> };
 
@@ -12,10 +12,12 @@ function snap({ levels, ...over }: Over = {}): BuildSnap {
     carryingWood: 0,
     carryingCoins: 0,
     buildingFund: {},
-    levelsSeen: 0,
     ...over,
   };
 }
+
+/** Every building the later maps bring, finished. */
+const town = Object.fromEntries(TOWN_SITES.map((id) => [id, 3]));
 
 describe('build plans', () => {
   it('counts the hall, your back and what is already in the plot', () => {
@@ -55,10 +57,10 @@ describe('build plans', () => {
     expect(nextBuild(snap({ towerLevels: [1, 0, 0, 0] }))?.site).toBe('tower-1');
     expect(nextBuild(snap({ buildingFund: { 'tower-2': { wood: 3, coins: 0 } } }))?.site).toBe('tower-2');
     expect(nextBuild(snap({ towerLevels: [1, 1, 1, 1] }))?.site).toBe('farm');
-    expect(nextBuild(snap({ towerLevels: [1, 1, 1, 1], levels: { farm: 1, hut: 1 } }))?.site).toBe('castle');
+    expect(nextBuild(snap({ towerLevels: [1, 1, 1, 1], levels: { ...town, farm: 1, hut: 1 } }))?.site).toBe('castle');
     expect(
       nextBuild(
-        snap({ towerLevels: [4, 4, 4, 4], levels: { castle: 5, farm: 5, hut: 5, workshop: 3, mill: 5 } })
+        snap({ towerLevels: [4, 4, 4, 4], levels: { ...town, castle: 5, farm: 5, hut: 5, workshop: 3, mill: 5 } })
       )
     ).toBeNull();
   });
