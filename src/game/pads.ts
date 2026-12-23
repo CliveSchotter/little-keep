@@ -17,6 +17,11 @@ export function siteAt(site: BuildSite, town: Town): Spot {
 
 /** The square you stand on to pay: the whole plot while it is empty, then a smaller one in front of the building. */
 export function padFor(site: BuildSite, level: number, town: Town): Pad {
+  const pad = fullPad(site, level, town);
+  return { ...pad, size: pad.size * town.scale };
+}
+
+function fullPad(site: BuildSite, level: number, town: Town): Pad {
   const i = towerIndex(site);
   if (outpostIndex(site) >= 0) return { ...siteAt(site, town), size: CORNER_SIZE };
   if (level <= 0) return { ...siteAt(site, town), size: i >= 0 ? CORNER_SIZE : PLOT_SIZE };
@@ -26,6 +31,7 @@ export function padFor(site: BuildSite, level: number, town: Town): Pad {
   return { x: at.x + (i % 2 ? 3.7 : -3.7), y: at.y + (i === 3 ? -2.6 : 0.9), size: PAD_SIZE };
 }
 
+/** At its biggest. Once the camp has opened up it is drawn smaller, but still takes from all of this. */
 export const HALL_PAD: Pad = { ...PADS.store, size: PAD_SIZE };
 
 /** How far the hero's feet are below their middle, in % of the world. */

@@ -12,6 +12,8 @@ export type Town = {
   tiles: string[];
   /** Mines the wall has grown out to. Each has a door to the camp on its north side. */
   yards: Yard[];
+  /** How big everything on the field is drawn, see `drawScale`. */
+  scale: number;
 };
 
 const CAMP_RING: Ring = { l: TOWER_SLOTS[0].x, r: TOWER_SLOTS[1].x, t: TOWER_SLOTS[0].y, b: TOWER_SLOTS[2].y };
@@ -31,8 +33,17 @@ const GROWTH: { from: number; ring: Partial<Ring> }[] = [
  * A yard hangs under the south wall, east of the gate, and breaks and mends on its own, so another mine needs only another line here, with the next `side`.
  */
 export const MINE_YARDS: { posts: number[]; ring: Yard }[] = [
-  { posts: [0, 1], ring: { l: OUTPOST_SLOTS[0].x, r: OUTPOST_SLOTS[1].x, t: CAMP_RING.b, b: OUTPOST_SLOTS[0].y, side: 4, door: [55.4, 58.6] } },
+  { posts: [0, 1], ring: { l: OUTPOST_SLOTS[0].x, r: OUTPOST_SLOTS[1].x, t: CAMP_RING.b, b: OUTPOST_SLOTS[0].y, side: 4, door: [55.14, 57.63] } },
 ];
+
+/**
+ * How big buildings, walls, trees, heroes and monsters are drawn. Once the wall takes in a mine the camp opens up:
+ * everything is drawn smaller on the same land, so there is more ground between it. Places, walking, ranges and raids don't change.
+ */
+export const OPEN_SCALE = 0.78;
+export function drawScale(yards: unknown[]): number {
+  return yards.length ? OPEN_SCALE : 1;
+}
 
 /** The four sides of the camp, and one for every mine yard there can be. */
 export const WALL_SIDES = 4 + MINE_YARDS.length;
@@ -66,7 +77,7 @@ function buildTown(n: number, open: number[]): Town {
       if (!tiles.includes(key)) tiles.push(key);
     }
   }
-  return { ring, slots, tiles, yards };
+  return { ring, slots, tiles, yards, scale: drawScale(yards) };
 }
 
 const TOWNS: Record<string, Town> = {};

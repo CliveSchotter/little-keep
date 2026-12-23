@@ -1,6 +1,7 @@
+import { ALL_SITES, padFor } from '../pads';
 import type { BuildingId } from '../../data/types';
 import { clampToWalls } from '../combat';
-import { MINE_YARDS, inWalls, openYards, townOf } from '../town';
+import { MINE_YARDS, OPEN_SCALE, inWalls, openYards, townOf } from '../town';
 import {
   WALL_MAX_RANK, WALL_NAMES, fullWallHp, gateOpen, gateways, nextWall, runesFlash, savedWallHp, sidesToMend, thornPrick, wallBash, wallLook, wallPieces, wallPoint, wallRuns, wallSides,
 } from '../walls';
@@ -138,4 +139,28 @@ it('carries the walls of older saves over', () => {
   expect(savedWallHp(undefined, 2)).toEqual([70, 70, 70, 70, 70]);
   expect(savedWallHp([0, 0, 0, 0], 0)).toEqual([0, 0, 0, 0, 0]);
   expect(savedWallHp([100, 30.5, 0, 100, 12], 3)).toEqual([100, 30.5, 0, 100, 12]);
+});
+
+describe('the camp opened up by a mine', () => {
+  const before = townOf(4);
+  const after = townOf(4, [0]);
+
+  it('draws everything smaller on the same land', () => {
+    expect([before.scale, after.scale]).toEqual([1, OPEN_SCALE]);
+    expect([after.ring, after.slots]).toEqual([before.ring, before.slots]);
+    for (const site of ALL_SITES) {
+      const [was, is] = [padFor(site, 1, before), padFor(site, 1, after)];
+      expect([is.x, is.y]).toEqual([was.x, was.y]);
+      expect(is.size).toBeCloseTo(was.size * OPEN_SCALE);
+    }
+  });
+
+  it('keeps the gate on the road, narrower, with wall between it and the door to the mine', () => {
+    const [[was]] = gateways(before);
+    const [[from, to], door] = gateways(after);
+    expect(from).toBeGreaterThan(was);
+    expect((from + to) / 2).toBeCloseTo(50);
+    expect(door[0]).toBeGreaterThan(after.yards[0].l);
+    expect(to).toBeLessThan(after.yards[0].l);
+  });
 });

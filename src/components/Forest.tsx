@@ -49,22 +49,23 @@ export function pineScale(worldW: number) {
   return Math.max(0.6, Math.min(1.7, worldW / PHONE_WORLD));
 }
 
+/** `worldW` is the width the pine is sized for: the world's own, or less of it once the camp has opened up. */
 export function pineSize(pine: ForestPine, worldW: number) {
   const k = pineScale(worldW) * pine.scale;
   return { w: PINE_W * k, h: PINE_H * k };
 }
 
 /** True when x/y (world %) lands on the pine as drawn, from its top to its roots. */
-export function pineTapped(pine: ForestPine, x: number, y: number, worldW: number, worldH: number) {
-  const { w, h } = pineSize(pine, worldW);
+export function pineTapped(pine: ForestPine, x: number, y: number, worldW: number, worldH: number, sizeW = worldW) {
+  const { w, h } = pineSize(pine, sizeW);
   const dx = Math.abs(((pine.x - x) / 100) * worldW);
   const up = ((pine.y - y) / 100) * worldH;
   return dx <= Math.max(w / 2, 24) && up >= -24 && up <= h;
 }
 
 /** True when a pine painted at `pine` would hide something standing at x/y (world %). */
-export function pineHides(pine: ForestPine, x: number, y: number, worldW: number, worldH: number) {
-  const { w, h } = pineSize(pine, worldW);
+export function pineHides(pine: ForestPine, x: number, y: number, worldW: number, worldH: number, sizeW = worldW) {
+  const { w, h } = pineSize(pine, sizeW);
   const dx = Math.abs(((pine.x - x) / 100) * worldW);
   const dy = ((pine.y - y) / 100) * worldH;
   return dx < w / 2 + 18 && dy > -24 && dy < h + 12;
@@ -195,11 +196,12 @@ export function pineInView(
   pine: ForestPine,
   cam: { x: number; y: number },
   view: { width: number; height: number },
-  world: { w: number; h: number }
+  world: { w: number; h: number },
+  sizeW = world.w
 ) {
   const px = (pine.x / 100) * world.w + cam.x;
   const py = (pine.y / 100) * world.h + cam.y;
   const pad = world.w / MAP / 12;
-  const { w, h } = pineSize(pine, world.w);
+  const { w, h } = pineSize(pine, sizeW);
   return px > -w / 2 - pad && px < view.width + w / 2 + pad && py > -pad - 20 && py < view.height + h + pad;
 }

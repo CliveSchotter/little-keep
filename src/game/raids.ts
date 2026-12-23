@@ -63,7 +63,9 @@ export function trollMarks(
   world: { w: number; h: number },
   box: Size,
   ring: Ring,
-  yards: Ring[] = []
+  yards: Ring[] = [],
+  /** How big the monsters are drawn. */
+  scale = 1
 ): TrollMark[] {
   const marks: TrollMark[] = [];
   if (world.w <= 0 || box.width <= 0) return marks;
@@ -75,7 +77,7 @@ export function trollMarks(
     const x = Math.max(SIDE, Math.min(box.width - SIDE, tx));
     const y = Math.max(TOP, Math.min(box.height - BOTTOM, ty));
     if (Math.hypot(tx - x, ty - y) <= 24) {
-      if (inWalls(ring, yards, f)) marks.push({ id: f.id, x: tx, y: ty + 4 - 56 * monsterOf(f).size, deg: 90, count: 1, edge: false, kind });
+      if (inWalls(ring, yards, f)) marks.push({ id: f.id, x: tx, y: ty + (4 - 56 * monsterOf(f).size) * scale, deg: 90, count: 1, edge: false, kind });
       continue;
     }
     const near = marks.find((m) => m.edge && Math.hypot(m.x - x, m.y - y) < MERGE);

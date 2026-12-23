@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Image, View, type ImageSourcePropType } from 'react-native';
 import { wallArt } from '../data/wallArt';
-import { GATE, wallPieces, wallRuns, type WallLook, type Walls } from '../game/walls';
+import { gateways, wallPieces, wallRuns, type WallLook, type Walls } from '../game/walls';
 
 type Props = { walls: Walls; side: number; rank: number; look: WallLook; /** The runes flash. */ flash: boolean; worldW: number; worldH: number };
 
@@ -24,11 +24,12 @@ export const WallSide = memo(function WallSide({ walls, side, rank, look, flash,
   const px = (pct: number) => Math.round((pct / 100) * worldW);
   const py = (pct: number) => Math.round((pct / 100) * worldH);
   // Posts stand beside the way through, never in it. The gate's east post is also the first post of the door next to it.
+  const [[west, east]] = gateways(walls);
   const posts =
     side === 3
       ? [
-          { x: px(GATE[0]) - gate.w, size: 1 },
-          { x: px(GATE[1]), size: 1 },
+          { x: px(west) - gate.w, size: 1 },
+          { x: px(east), size: 1 },
           ...walls.yards.map((yard) => ({ x: px(yard.door[1]), size: DOOR_POST })),
         ]
       : [];

@@ -4,6 +4,7 @@ import { paidShare, type BuildPlan, type CostLine } from '../game/build';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { CostIcon } from './CostRow';
+import { amountSize, nameSize, useFieldScale } from './label';
 
 type SquareProps = {
   x: number;
@@ -23,6 +24,7 @@ type SquareProps = {
 
 /** A square marked out on the ground that fills from the bottom up. */
 function Square({ x, y, size, title, share = 0, active, bright, dim, children }: SquareProps) {
+  const scale = useFieldScale();
   // An ending scene shows the camp without its squares.
   if (useKidsStore((state) => state.scene)) return null;
   return (
@@ -40,7 +42,7 @@ function Square({ x, y, size, title, share = 0, active, bright, dim, children }:
       </View>
       {title ? (
         <View style={[styles.tag, bright && styles.tagBright]}>
-          <Text style={styles.tagText} numberOfLines={1}>
+          <Text style={[styles.tagText, nameSize(11, scale)]} numberOfLines={1}>
             {title}
           </Text>
         </View>
@@ -87,6 +89,7 @@ export function FillPad({ plan, x, y, size, active }: Props) {
 
 /** What is still missing, counting down as the square fills. */
 function Amounts({ plan }: { plan: Pick<BuildPlan, 'name' | 'cost'> }) {
+  const scale = useFieldScale();
   return plan.cost.map((line) => (
     <View
       key={line.kind}
@@ -95,7 +98,7 @@ function Amounts({ plan }: { plan: Pick<BuildPlan, 'name' | 'cost'> }) {
       accessibilityLabel={`${plan.name}: ${line.need - line.paid} ${line.kind} to go`}
     >
       <CostIcon kind={line.kind} size={13} />
-      <Text style={styles.amount}>{line.paid >= line.need ? '✓' : line.need - line.paid}</Text>
+      <Text style={[styles.amount, amountSize(19, 23, scale)]}>{line.paid >= line.need ? '✓' : line.need - line.paid}</Text>
     </View>
   ));
 }
@@ -124,10 +127,11 @@ export function PayTag({ plan }: { plan: Pick<BuildPlan, 'name' | 'cost'> }) {
 
 /** Stand here and everything on your back goes into the Storage Hall. */
 export function HallPad({ x, y, size, active, carrying }: { x: number; y: number; size: number; active: boolean; carrying: boolean }) {
+  const scale = useFieldScale();
   return (
     <Square x={x} y={y} size={size} active={active} bright={carrying}>
       <Text style={{ fontSize: size * 0.34 }}>📦</Text>
-      <Text style={styles.store}>Store</Text>
+      <Text style={[styles.store, amountSize(14, 17, scale)]}>Store</Text>
     </Square>
   );
 }

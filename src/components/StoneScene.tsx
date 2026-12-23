@@ -62,9 +62,11 @@ export function stoneShot(
   camp: { x: number; y: number },
   stonePx: number,
   box: { width: number; height: number },
-  pivot: { x: number; y: number }
+  pivot: { x: number; y: number },
+  /** How big the stone is drawn. A small one is brought closer. */
+  scale = 1
 ) {
-  const close = Math.min(4.2, (box.width * CLOSE_FILL) / Math.max(1, stonePx));
+  const close = Math.min(4.2 / scale, (box.width * CLOSE_FILL) / Math.max(1, stonePx));
   const near = { x: box.width / 2, y: box.height * 0.4 };
   const mid = { x: box.width / 2, y: box.height * 0.46 };
   const gateAt = { x: box.width / 2, y: box.height * 0.5 };
@@ -87,12 +89,13 @@ export function stoneShot(
   };
 }
 
-type StoneProps = { worldW: number; worldH: number; rising: boolean };
+/** `scale` is how big things on the field are drawn. */
+type StoneProps = { worldW: number; worldH: number; scale: number; rising: boolean };
 
 /** The dragon stone on the field. While its scene plays it comes up out of the ground, loses its moss and lights up. */
-export const DragonStone = memo(function DragonStone({ worldW, worldH, rising }: StoneProps) {
-  const w = Math.round((worldW * STONE.w) / 100);
-  const h = Math.round((worldH * STONE.h) / 100);
+export const DragonStone = memo(function DragonStone({ worldW, worldH, scale, rising }: StoneProps) {
+  const w = Math.round((worldW * STONE.w * scale) / 100);
+  const h = Math.round((worldH * STONE.h * scale) / 100);
   const size = { width: w, height: h };
   return (
     <View
@@ -186,9 +189,9 @@ const STEPS = [0, 1, 2, 3, 4, 5].map((i) => ({
 }));
 
 /** Everything that is only there while the scene plays: dust, falling moss, the light, and the lantern left at the gate. */
-export const StoneSceneField = memo(function StoneSceneField({ worldW, worldH, gate }: { worldW: number; worldH: number; gate: { x: number; y: number } }) {
-  const w = (worldW * STONE.w) / 100;
-  const h = (worldH * STONE.h) / 100;
+export const StoneSceneField = memo(function StoneSceneField({ worldW, worldH, scale, gate }: { worldW: number; worldH: number; scale: number; gate: { x: number; y: number } }) {
+  const w = (worldW * STONE.w * scale) / 100;
+  const h = (worldH * STONE.h * scale) / 100;
   const ring = worldW * 0.5;
   const dusk = over([
     [T.dusk - 0.01, 0],

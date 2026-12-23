@@ -43,6 +43,8 @@ describe('troll markers', () => {
 
   it('marks a visible troll only when it is in the camp', () => {
     expect(trollMarks([troll('a', 50, 50)], cam, world, box, ring)).toMatchObject([{ x: 200, y: 298, edge: false }]);
+    // Drawn smaller, a troll is lower, and so is its arrow.
+    expect(trollMarks([troll('a', 50, 50)], cam, world, box, ring, [], 0.5)).toMatchObject([{ x: 200, y: 324 }]);
     expect(trollMarks([troll('a', 50, 50)], { x: -1000, y: -850 }, world, { width: 0, height: 0 }, ring)).toEqual([]);
     expect(trollMarks([troll('a', 50, 50, 0)], cam, world, box, ring)).toEqual([]);
   });

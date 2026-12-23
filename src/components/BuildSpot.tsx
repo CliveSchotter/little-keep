@@ -5,6 +5,7 @@ import type { BuildPlan } from '../game/build';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { FillPad } from './FillPad';
+import { nameSize, useFieldScale } from './label';
 
 /** A saved game fills the levels in just after the field appears. That isn't building. */
 const SETTLE_MS = 1500;
@@ -25,6 +26,7 @@ type Props = {
 
 /** A plot on the field: the building with its name, or the square to stand on while there is none. */
 export function BuildSpot({ plan, x, y, w, h, faded, active, art, children }: Props) {
+  const scale = useFieldScale();
   const pop = useRef(new Animated.Value(1)).current;
   const born = useRef(Date.now());
   const seen = useRef(plan.level);
@@ -57,7 +59,7 @@ export function BuildSpot({ plan, x, y, w, h, faded, active, art, children }: Pr
       </Animated.View>
       <View style={[styles.tagHold, bare && styles.hidden]}>
         <View style={styles.tag}>
-          <Text style={styles.tagText}>{plan.maxLevel > 1 ? `${plan.short} ${plan.level}` : plan.short}</Text>
+          <Text style={[styles.tagText, nameSize(11, scale)]}>{plan.maxLevel > 1 ? `${plan.short} ${plan.level}` : plan.short}</Text>
         </View>
         {children}
       </View>

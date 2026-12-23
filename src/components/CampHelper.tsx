@@ -5,6 +5,7 @@ import { HELP_CHOP_MS, MEND_MS, type Helper } from '../game/helpers';
 import { colors, fonts } from '../theme/theme';
 import { IDLE_MS, Sprite } from './Actor';
 import { Backpack } from './Backpack';
+import { nameSize, useFieldScale } from './label';
 
 export const HELPER_SIZE = 54;
 const STEP_MS = 520;
@@ -14,6 +15,7 @@ type Props = Pick<Helper, 'id' | 'face' | 'doing' | 'struckAt' | 'wood'> & { at:
 
 /** A hero at work in the camp while the player is somebody else. The field moves `at` every frame, so this only draws again when they start something new. */
 export const CampHelper = memo(function CampHelper({ id, face, doing, struckAt, wood, at }: Props) {
+  const scale = useFieldScale();
   const action = doing === 'fight' ? 'attack' : doing === 'mend' ? 'chop' : doing;
   const cycle = { idle: IDLE_MS, walk: STEP_MS, attack: STRIKE_MS, chop: doing === 'mend' ? MEND_MS / 2 : HELP_CHOP_MS / 3 }[action];
   return (
@@ -29,7 +31,7 @@ export const CampHelper = memo(function CampHelper({ id, face, doing, struckAt, 
         <Sprite who={id} action={action} size={HELPER_SIZE} dir={face} cycleMs={cycle} take={doing === 'fight' ? struckAt : 0} />
       </View>
       {doing === 'mend' ? <Text style={styles.tool}>🔨</Text> : null}
-      <Text style={styles.name} numberOfLines={1}>
+      <Text style={[styles.name, nameSize(10, scale)]} numberOfLines={1}>
         {HEROES.find((h) => h.id === id)?.name}
       </Text>
     </Animated.View>

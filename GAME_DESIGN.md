@@ -245,6 +245,7 @@ A map can end on a scene that is watched on the field itself, before its story c
 Daniel asked for this on 2026-12-23. Which buildings, what they do and how far the walls move are first choices, easy to change.
 
 - `townOf` in `src/game/town.ts` says where the walls stand on each map. They move out to the west on map 2, the east on map 3 and the north on map 4. The south side stays, with the gate. Old Quill and the quest flag are on the square in front of the hut on every map (`FLAG`). The first camp in the middle never changes, so nothing gets crowded: new buildings stand in yards off the edge of the screen, and the view follows the hero there.
+- Once the wall takes in the gold mine, the camp opens up: buildings, walls, trees, heroes and monsters are drawn at 78% (`OPEN_SCALE`, `drawScale` in `src/game/town.ts`) on the same land, so there is more ground between them. Places, walking, reach, archer range and raids stay as they were, and so do saved games. Names keep their size on the screen, and a square takes taps on at least 52 px. Daniel picked this on 2026-12-23 over only spreading out or only panning out.
 - Each new building opens on its map (`fromMap` in `src/data/catalog.ts`), and its square is marked out one map early. None of them is needed to win a map. What they do is in `src/game/perks.ts` and in `produces`.
 
 | map | new | per level (up to 3) |

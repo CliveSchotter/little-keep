@@ -2,7 +2,7 @@ import { HUT_FROM } from '../data/campaign';
 import { maxWallEdgeHp } from './combat';
 import { towerRanks, wallRank, type KeepSnap } from './keep';
 import type { MonsterKind } from './monsters';
-import { WALL_SIDES, openYards, type Town } from './town';
+import { WALL_SIDES, drawScale, openYards, type Town } from './town';
 import { CAMP, FORT_NAMES } from './world';
 
 /** What each wall is called, from the first one up. The wall has the rank of the weakest corner tower. */
@@ -44,7 +44,7 @@ export function wallLook(hp: number, max: number): WallLook {
   return hp < max / 2 ? 'hurt' : 'ok';
 }
 
-/** The opening in the south wall, in % of the world. */
+/** The opening in the south wall, in % of the world, before `drawScale`. */
 export const GATE_W = 5.94;
 
 /** A straight stretch of wall, in % of the world. It runs right when `flat`, and down when not. */
@@ -86,7 +86,8 @@ export function wallRuns({ ring, yards }: Walls, side: number): WallRun[] {
 
 /** The ways through the south wall, as [west, east]: the camp's gate, then the door to each mine yard. */
 export function gateways({ yards }: Walls): [number, number][] {
-  return [[GATE[0], GATE[1]], ...yards.map((y) => y.door)];
+  const half = (GATE_W / 2) * drawScale(yards);
+  return [[CAMP.x - half, CAMP.x + half], ...yards.map((y) => y.door)];
 }
 
 /** How close the hero comes before a gate opens, how close a raider keeps it shut, and where the hero walks through it. */
