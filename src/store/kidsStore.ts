@@ -8,7 +8,7 @@ import type { BuildingId, Fund, HeroId, QuestId, Resources } from '../data/types
 import { MINI_GAMES } from '../data/miniGames';
 import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
-import { CARRY_MAX, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
+import { CARRY_MAX, carryRoom, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
 import { buildPlan, shortText, towerIndex, type BuildSite } from '../game/build';
 import { campaignComplete, currentLevel, levelsCleared, mapReached, mapsWonByOldSave, type ProgressSnap } from '../game/progress';
 import { emptySpotFund, firstStage, spotCost, spotOf, type SpotFund } from '../game/spots';
@@ -218,10 +218,10 @@ function emptyFund(): Fund {
   return { wood: 0, coins: 0 };
 }
 
-function takeCarry(state: KidsState, n: number) {
-  const room = Math.max(0, CARRY_MAX - state.carryingWood - state.carryingCoins);
-  const taken = Math.min(Math.max(0, n), room);
-  return { taken, leftover: Math.max(0, n) - taken, total: state.carryingWood + state.carryingCoins + taken };
+function takeCarry(state: KidsState, kind: 'wood' | 'coins', n: number) {
+  const taken = Math.min(Math.max(0, n), carryRoom(state)[kind]);
+  const total = (kind === 'wood' ? state.carryingWood : state.carryingCoins) + taken;
+  return { taken, leftover: Math.max(0, n) - taken, total };
 }
 
 function pullLoot(state: KidsState, wantW: number, wantC: number) {
@@ -389,15 +389,15 @@ export const useKidsStore = create<KidsState>()(
 
       pickWood: (n, quiet) => {
         const state = get();
-        const { taken, leftover, total } = takeCarry(state, n);
+        const { taken, leftover, total } = takeCarry(state, 'wood', n);
         if (!taken) {
-          const message = 'Back is full. Empty it at the Storage Hall.';
+          const message = 'Your wood pile is full. Empty it at the Storage Hall.';
           if (!quiet) set({ lastMessage: message });
           return { ok: false, message, taken: 0, leftover: n };
         }
         const message =
           leftover || total >= CARRY_MAX
-            ? `Back is full (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
+            ? `Your wood pile is full (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
             : `🪵 stacked ${total}/${CARRY_MAX}. Empty it at the Storage Hall.`;
         set({ carryingWood: state.carryingWood + taken, lastMessage: quiet ? state.lastMessage : message });
         return { ok: true, message, taken, leftover };
@@ -405,15 +405,15 @@ export const useKidsStore = create<KidsState>()(
 
       pickCoins: (n, quiet) => {
         const state = get();
-        const { taken, leftover, total } = takeCarry(state, n);
+        const { taken, leftover, total } = takeCarry(state, 'coins', n);
         if (!taken) {
-          const message = 'Back is full. Empty it at the Storage Hall.';
+          const message = 'Your coin pile is full. Empty it at the Storage Hall.';
           if (!quiet) set({ lastMessage: message });
           return { ok: false, message, taken: 0, leftover: n };
         }
         const message =
           leftover || total >= CARRY_MAX
-            ? `Back is full (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
+            ? `Your coin pile is full (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
             : `🪙 stacked ${total}/${CARRY_MAX}. Empty it at the Storage Hall.`;
         set({ carryingCoins: state.carryingCoins + taken, lastMessage: quiet ? state.lastMessage : message });
         return { ok: true, message, taken, leftover };
@@ -731,15 +731,11 @@ export const useKidsStore = create<KidsState>()(
           ...p.resources,
           coins: p.resources?.coins ?? current.resources.coins,
         };
-        const extra = carryingWood + carryingCoins - CARRY_MAX;
-        if (extra > 0) {
-          const dumpW = Math.min(carryingWood, extra);
-          carryingWood -= dumpW;
-          const dumpC = extra - dumpW;
-          carryingCoins -= dumpC;
-          resources.wood += dumpW;
-          resources.coins += dumpC;
-        }
+        // Anything over a pile's limit goes into the Storage Hall.
+        resources.wood += Math.max(0, carryingWood - CARRY_MAX);
+        resources.coins += Math.max(0, carryingCoins - CARRY_MAX);
+        carryingWood = Math.min(carryingWood, CARRY_MAX);
+        carryingCoins = Math.min(carryingCoins, CARRY_MAX);
         const hydrated = hydrateTowers(p.towerLevels, p.fortLevel);
         const buildingLevels = { ...current.buildingLevels, ...p.buildingLevels };
         buildingLevels.wall = hydrated.fortLevel;

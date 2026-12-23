@@ -18,6 +18,7 @@ export type Action =
   | { kind: 'meet'; who: HeroId; at: Spot }
   | { kind: 'quest'; at: Spot }
   | { kind: 'open'; at: Spot }
+  /** A pile is full, and what is here would go on it. */
   | { kind: 'full' }
   | { kind: 'idle' };
 
@@ -29,12 +30,13 @@ export type Around = {
   under: BuildPlan | undefined;
   /** On the square of the map's place, with something to put in. */
   onSpot?: boolean;
-  /** Pieces on the hero's back, and whether any more fit. */
+  /** Pieces on the hero's back, and which of the two piles is full. */
   carrying: number;
-  full: boolean;
+  fullWood: boolean;
+  fullCoins: boolean;
   mineId?: string;
   treeId?: string;
-  /** One the map's goal asks for. It goes first, and can be chopped with a full back. */
+  /** One the map's goal asks for. It goes first, and can be chopped with a full wood pile. */
   goalTreeId?: string;
   /** What needs mending. Leave empty when there is no wood to mend it with. */
   damaged: RepairTarget[];
@@ -84,9 +86,9 @@ export function nextAction(a: Around): Action {
   if (near.length) return near[0].act;
 
   if (a.goalTreeId) return { kind: 'chop', id: a.goalTreeId };
-  if (!a.full && a.mineId) return { kind: 'mine', id: a.mineId };
-  if (!a.full && a.treeId) return { kind: 'chop', id: a.treeId };
+  if (!a.fullCoins && a.mineId) return { kind: 'mine', id: a.mineId };
+  if (!a.fullWood && a.treeId) return { kind: 'chop', id: a.treeId };
   if (nearHall(a.hero)) return { kind: 'open', at: PLOTS.store };
-  if (a.full) return { kind: 'full' };
+  if (a.mineId || a.treeId) return { kind: 'full' };
   return { kind: 'idle' };
 }

@@ -60,7 +60,8 @@ export const PLOTS = {
   inn: { x: 32.4, y: 41.6, w: 6.4 },
 } as const;
 
-export const FLAG = { x: 54.2, y: 66 };
+/** The quest flag: inside the walls on every map, on the grass beside the hut. Clear of the start, every square and the friends. */
+export const FLAG = { x: 44.2, y: 45.9 };
 
 /** The corners of the first camp. Later maps have theirs further out, see `townOf`. */
 export const TOWER_SLOTS = [
@@ -196,8 +197,27 @@ export const CHOP_REACH = 5.2;
 /** A small pine is only cut on the walk when its trunk is this close to the path. */
 export const PATH_REACH = 1.6;
 export const HUT_REACH = 7;
-/** Total wood + coins that can sit on your back before you must empty it at the Storage Hall. */
+/** How much wood, and how many coins, fit on your back before you must go to the Storage Hall. Each has its own pile, and full piles are the same height. */
 export const CARRY_MAX = 20;
+
+export type Load = { carryingWood: number; carryingCoins: number };
+
+/** Room left on each pile. */
+export function carryRoom(s: Load) {
+  return { wood: Math.max(0, CARRY_MAX - s.carryingWood), coins: Math.max(0, CARRY_MAX - s.carryingCoins) };
+}
+
+/** 0 to 1, how much of everything the hero can carry is on their back. Two full piles weigh what one full back did. */
+export function carryLoad(s: Load): number {
+  return Math.min(1, (s.carryingWood + s.carryingCoins) / (CARRY_MAX * 2));
+}
+
+/** What to say when a pile is full, or null while both have room. */
+export function fullText(s: Load): string | null {
+  const { wood, coins } = carryRoom(s);
+  if (wood && coins) return null;
+  return `${!wood && !coins ? 'Both your piles are' : wood ? 'Your coin pile is' : 'Your wood pile is'} full.`;
+}
 export const PICK_REACH = 3.4;
 export const MAGNET_REACH = 6.5;
 export const STACK_MS = 140;

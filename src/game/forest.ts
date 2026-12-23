@@ -209,7 +209,7 @@ export function nearestTree(x: number, y: number, reach: number, chopped: Record
   return nearest(woods, x, y, chopped, () => reach);
 }
 
-/** The closest of the trees the map's goal asks for. They fall even when the hero's back is full, or the goal would be stuck. */
+/** The closest of the trees the map's goal asks for. They fall even when the hero's wood pile is full, or the goal would be stuck. */
 export function goalTree(x: number, y: number, reach: number, chopped: Record<string, boolean>, ids: string[], woods: Forest) {
   return nearest(woods, x, y, chopped, (p) => (ids.includes(p.id) ? reach : -1));
 }

@@ -51,6 +51,9 @@ import {
   HORDE_SPEED,
   MAP,
   CARRY_MAX,
+  carryLoad,
+  carryRoom,
+  fullText,
   DESTACK_MS,
   FLY_MS,
   MAGNET_REACH,
@@ -159,7 +162,7 @@ const DOES: Record<Exclude<Action['kind'], 'build' | 'spot' | 'fight' | 'idle'>,
   meet: { glyph: '👋', label: 'Meet' },
   quest: { glyph: '🚩', label: 'Quest' },
   open: { glyph: '📦', label: 'Look in' },
-  full: { glyph: '🎒', label: 'Back full' },
+  full: { glyph: '🎒', label: 'Pile full' },
 };
 const STRIKE_MS = 360;
 /** One step cycle with an empty back. A load slows the feet as well as the pace. */
@@ -588,13 +591,13 @@ export function KeepField() {
       // A finished swing stays busy until it pays out below, or holding a direction would restart it forever.
       const busy = chopping || mining || chopTarget.current !== null || mineTarget.current !== null;
       const bagNow = useKidsStore.getState();
-      const carryLoad = Math.min(1, (bagNow.carryingWood + bagNow.carryingCoins) / CARRY_MAX);
-      const room = Math.max(0, CARRY_MAX - bagNow.carryingWood - bagNow.carryingCoins);
+      const load = carryLoad(bagNow);
+      const room = carryRoom(bagNow);
 
       let mx = stickRef.current.x + fieldStickRef.current.x + keysRef.current.x;
       let my = stickRef.current.y + fieldStickRef.current.y + keysRef.current.y;
       const mag = Math.hypot(mx, my);
-      const speed = walkSpeed(mag, carryLoad, pace(bagNow.buildingLevels));
+      const speed = walkSpeed(mag, load, pace(bagNow.buildingLevels));
       const w = worldRef.current;
 
       if (busy || mag > 0.15) movedAt.current = nowTick;
@@ -608,7 +611,7 @@ export function KeepField() {
           y: Math.max(4, Math.min(96, posRef.current.y + my * speed * dt)),
         };
         const readyMine =
-          room > 0
+          room.coins > 0
             ? woods.mines.find(
                 (m) =>
                   canMine(m, choppedRef.current, minesOpenRef.current) &&
@@ -617,7 +620,7 @@ export function KeepField() {
               )
             : undefined;
         const tree =
-          room > 0
+          room.wood > 0
             ? treeOnWalk(next.x, next.y, mx, my, choppedRef.current, woods)
             : goalTree(next.x, next.y, CHOP_REACH, choppedRef.current, ringedRef.current, woods);
         if (readyMine) {
@@ -677,7 +680,7 @@ export function KeepField() {
       const standMine =
         !busy &&
         !mineTarget.current &&
-        room > 0 &&
+        room.coins > 0 &&
         woods.mines.find(
           (m) =>
             canMine(m, choppedRef.current, minesOpenRef.current) &&
@@ -899,20 +902,21 @@ export function KeepField() {
       let dropsMoved = false;
       if (dropsRef.current.length) {
         const bagPick = useKidsStore.getState();
-        let roomLeft = Math.max(0, CARRY_MAX - bagPick.carryingWood - bagPick.carryingCoins);
-        const canPick = roomLeft > 0 && nowTick - lastPick.current >= STACK_MS;
+        const left = carryRoom(bagPick);
+        const fits = (drop: Drop) => (drop.kind === 'wood' ? left.wood : left.coins) > 0;
+        const canPick = nowTick - lastPick.current >= STACK_MS;
         let picked: Drop | null = null;
         let pickedD = 999;
         const kept: Drop[] = [];
         for (const drop of dropsRef.current) {
           const d = distPct(p.x, p.y, drop.x, drop.y);
-          if (canPick && d <= PICK_REACH && d < pickedD) {
+          if (canPick && fits(drop) && d <= PICK_REACH && d < pickedD) {
             if (picked) kept.push(picked);
             picked = drop;
             pickedD = d;
             continue;
           }
-          if (roomLeft > 0 && d <= MAGNET_REACH) {
+          if (fits(drop) && d <= MAGNET_REACH) {
             const pull = Math.min(1, 12 * dt);
             kept.push({
               ...drop,
@@ -1109,7 +1113,8 @@ export function KeepField() {
       under: planUnder(p, ALL_SITES.map((site) => buildPlan(s, site)), town),
       onSpot: onSpotPad(p, spot) && canPaySpot(spotCost(s)),
       carrying,
-      full: carrying >= CARRY_MAX,
+      fullWood: !carryRoom(s).wood,
+      fullCoins: !carryRoom(s).coins,
       mineId: woods.mines.find(
         (m) =>
           canMine(m, choppedRef.current, minesOpenRef.current) &&
@@ -1145,7 +1150,7 @@ export function KeepField() {
     } else if (act.kind === 'chop') {
       const tree = pineById(act.id, woods);
       if (tree) startChop(tree);
-    } else if (act.kind === 'full') say('Your back is full. Empty it at the Storage Hall.');
+    } else if (act.kind === 'full') say(`${fullText(useKidsStore.getState()) ?? ''} Empty it at the Storage Hall.`.trim());
     else say('Walk up to a pine, a friend or the Storage Hall, and this button lights up.');
   };
 
@@ -1175,6 +1180,11 @@ export function KeepField() {
         return;
       }
     }
+    // The flag stands beside the hut, so it gets the tap before the buildings.
+    if (hitPct(px, py, FLAG.x, FLAG.y, 40, world.w, world.h)) {
+      setSelected('flag');
+      return;
+    }
     for (const { site } of plans) {
       if (site.startsWith('tower-')) continue;
       const at = PLOTS[site as keyof typeof PLOTS];
@@ -1192,10 +1202,6 @@ export function KeepField() {
         return;
       }
       setSelected('mine');
-      return;
-    }
-    if (hitPct(px, py, FLAG.x, FLAG.y, 48, world.w, world.h)) {
-      setSelected('flag');
       return;
     }
     for (const slot of town.slots) {
@@ -1226,7 +1232,7 @@ export function KeepField() {
       .reverse()
       .find((p) => !chopped[p.id] && reachable.has(p.id) && pineTapped(p, px, py, world.w, world.h));
     if (!pine) return;
-    if ((carryTotal < CARRY_MAX || ringedRef.current.includes(pine.id)) && !chopTarget.current && !mineTarget.current) startChop(pine);
+    if ((carryingWood < CARRY_MAX || ringedRef.current.includes(pine.id)) && !chopTarget.current && !mineTarget.current) startChop(pine);
     else doAction();
   };
 
@@ -1271,7 +1277,7 @@ export function KeepField() {
   const working = Boolean(chopId || mineId);
   const striking = !working && now - struckAt < STRIKE_MS;
   const heroAction = working ? 'chop' : striking ? 'attack' : walking ? 'walk' : 'idle';
-  const heroCycle = { chop: SMALL_CHOP_MS, attack: STRIKE_MS, walk: STEP_MS * (1 + 0.5 * Math.min(1, carryTotal / CARRY_MAX)), idle: IDLE_MS }[heroAction];
+  const heroCycle = { chop: SMALL_CHOP_MS, attack: STRIKE_MS, walk: STEP_MS * (1 + 0.5 * carryLoad({ carryingWood, carryingCoins })), idle: IDLE_MS }[heroAction];
   const hero = posRef.current;
   const feetY = hero.y + (world.h > 0 ? (HERO_FEET / world.h) * 100 : 0);
   const pinesShown = world.w > 0 ? woods.pines.filter((p) => pineInView(p, camXY, box, world)) : [];
@@ -1290,7 +1296,7 @@ export function KeepField() {
   const act = actionNow();
   const busyNow = Boolean(chopId || mineId);
   const aimId = chopId ?? (act.kind === 'chop' ? act.id : undefined);
-  const full = carryTotal >= CARRY_MAX;
+  const full = fullText({ carryingWood, carryingCoins });
   const under = planUnder(hero, plans, town);
   const does = chopId
     ? DOES.chop
@@ -1319,9 +1325,9 @@ export function KeepField() {
   else if (under && !canPay(under)) hint = `This square needs more. ${findText(under)}`;
   else if (seekSpot) hint = spotStage === 1 && spot!.cost && !spotReady(spotLines) ? `You need more ${missing}.` : spot!.hints[spotStage];
   else if (seekMine) hint = 'Blink sees gold! Follow the gold arrow and chop the pines with a gold ring.';
-  else if (errand) hint = full ? 'Your back is full. Follow the gold arrow to the Storage Hall.' : errand.hint;
+  else if (errand) hint = full ? `${full} Follow the gold arrow to the Storage Hall.` : errand.hint;
   else if (goal?.status === 'ready') hint = 'You have enough! Follow the arrow and stand on the square.';
-  else if (full) hint = 'Your back is full. Follow the gold arrow to the Storage Hall.';
+  else if (full) hint = `${full} Follow the gold arrow to the Storage Hall.`;
   else if (goal) hint = findText(goal);
   else if (done) hint = 'The keep is yours.';
   else hint = 'Look at the goal above.';
@@ -1741,7 +1747,7 @@ export function KeepField() {
                 ]}
               >
                 {Array.from({ length: visCoins }, (_, i) => (
-                  <View key={`c-${i}`} style={[styles.coinBit, { bottom: i * 8 }]} />
+                  <View key={`c-${i}`} style={[styles.coinFlat, { bottom: i * 8 }]} />
                 ))}
               </View>
             ) : null}
@@ -1870,7 +1876,7 @@ export function KeepField() {
         />
       </View>
 
-      <ActionButton glyph={does.glyph} label={does.label} lit={lit} load={carryTotal / CARRY_MAX} onPress={doAction} />
+      <ActionButton glyph={does.glyph} label={does.label} lit={lit} wood={carryingWood / CARRY_MAX} coins={carryingCoins / CARRY_MAX} onPress={doAction} />
 
       {selected ? <FieldSheet target={selected} onClose={() => setSelected(null)} /> : null}
     </View>
@@ -2014,6 +2020,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#8B5A2B',
     borderWidth: 1.5,
     borderColor: '#4A2E16',
+  },
+  // A coin lying on the pile, as thick as a log, so piles of the same count are the same height.
+  coinFlat: {
+    position: 'absolute',
+    width: 18,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#F2C14E',
+    borderWidth: 1.5,
+    borderColor: '#C4922A',
   },
   coinBit: {
     position: 'absolute',

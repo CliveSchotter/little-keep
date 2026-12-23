@@ -186,4 +186,12 @@ describe('playing', () => {
     useKidsStore.getState().rollGoals(false);
     expect(useKidsStore.getState().goalsRolledUp).toBe(false);
   });
+
+  it('has a limit for wood and another for coins', () => {
+    const game = () => useKidsStore.getState();
+    expect(game().pickWood(25)).toMatchObject({ taken: 20, leftover: 5 });
+    expect(game().pickWood(1).ok).toBe(false);
+    expect(game().pickCoins(25)).toMatchObject({ taken: 20, leftover: 5 });
+    expect([game().carryingWood, game().carryingCoins]).toEqual([20, 20]);
+  });
 });
