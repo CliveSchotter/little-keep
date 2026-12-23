@@ -1,7 +1,9 @@
 import type { Foe } from '../combat';
 import { MAX_HERO_LEVEL, SKILL_LEVELS, XP, heroPower, hitList, hitMs, hitPower, hurt, joinXp, levelOf, levelProgress, nextSkill, partyPower, shareXp, skillText, xpForLevel } from '../heroes';
 import { BOSS_HP } from '../combat';
-import { TROLL_HP } from '../world';
+import { MONSTERS, trollHp } from '../monsters';
+
+const TROLL_HP = trollHp(1);
 
 const troll = (id: string, x: number, hp = TROLL_HP): Foe => ({ id, x, y: 0, coins: 8, hp, max: TROLL_HP, nextBash: 0 });
 
@@ -35,7 +37,7 @@ describe('hero levels', () => {
   });
 
   it('give the hero who did it everything and the rest half', () => {
-    expect(shareXp(['pip', 'mira'], { pip: 18 }, XP.troll, 'pip')).toEqual({
+    expect(shareXp(['pip', 'mira'], { pip: 18 }, MONSTERS.troll.xp, 'pip')).toEqual({
       heroXp: { pip: 22, mira: 2 },
       ups: [{ id: 'pip', level: 2 }],
     });

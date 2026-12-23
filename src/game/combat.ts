@@ -1,14 +1,15 @@
 import type { BuildingId } from '../data/types';
+import type { MonsterKind } from './monsters';
 import type { Ring } from './town';
 
 export const BASH_MS = 720;
 export const BASH_REACH = 5.4;
 
 /** `still` ones guard a place in the woods and never walk to the camp. Dazed ones neither walk nor bash for a moment. */
-export type Foe = { id: string; x: number; y: number; coins: number; hp: number; max: number; nextBash: number; raided?: boolean; still?: boolean; dazedUntil?: number; boss?: 'thump' };
+export type Foe = { id: string; x: number; y: number; coins: number; hp: number; max: number; nextBash: number; raided?: boolean; still?: boolean; dazedUntil?: number; boss?: 'thump'; /** A troll when it is left out. */ kind?: MonsterKind };
 
-/** Thump the drum troll takes a lot of shooing. */
-export const BOSS_HP = 14;
+/** Thump the drum troll takes more shooing than a giant. */
+export const BOSS_HP = 40;
 
 export type BashHit =
   | { kind: 'wall'; i: number }

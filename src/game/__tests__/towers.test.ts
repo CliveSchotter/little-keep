@@ -1,5 +1,5 @@
 import type { Foe } from '../combat';
-import { ARROW_MS, TOWER_SHOT_MS, landArrow, nextTowerShot, roundTower, towerTarget } from '../towers';
+import { ARROW_MS, TOWER_SHOT_MS, arrowHit, towerRange, landArrow, nextTowerShot, roundTower, towerTarget } from '../towers';
 import { TOWER_SLOTS } from '../world';
 
 const troll = (id: string, x: number, y: number, hp = 3): Foe => ({ id, x, y, hp, max: 3, coins: 8, nextBash: 0 });
@@ -13,8 +13,19 @@ describe('tower archers', () => {
     expect(towerTarget(first, 0, 36, [near])).toBeNull();
     expect(towerTarget(first, 1, 0, [near])).toBeNull();
     expect(towerTarget(first, 1, 36, [{ ...near, hp: 0 }])).toBeNull();
-    expect(towerTarget(first, 1, 36, [troll('b', first.x + 13.5, first.y)])).toBeNull();
-    expect(towerTarget(first, 2, 36, [troll('b', first.x + 13.5, first.y)])?.id).toBe('b');
+    expect(towerTarget(first, 1, 36, [troll('b', first.x + 9.2, first.y)])).toBeNull();
+    expect(towerTarget(first, 2, 36, [troll('b', first.x + 9.2, first.y)])?.id).toBe('b');
+  });
+
+  it('reach a little further with every level, and never across the camp', () => {
+    expect([1, 2, 3, 4].map((n) => towerRange(n))).toEqual([8.75, 9.5, 10.25, 11]);
+    expect(towerRange(4, 2.25)).toBeLessThan((TOWER_SLOTS[1].x - TOWER_SLOTS[0].x) / 2);
+  });
+
+  it('hit harder from a better tower', () => {
+    const shot = { ...nextTowerShot(TOWER_SLOTS, -1, all, all, [near], 0)!, level: 3 };
+    expect(arrowHit(1)).toBe(1);
+    expect(landArrow([near], shot).foes[0].hp).toBe(1.5);
   });
 
   it('take turns when more than one can shoot', () => {

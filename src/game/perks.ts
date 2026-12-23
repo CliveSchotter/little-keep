@@ -1,5 +1,4 @@
 import type { BuildingId } from '../data/types';
-import { wallGrowth, type Ring } from './town';
 
 /** What the buildings of the later maps do for you, by their level. */
 type Levels = Partial<Record<BuildingId, number>>;
@@ -19,7 +18,7 @@ export function withBonus(xp: number, levels: Levels): number {
   return Math.round(xp * (1 + 0.25 * (levels.fountain ?? 0)));
 }
 
-/** How much further towers shoot, in % of the world: corners further apart have more wall to look after, and the archery range helps. */
-export function towerExtra(ring: Ring, levels: Levels): number {
-  return wallGrowth(ring) + 1.5 * (levels.archery ?? 0);
+/** How much further towers shoot with an archery range, in % of the world. */
+export function towerExtra(levels: Levels): number {
+  return 0.75 * (levels.archery ?? 0);
 }

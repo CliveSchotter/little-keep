@@ -62,7 +62,7 @@ Rules and numbers are in `src/game/heroes.ts`. A **hero level** is not a map; ma
 - Every level hits 10% harder (of a first-level hit) and a little faster, and adds 2 power, which quests ask for.
 - Each hero learns one skill at level 3 that grows at 8, 15 and 25: Pip's **Big Sweep** hits more trolls at once, Mira's **Long Shot** reaches further, Blink's **Dazzle** makes trolls stand still, Nana's **Mending** gives the camp health back for every troll she shoos.
 - A new friend joins one level behind the best. Saves from before this get 80 XP for every won map.
-- Trolls have 3 health on every map so far. From hero level 21 one hit is enough, so later lands need tougher trolls.
+- Trolls get tougher from map to map faster than heroes do, see "Raids and monsters".
 
 ## Quests (gentle)
 
@@ -226,7 +226,7 @@ Daniel asked for this on 2026-12-23. Which buildings, what they do and how far t
 | 5 | Workshop | builds cost less |
 | 6 | Stable | heroes walk 8% faster |
 | 7 | Fairy Fountain | 25% more XP |
-| 8 | Archery Range | towers shoot farther |
+| 8 | Archery Range | towers shoot 0.75% of the world farther |
 | 9 | Mill (hut 3) | 3 more food from the farm |
 | 10 | Inn | 3 more food and 1 coin from the farm |
 
@@ -326,6 +326,23 @@ Home becomes the field. Do not invent a second economy.
 ## Home screen space
 
 The map gets the room. The header is one row, and the level goals and what to build next share one strip that rolls up (`GuideStrip`, saved as `goalsRolledUp`). Only recruited heroes have a portrait on the map, and the Camp button shows only away from the camp. Labels, squares and controls should not overlap on a phone 390 px wide or more.
+
+## Raids and monsters
+
+Daniel asked on 2026-12-23 for archers with a certain range, tougher trolls, and bigger and different monsters. Which monsters, numbers and maps are first choices, all in `src/game/monsters.ts` and `src/game/towers.ts`.
+
+- **Archers** reach 8% of the world plus 0.75 per tower level, plus 0.75 per archery range level (`towerRange`). That covers a corner, not the walls between, so heroes have to defend the middle. A blue ring shows the range: clearly beside a tower or with its sheet open, faintly for every tower during a raid. Better towers also hit harder (`arrowHit`).
+- **Trolls** have 3 health on map 1 and 10 on map 10 (`trollHp`). At the usual hero level that is 3 hits early on and 5 later. Thump has 40.
+
+| monster | from map | health | pace | bash | what it does |
+|---------|----------|--------|------|------|--------------|
+| Troll | 1 | 1x | 1x | 1 | takes wood |
+| Goblin | 2 | half | 1.7x | 1 | comes in twos and takes coins |
+| Giant | 4 | 4x | 0.62x | 3 | twice as tall, breaks walls fast |
+
+- `raidParty` says who comes: a map's first group is trolls alone, later groups swap a troll for two goblins, and from map 4 the last group brings a giant (from map 7 the last two). Every third patrol after that has one too.
+- Like the trolls they are shooed, never slain, and the cold is what drives them down from the mountain.
+- Pictures: `scripts/build-monsters.py` draws the goblin and the giant with their movements. A trolls-only save still loads: a foe without a `kind` is a troll.
 
 ## The gold mine by the camp
 

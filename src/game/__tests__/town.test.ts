@@ -72,13 +72,12 @@ describe('the growing town', () => {
     expect(siteAt('tower-3', townOf(4))).toMatchObject({ x: ring.r, y: ring.b });
   });
 
-  it('lets towers cover the longer walls as well as the first ones', () => {
-    const troll = (y: number) => ({ id: 'a', x: 0, y, hp: 3, max: 3, coins: 8, nextBash: 0 });
-    for (const n of [1, 2, 4, 10]) {
-      const { ring, slots } = townOf(n);
-      const at = { ...troll(ring.t), x: (ring.l + ring.r) / 2 };
-      expect(towerTarget(slots[0], 2, 46, [at], towerExtra(ring, NOTHING_BUILT))).toBe(at);
-    }
+  it('leaves the middle of the walls to the heroes, once they have moved out', () => {
+    const { ring, slots } = townOf(4);
+    const troll = (x: number, y: number) => ({ id: 'a', x, y, hp: 3, max: 3, coins: 8, nextBash: 0 });
+    const best = towerExtra({ ...NOTHING_BUILT, archery: 3 });
+    expect(slots.some((s) => towerTarget(s, 4, 46, [troll((ring.l + ring.r) / 2, ring.t)], best))).toBe(false);
+    expect(towerTarget(slots[0], 1, 46, [troll(ring.l + 5, ring.t - 5)])).not.toBeNull();
   });
 
   it('gives each building something to do', () => {

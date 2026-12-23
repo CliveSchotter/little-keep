@@ -219,9 +219,6 @@ export function walkSpeed(push: number, load: number, pace = 1): number {
   return WALK_SPEED * pace * clamp(push) * (1 - LOAD_DRAG * clamp(load));
 }
 
-export const TROLL_HP = 3;
-export const TROLL_AGGRO = 18;
-export const TROLL_SPEED = 11;
 export const HORDE_SPEED = 4.5;
 export const CHOP_REACH = 5.2;
 /** A small pine is only cut on the walk when its trunk is this close to the path. */

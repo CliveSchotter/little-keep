@@ -6,6 +6,7 @@ import { LEVELS } from '../data/campaign';
 import { BUILDINGS, HEROES, NOTHING_BUILT, QUESTS } from '../data/catalog';
 import type { BuildingId, Fund, HeroId, QuestId, Resources } from '../data/types';
 import { MINI_GAMES } from '../data/miniGames';
+import { MONSTERS, type MonsterKind } from '../game/monsters';
 import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
 import { CAMP_MINE, CAMP_MINE_ID, CARRY_MAX, carryRoom, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
@@ -95,7 +96,8 @@ export interface KidsState {
   /** Moves one piece of each kind from your back into the Storage Hall. */
   storePiece: () => { wood: number; coins: number };
   chargeTower: (i: number) => { ok: boolean; message: string };
-  raidCamp: () => { ok: boolean; message: string };
+  /** A monster got into the hut and grabs what its kind likes. */
+  raidCamp: (kind?: MonsterKind) => { ok: boolean; message: string };
   hitWall: (i: number, n?: number) => { ok: boolean; message: string; hp: number };
   hitTower: (i: number, n?: number) => { ok: boolean; message: string; hp: number };
   hitBuilding: (id: BuildingId, n?: number) => { ok: boolean; message: string; hp: number };
@@ -703,13 +705,14 @@ export const useKidsStore = create<KidsState>()(
         set({ hordeWave: n, hordeLevelN: levelN });
       },
 
-      raidCamp: () => {
-        const n = Math.min(3, get().resources.wood);
+      raidCamp: (kind = 'troll') => {
+        const { one, takes } = MONSTERS[kind];
+        const n = Math.min(3, get().resources[takes]);
         const message = n
-          ? `A troll nicked ${n} wood! Shoo it out of the camp.`
-          : 'A troll is in the camp! Shoo it away.';
+          ? `${one} nicked ${n} ${takes === 'coins' && n === 1 ? 'coin' : takes}! Shoo it out of the camp.`
+          : `${one} is in the camp! Shoo it away.`;
         set({
-          resources: n ? { ...get().resources, wood: get().resources.wood - n } : get().resources,
+          resources: n ? { ...get().resources, [takes]: get().resources[takes] - n } : get().resources,
           lastMessage: message,
           messageAt: Date.now(),
         });

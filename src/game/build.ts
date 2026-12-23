@@ -102,8 +102,8 @@ function costLines(state: BuildSnap, cost: Partial<Resources>, fund?: Fund): Cos
 function gainText(state: BuildSnap, site: BuildSite, level: number): string {
   if (towerIndex(site) >= 0) {
     return level === 0
-      ? 'It shoos trolls away from this corner.'
-      : `A ${FORT_NAMES[level + 1]} tower is tougher and shoots farther.`;
+      ? 'Its archer shoos anyone who steps inside the ring around it.'
+      : `A ${FORT_NAMES[level + 1]} tower is tougher, hits harder and shoots a bit farther.`;
   }
   if (site === 'castle') {
     const opens = BUILDINGS.find((b) => b.unlockCastle === level + 1);
@@ -116,7 +116,7 @@ function gainText(state: BuildSnap, site: BuildSite, level: number): string {
   if (site === 'mason') return `Each piece of wood mends ${woodHeals(grown)} health instead of ${woodHeals(levels)}.`;
   if (site === 'stable') return `Your heroes walk ${Math.round((pace(grown) - 1) * 100)}% faster.`;
   if (site === 'fountain') return `Everyone earns ${withBonus(100, grown) - 100}% more XP.`;
-  if (site === 'archery') return level ? 'The towers shoot farther still.' : 'All your towers shoot farther.';
+  if (site === 'archery') return level ? 'Your archers shoot farther still.' : 'All your archers shoot a bit farther.';
   const now = collectYield(levels);
   const then = collectYield(grown);
   if (site === 'farm' && level === 0) return `Tap the farm to collect ${then.food} food and ${then.wood} wood.`;

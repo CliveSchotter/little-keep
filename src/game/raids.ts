@@ -1,4 +1,5 @@
-import { hordeSize, type Foe } from './combat';
+import type { Foe } from './combat';
+import { monsterOf, type MonsterKind } from './monsters';
 import { inRing, type Ring } from './town';
 
 /** Wait before the first group of a chapter, counted from the hero's first steps. */
@@ -13,11 +14,6 @@ export function nextRaidDelay(sent: number, cap: number, living: number): number
   if (sent <= 0) return FIRST_RAID_MS;
   if (sent < cap) return CHAPTER_RAID_MS;
   return living > 0 ? null : PATROL_MS;
-}
-
-/** Chapter groups grow one by one. The patrols after them are only as big as the first. */
-export function raidSize(levelN: number, wave: number, cap: number): number {
-  return hordeSize(levelN, wave > cap ? 1 : wave);
 }
 
 /** The raids that still have a troll about, by name. Trolls guarding a place are not a raid. */
@@ -48,7 +44,7 @@ export function spreadOut(foes: Foe[], step: number, ring: Ring): Foe[] {
   });
 }
 
-export type TrollMark = { id: string; x: number; y: number; deg: number; count: number; edge: boolean };
+export type TrollMark = { id: string; x: number; y: number; deg: number; count: number; edge: boolean; /** The biggest one it stands for. */ kind: MonsterKind };
 
 type Size = { width: number; height: number };
 
@@ -72,17 +68,20 @@ export function trollMarks(
   if (world.w <= 0 || box.width <= 0) return marks;
   for (const f of foes) {
     if (f.hp <= 0) continue;
+    const kind = f.kind ?? 'troll';
     const tx = (f.x / 100) * world.w + cam.x;
     const ty = (f.y / 100) * world.h + cam.y;
     const x = Math.max(SIDE, Math.min(box.width - SIDE, tx));
     const y = Math.max(TOP, Math.min(box.height - BOTTOM, ty));
     if (Math.hypot(tx - x, ty - y) <= 24) {
-      if (inRing(ring, f)) marks.push({ id: f.id, x: tx, y: ty - 52, deg: 90, count: 1, edge: false });
+      if (inRing(ring, f)) marks.push({ id: f.id, x: tx, y: ty + 4 - 56 * monsterOf(f).size, deg: 90, count: 1, edge: false, kind });
       continue;
     }
     const near = marks.find((m) => m.edge && Math.hypot(m.x - x, m.y - y) < MERGE);
-    if (near) near.count += 1;
-    else marks.push({ id: f.id, x, y, deg: (Math.atan2(ty - y, tx - x) * 180) / Math.PI, count: 1, edge: true });
+    if (near) {
+      near.count += 1;
+      if (monsterOf(f).size > monsterOf(near).size) near.kind = kind;
+    } else marks.push({ id: f.id, x, y, deg: (Math.atan2(ty - y, tx - x) * 180) / Math.PI, count: 1, edge: true, kind });
   }
   return marks;
 }
