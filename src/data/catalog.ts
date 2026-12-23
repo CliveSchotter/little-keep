@@ -218,7 +218,7 @@ export const QUESTS: QuestDef[] = [
     id: 'sled',
     fromMap: 1,
     name: 'Firewood Run',
-    blurb: 'Pull a sled of firewood to the village before the trolls catch you.',
+    blurb: 'Ride a sled of firewood to the village before the trolls catch you.',
     emoji: '🛷',
     powerNeeded: 10,
     cost: { food: 5 },
