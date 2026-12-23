@@ -57,6 +57,8 @@ export interface KidsState {
   levelsSeen: number;
   /** The story card that opens the game has been read. */
   introSeen: boolean;
+  /** The goals and what to build next are rolled up into one line on Home. */
+  goalsRolledUp: boolean;
   /** Whole raids shooed on this map. */
   raidsShooed: number;
   /** How far the place this map is about has come, see `SpotDef`. */
@@ -90,6 +92,7 @@ export interface KidsState {
   saveFoes: (foes: Foe[]) => void;
   /** Closes a story card. After a won map, the camp moves on to the next one. */
   seeLevels: () => void;
+  rollGoals: (up: boolean) => void;
   countRaids: (n: number) => void;
   /** Experience for the party: all of it for `who` and half for the rest, or all of it for everyone. */
   earnXp: (n: number, who?: HeroId) => void;
@@ -144,6 +147,7 @@ const initial = (): Omit<
   | 'say'
   | 'saveFoes'
   | 'seeLevels'
+  | 'rollGoals'
   | 'countRaids'
   | 'earnXp'
   | 'nextLevelUp'
@@ -182,6 +186,7 @@ const initial = (): Omit<
   wallHp: [0, 0, 0, 0],
   levelsSeen: 0,
   introSeen: false,
+  goalsRolledUp: false,
   heroXp: { pip: 0 },
   levelUps: [],
   ...freshMap(1),
@@ -581,6 +586,8 @@ export const useKidsStore = create<KidsState>()(
         else set({ introSeen: true, levelsSeen: won, ...gainXp(state, XP.map * (won - state.levelsSeen)), ...(campaignComplete({ levelsSeen: won }) ? {} : freshMap(won + 1)) });
       },
 
+      rollGoals: (up) => set({ goalsRolledUp: up }),
+
       countRaids: (n) => {
         const state = get();
         const raidsShooed = state.raidsShooed + n;
@@ -751,6 +758,8 @@ export const useKidsStore = create<KidsState>()(
           resources,
           buildingLevels,
           levelsSeen,
+          // A new game starts with the goals open. Players who know the game get the map instead.
+          goalsRolledUp: p.goalsRolledUp ?? Boolean(p.started),
           introSeen: !old && (p.introSeen ?? false),
           revealedCells: p.revealedCells ?? current.revealedCells,
           towerCharge: p.towerCharge?.length === 4 ? p.towerCharge : current.towerCharge,

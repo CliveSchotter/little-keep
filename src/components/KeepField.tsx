@@ -73,15 +73,14 @@ import { useKidsStore, type KidsState } from '../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../theme/theme';
 import { Arrow, IDLE_MS, Sprite, Troll } from './Actor';
 import { ActionButton } from './ActionButton';
-import { BuildGuide } from './BuildGuide';
 import { BuildSpot } from './BuildSpot';
-import { CostIcon } from './CostRow';
 import { FillPad, HallPad, PayTag, SpotPad } from './FillPad';
 import { KITTEN_ART, SPOT_ART } from '../data/storyArt';
 import { canPaySpot, onSpotPad, spotCost, spotOf, spotReady } from '../game/spots';
 import { FieldSheet, type FieldTarget } from './FieldSheet';
 import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTapped } from './Forest';
 import { Ground } from './Ground';
+import { GuideStrip, STRIP_PX } from './GuideStrip';
 import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
@@ -208,9 +207,21 @@ function burstDrops(x: number, y: number, n: number, kind: Drop['kind'], seed: s
   });
 }
 
+const MAX_ZOOM = 1.04;
+/** How far down the map the hero stands. Above the middle, so the squares below them stay clear of the joystick. */
+const heroAt = (viewH: number) => (viewH > 600 ? 0.47 : 0.44);
+
+/** Near the middle of the camp the view leans to the camp's own middle, so both sides of it stay on screen. */
+const LEAN = 9;
+function lookAtX(x: number) {
+  const d = x - CAMP.x;
+  return Math.abs(d) < LEAN ? CAMP.x + (d * Math.abs(d)) / LEAN : x;
+}
+
 function worldSize(viewW: number, viewH: number) {
   if (viewW <= 0 || viewH <= 0) return { w: 0, h: 0, tile: 0 };
-  const tile = Math.max(viewW, viewH * 0.9) * TILE_SCALE;
+  // A tall window zooms in a little, but never so far that the buildings at the sides of the camp leave the screen.
+  const tile = viewW * Math.max(1, Math.min(MAX_ZOOM, (viewH * 0.9) / viewW)) * TILE_SCALE;
   return { w: tile * MAP, h: tile * MAP, tile };
 }
 
@@ -419,7 +430,7 @@ export function KeepField() {
     const px = (posRef.current.x / 100) * w.w;
     const py = (posRef.current.y / 100) * w.h;
     partyAnim.setValue({ x: px, y: py });
-    const follow = clampCam(b.width / 2 - px, b.height / 2 - py, b.width, b.height, w.w, w.h);
+    const follow = clampCam(b.width / 2 - (lookAtX(posRef.current.x) / 100) * w.w, b.height * heroAt(b.height) - py, b.width, b.height, w.w, w.h);
     if (Math.abs(follow.x - camNow.current.x) > 0.5 || Math.abs(follow.y - camNow.current.y) > 0.5) {
       camNow.current = follow;
       setCamXY(follow);
@@ -1309,7 +1320,7 @@ export function KeepField() {
     const tx = (pointAt.x / 100) * world.w + camXY.x;
     const ty = (pointAt.y / 100) * world.h + camXY.y;
     const x = Math.max(30, Math.min(box.width - 30, tx));
-    const y = Math.max(150, Math.min(box.height - 170, ty));
+    const y = Math.max(STRIP_PX + 76, Math.min(box.height - 170, ty));
     const away = Math.hypot(tx - x, ty - y) > 24;
     pointer = away
       ? { x, y, deg: (Math.atan2(ty - y, tx - x) * 180) / Math.PI }
@@ -1527,11 +1538,9 @@ export function KeepField() {
           >
             <Image source={HALL_ART} style={{ width: hallSize, height: hallSize }} resizeMode="contain" />
             <View style={styles.storeTag}>
-              <Text style={styles.storeName}>Storage Hall</Text>
-              <CostIcon kind="wood" size={11} />
-              <Text style={styles.storeName}>{Math.floor(resources.wood)}</Text>
-              <CostIcon kind="coins" size={11} />
-              <Text style={styles.storeName}>{Math.floor(resources.coins)}</Text>
+              <Text style={styles.storeName} numberOfLines={1}>
+                Storage Hall
+              </Text>
             </View>
           </View>
 
@@ -1776,11 +1785,11 @@ export function KeepField() {
 
       <LinearGradient colors={['rgba(180, 214, 224, 0)', 'rgba(180, 214, 224, 0.5)']} style={styles.mist} />
 
-      <BuildGuide
+      <GuideStrip
         plan={seekSpot || seekMine ? null : goal}
         quest={seekSpot && spot ? { title: spot.goal.short, art: spot.id === 'kitten' ? KITTEN_ART : SPOT_ART[spot.id][spot.id === 'far-tower' ? 1 : 0], cost: spotLines } : undefined}
         hint={hint}
-        onPress={() => goal && setSelected(goal.site)}
+        onPlan={() => goal && setSelected(goal.site)}
       />
 
       {pointer ? (
@@ -1792,44 +1801,38 @@ export function KeepField() {
       {selected ? null : <TrollMarkers marks={trollMarks(alive, camXY, world, box)} now={now} />}
 
       <View style={styles.avatars}>
-        {HEROES.map((h) => {
-          const locked = h.id !== 'pip' && !recruited.includes(h.id);
-          const active = avatar === h.id && !locked;
+        {HEROES.filter((h) => h.id === 'pip' || recruited.includes(h.id)).map((h) => {
+          const active = avatar === h.id;
           return (
             <Pressable
               key={h.id}
               accessibilityRole="button"
-              accessibilityLabel={
-                locked
-                  ? `${h.name} the ${h.role}, not recruited yet`
-                  : `Play as ${h.name} the ${h.role}`
-              }
+              accessibilityLabel={`Play as ${h.name} the ${h.role}`}
               onPress={() => {
-                if (locked) {
-                  setSelected(h.id);
-                  return;
-                }
                 setAvatar(h.id);
                 setSelected(h.id);
               }}
-              style={[styles.avatarBtn, active && styles.avatarOn]}
+              style={styles.avatarBtn}
             >
               <HeroPortrait id={h.id} size={42} selected={active} dimmed={false} />
-              {locked ? <View style={styles.avatarLockBadge} pointerEvents="none" /> : <HeroLevelTag id={h.id} />}
+              <HeroLevelTag id={h.id} />
             </Pressable>
           );
         })}
       </View>
 
-      <Pressable
-        style={styles.homeBtn}
-        onPress={() => {
-          posRef.current = { ...HOME };
-          syncAvatar();
-        }}
-      >
-        <Text style={styles.homeGlyph}>Camp</Text>
-      </Pressable>
+      {inCamp(hero) ? null : (
+        <Pressable
+          style={styles.homeBtn}
+          accessibilityRole="button"
+          onPress={() => {
+            posRef.current = { ...HOME };
+            syncAvatar();
+          }}
+        >
+          <Text style={styles.homeGlyph}>Camp</Text>
+        </Pressable>
+      )}
 
       <View style={styles.joyWrap}>
         <Joystick
@@ -2020,30 +2023,17 @@ const styles = StyleSheet.create({
     color: colors.ink,
     marginLeft: -28,
   },
-  avatars: { position: 'absolute', right: 12, top: 74, flexDirection: 'row', gap: 6, zIndex: 12 },
+  avatars: { position: 'absolute', right: 10, top: STRIP_PX + 2, flexDirection: 'row', gap: 6, zIndex: 12 },
   avatarBtn: {
     width: 42,
     alignItems: 'center',
     gap: 2,
     position: 'relative',
   },
-  avatarOn: {},
-  avatarLockBadge: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: 'rgba(43, 58, 66, 0.28)',
-    borderWidth: 2,
-    borderColor: 'rgba(255, 248, 232, 0.55)',
-    borderStyle: 'dashed',
-  },
   homeBtn: {
     position: 'absolute',
-    left: 12,
-    top: 74,
+    left: 10,
+    top: STRIP_PX + 2,
     width: 56,
     height: 42,
     borderRadius: 14,

@@ -1,7 +1,6 @@
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeepField } from '../../src/components/KeepField';
-import { LevelGoals } from '../../src/components/LevelGoals';
 import { Shell } from '../../src/components/Shell';
 import { Toast } from '../../src/components/Toast';
 import { TopBar } from '../../src/components/TopBar';
@@ -15,9 +14,8 @@ export default function HomeScreen() {
 
   return (
     <Shell>
-      <View style={{ paddingTop: insets.top + 8 }}>
-        <TopBar />
-        <LevelGoals />
+      <View style={{ paddingTop: insets.top + 6 }}>
+        <TopBar slim />
       </View>
       {/* Each map starts with fresh woods and nobody on the field. */}
       <KeepField key={map} />

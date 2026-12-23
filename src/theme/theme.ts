@@ -7,6 +7,8 @@ export const colors = {
   meadowDeep: '#3E9A4A',
   gold: '#F2C14E',
   goldDeep: '#D4A017',
+  /** Gold that reads as text on cream. */
+  goldInk: '#8A5F00',
   cream: '#FFF8E8',
   ink: '#2B3A42',
   inkSoft: '#5A6B73',

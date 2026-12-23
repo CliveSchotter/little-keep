@@ -179,4 +179,11 @@ describe('playing', () => {
     await useKidsStore.persist.rehydrate();
     expect(useKidsStore.getState().foes).toEqual([troll]);
   });
+
+  it('remembers that the goal box was rolled up', () => {
+    useKidsStore.getState().rollGoals(true);
+    expect(useKidsStore.getState().goalsRolledUp).toBe(true);
+    useKidsStore.getState().rollGoals(false);
+    expect(useKidsStore.getState().goalsRolledUp).toBe(false);
+  });
 });

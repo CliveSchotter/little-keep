@@ -56,7 +56,7 @@ export type TrollMark = { id: string; x: number; y: number; deg: number; count: 
 type Size = { width: number; height: number };
 
 const SIDE = 42;
-const TOP = 150;
+const TOP = 126;
 const BOTTOM = 170;
 const MERGE = 50;
 

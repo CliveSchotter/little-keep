@@ -57,7 +57,8 @@ export function FillPad({ plan, x, y, size, active }: Props) {
       x={x}
       y={y}
       size={size}
-      title={empty ? plan.short : `Level ${plan.level + 1}`}
+      // Next to a building, its own name tag sits right above the square.
+      title={empty ? plan.short : undefined}
       share={paidShare(plan)}
       active={active && !locked}
       bright={plan.status === 'ready'}
@@ -67,7 +68,7 @@ export function FillPad({ plan, x, y, size, active }: Props) {
         <Image source={siteArt(plan.site, 1)} style={[styles.ghost, { width: size * 0.62, height: size * 0.5 }]} resizeMode="contain" />
       ) : null}
       {locked ? (
-        <Text style={styles.lock}>{`🔒 ${plan.lock}`}</Text>
+        <Text style={[styles.lock, !empty && styles.lockSmall]}>{empty ? `🔒 ${plan.lock}` : `🔒\n${plan.lock}`}</Text>
       ) : (
         <View style={empty ? styles.row : styles.column}>
           <Amounts plan={plan} />
@@ -160,6 +161,7 @@ const styles = StyleSheet.create({
   },
   store: { fontFamily: fonts.displaySemi, fontSize: 14, lineHeight: 17, color: colors.white },
   lock: { fontFamily: fonts.bodyBold, fontSize: 13, lineHeight: 17, color: colors.white, textAlign: 'center', paddingHorizontal: 4 },
+  lockSmall: { fontSize: 12, lineHeight: 16, paddingHorizontal: 0 },
   tag: {
     position: 'absolute',
     top: -9,

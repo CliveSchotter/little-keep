@@ -281,3 +281,7 @@ Do not rename `BuildingId` / `HeroId` / `QuestId` / `Resources`.
 - Gesture-handler on the field beyond `Pressable` tap
 
 Home becomes the field. Do not invent a second economy.
+
+## Home screen space
+
+The map gets the room. The header is one row, and the level goals and what to build next share one strip that rolls up (`GuideStrip`, saved as `goalsRolledUp`). Only recruited heroes have a portrait on the map, and the Camp button shows only away from the camp. Labels, squares and controls should not overlap on a phone 390 px wide or more.
