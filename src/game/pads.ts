@@ -21,9 +21,9 @@ export function padFor(site: BuildSite, level: number, town: Town): Pad {
   if (outpostIndex(site) >= 0) return { ...siteAt(site, town), size: CORNER_SIZE };
   if (level <= 0) return { ...siteAt(site, town), size: i >= 0 ? CORNER_SIZE : PLOT_SIZE };
   if (i < 0) return { ...PADS[site as keyof typeof PADS], size: PAD_SIZE };
-  // Outside the ring, so the walls never run through it.
+  // Outside the ring, so the walls never run through it. The south east one stands higher: a mine yard's wall can start below it.
   const at = town.slots[i];
-  return { x: at.x + (i % 2 ? 3.7 : -3.7), y: at.y + 0.9, size: PAD_SIZE };
+  return { x: at.x + (i % 2 ? 3.7 : -3.7), y: at.y + (i === 3 ? -2.6 : 0.9), size: PAD_SIZE };
 }
 
 export const HALL_PAD: Pad = { ...PADS.store, size: PAD_SIZE };
@@ -42,7 +42,7 @@ export function planUnder(hero: Spot, plans: BuildPlan[], town: Town): BuildPlan
   return plans.find((p) => (p.status === 'ready' || p.status === 'short') && onPad(hero, padFor(p.site, p.level, town)));
 }
 
-/** Close enough to the Storage Hall to empty your back into it. */
+/** Close enough to the Storage Hall to empty your back into it, or on its square outside the gate. */
 export function nearHall(hero: Spot): boolean {
-  return distPct(hero.x, hero.y, PLOTS.store.x, PLOTS.store.y + 1.8) <= 6;
+  return onPad(hero, HALL_PAD) || distPct(hero.x, hero.y, PLOTS.store.x, PLOTS.store.y + 1.8) <= 6;
 }

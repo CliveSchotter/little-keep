@@ -1,17 +1,23 @@
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QUESTS } from '../../data/catalog';
 import { MINI_GAMES, type MiniGame } from '../../data/miniGames';
+import { QUILL_ART } from '../../data/questArt';
 import type { QuestDef } from '../../data/types';
 import { easier } from '../../game/escapeRun';
 import { XP } from '../../game/heroes';
+import { luckOf, rollDie } from '../../game/luck';
 import { useKidsStore } from '../../store/kidsStore';
 import { colors, fonts } from '../../theme/theme';
 import { BigButton } from '../BigButton';
+import { DieRoll } from './DieRoll';
 import { EscapeRun } from './EscapeRun';
+import { JewelMatch } from './JewelMatch';
 import { RoadPuzzle } from './RoadPuzzle';
+import { RockSlide } from './RockSlide';
+import { StrawThieves } from './StrawThieves';
 
 /** Covers every tab while a quest is played. */
 export function QuestGame() {
@@ -30,13 +36,21 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
   const doQuest = useKidsStore((s) => s.doQuest);
   /** Already finished when it was opened, so this time it is only for fun. */
   const [forFun] = useState(() => useKidsStore.getState().questsDone.includes(quest.id));
-  const [phase, setPhase] = useState<'story' | 'play' | 'won' | 'lost'>('story');
+  const [phase, setPhase] = useState<'story' | 'roll' | 'play' | 'won' | 'lost'>('story');
   const [losses, setLosses] = useState(0);
   const [round, setRound] = useState(0);
+  const [roll, setRoll] = useState(rollDie);
+  const luck = luckOf(roll);
 
   const play = () => {
     setRound((n) => n + 1);
     setPhase('play');
+  };
+  /** Quill's die comes first, when the quest has one. */
+  const begin = () => {
+    if (!game.die) return play();
+    setRoll(rollDie());
+    setPhase('roll');
   };
   const win = () => {
     if (!forFun) doQuest(quest.id);
@@ -60,8 +74,14 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
         </Pressable>
       </View>
       <View style={styles.stage}>
-        {phase === 'story' ? null : game.kind === 'road' ? (
+        {phase === 'story' || phase === 'roll' ? null : game.kind === 'road' ? (
           <RoadPuzzle key={round} game={game} onWin={win} />
+        ) : game.kind === 'jewels' ? (
+          <JewelMatch key={round} rules={game.rules} luck={luck} losses={losses} onWin={win} onLose={lose} />
+        ) : game.kind === 'thieves' ? (
+          <StrawThieves key={round} rules={game.rules} luck={luck} losses={losses} active={phase === 'play'} onWin={win} onLose={lose} />
+        ) : game.kind === 'slide' ? (
+          <RockSlide key={round} rules={game.rules} luck={luck} onWin={win} />
         ) : (
           <EscapeRun key={round} rules={easier(game.rules, losses)} active={phase === 'play'} onWin={win} onLose={lose} />
         )}
@@ -70,28 +90,34 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
             <ScrollView style={styles.card} contentContainerStyle={styles.body}>
               {phase === 'story' ? (
                 <>
+                  {game.die ? <Image source={QUILL_ART} style={styles.quill} resizeMode="contain" /> : null}
                   <Text style={styles.title}>{quest.name}</Text>
+                  {game.die ? <Text style={styles.says}>Old Quill opens the big book and says:</Text> : null}
                   <Text style={styles.text}>{game.story}</Text>
                   <Text style={styles.text}>{game.how}</Text>
                   <Text style={styles.note}>
-                    {forFun ? 'You finished this one, so it is just for fun and costs nothing.' : `Win: ${reward}\nYou give ${cost}, and only if you win.`}
+                    {forFun ? 'You finished this one, so it is just for fun and costs nothing.' : [`Win: ${reward}`, quest.prize, cost && `You give ${cost}, and only if you win.`].filter(Boolean).join('\n')}
                   </Text>
-                  <BigButton label="Start" tone="green" onPress={play} />
+                  <BigButton label={game.die ? 'Roll the die' : 'Start'} tone="green" onPress={begin} />
                 </>
+              ) : phase === 'roll' && game.die ? (
+                <DieRoll roll={roll} says={game.die[luck]} luck={luck} onStart={play} />
               ) : phase === 'won' ? (
                 <>
                   <Text style={styles.title}>You did it!</Text>
                   <Text style={styles.text}>{game.won}</Text>
-                  {forFun ? null : <Text style={styles.reward}>{`+ ${reward}`}</Text>}
+                  {forFun ? null : <Text style={styles.reward}>{[`+ ${reward}`, quest.prize].filter(Boolean).join('\n')}</Text>}
                   <BigButton label="Done" tone="green" onPress={leave} />
-                  <BigButton label="Play again for fun" tone="soft" onPress={play} />
+                  <BigButton label="Play again for fun" tone="soft" onPress={begin} />
                 </>
               ) : (
                 <>
-                  <Text style={styles.title}>Caught!</Text>
-                  <Text style={styles.text}>{game.kind === 'run' ? game.lost : ''}</Text>
-                  <Text style={styles.note}>It cost you nothing. The trolls are a bit slower this time.</Text>
-                  <BigButton label="Try again" tone="green" onPress={play} />
+                  <Text style={styles.title}>{game.kind === 'run' ? 'Caught!' : 'So close!'}</Text>
+                  <Text style={styles.text}>{'lost' in game ? game.lost : ''}</Text>
+                  <Text style={styles.note}>
+                    {game.die ? 'It cost you nothing. The next try is a bit easier, and you roll again.' : 'It cost you nothing. The trolls are a bit slower this time.'}
+                  </Text>
+                  <BigButton label="Try again" tone="green" onPress={begin} />
                   <BigButton label="Leave" tone="soft" onPress={leave} />
                 </>
               )}
@@ -137,6 +163,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.cream,
   },
   body: { padding: 20, gap: 12 },
+  quill: { width: '100%', height: 92 },
+  says: { fontFamily: fonts.bodyBold, fontSize: 14, textAlign: 'center', color: colors.inkSoft },
   title: { fontFamily: fonts.display, fontSize: 28, textAlign: 'center', color: colors.ink },
   text: { fontFamily: fonts.bodySemi, fontSize: 17, lineHeight: 23, color: colors.ink },
   note: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 20, color: colors.inkSoft },

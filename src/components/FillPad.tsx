@@ -46,12 +46,16 @@ function Square({ x, y, size, title, share = 0, active, bright, dim, children }:
   );
 }
 
+/** Under this many px, two amounts don't fit side by side. */
+const ROW_MIN = 84;
+
 type Props = { plan: BuildPlan; x: number; y: number; size: number; active: boolean };
 
 /** Pays for a building: stand on it and the wood and coins still missing count down to nothing. */
 export function FillPad({ plan, x, y, size, active }: Props) {
   const empty = plan.level === 0;
   const locked = plan.status === 'locked';
+  const roomy = empty && size >= ROW_MIN;
   return (
     <Square
       x={x}
@@ -64,13 +68,13 @@ export function FillPad({ plan, x, y, size, active }: Props) {
       bright={plan.status === 'ready'}
       dim={locked}
     >
-      {empty ? (
+      {empty && (roomy || locked) ? (
         <Image source={siteArt(plan.site, 1)} style={[styles.ghost, { width: size * 0.62, height: size * 0.5 }]} resizeMode="contain" />
       ) : null}
       {locked ? (
         <Text style={[styles.lock, !empty && styles.lockSmall]}>{empty ? `🔒 ${plan.lock}` : `🔒\n${plan.lock}`}</Text>
       ) : (
-        <View style={empty ? styles.row : styles.column}>
+        <View style={roomy ? styles.row : styles.column}>
           <Amounts plan={plan} />
         </View>
       )}

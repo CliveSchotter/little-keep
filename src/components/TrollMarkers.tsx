@@ -1,8 +1,8 @@
-import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { MONSTER_FACE } from '../data/actorArt';
 import type { TrollMark } from '../game/raids';
 import { colors, fonts } from '../theme/theme';
 
-const TROLL_ART = require('../../assets/game/troll.png') as ImageSourcePropType;
 const SIZE = 48;
 
 /** Red markers that lead to trolls: at the screen edge for one out of view, over the head of one in the camp. */
@@ -11,7 +11,7 @@ export function TrollMarkers({ marks, now }: { marks: TrollMark[]; now: number }
   return marks.map((m) =>
     m.edge ? (
       <View key={m.id} style={[styles.badge, { left: m.x - SIZE / 2, top: m.y - SIZE / 2 }]}>
-        <Image source={TROLL_ART} style={styles.face} resizeMode="contain" />
+        <Image source={MONSTER_FACE[m.kind]} style={styles.face} resizeMode="contain" />
         <View style={[styles.spin, { transform: [{ rotate: `${m.deg}deg` }] }]}>
           <View style={[styles.tip, { right: beat ? -13 : -9 }]} />
         </View>

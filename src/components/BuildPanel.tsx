@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { siteArt } from '../data/buildingArt';
-import { findText, type BuildPlan } from '../game/build';
+import { findText, outpostIndex, type BuildPlan } from '../game/build';
 import { FORT_NAMES } from '../game/world';
 import { colors, fonts } from '../theme/theme';
 import { CostRow } from './CostRow';
@@ -12,9 +12,10 @@ function levelName(plan: BuildPlan, level: number) {
 }
 
 /** What it looks like now, what it turns into, what that gives you, and what it costs. */
-export function BuildPanel({ plan }: { plan: BuildPlan }) {
+export function BuildPanel({ plan, wall }: { plan: BuildPlan; /** The camp wall's rank. Mine towers look like it. */ wall: number }) {
   const maxed = plan.status === 'maxed';
-  const now = siteArt(plan.site, plan.level);
+  const post = plan.level > 0 && outpostIndex(plan.site) >= 0;
+  const now = siteArt(plan.site, post ? Math.max(1, wall) : plan.level);
   const then = siteArt(plan.site, plan.level + 1);
   // Some levels keep the same look, so one picture says it better than two alike.
   const sameLook = !maxed && now === then;
@@ -25,7 +26,7 @@ export function BuildPanel({ plan }: { plan: BuildPlan }) {
           <View style={styles.frame}>
             <Image source={now} style={styles.art} resizeMode="contain" />
           </View>
-          <Text style={styles.level}>{sameLook ? `Level ${plan.level} ➜ Level ${plan.level + 1}` : levelName(plan, plan.level)}</Text>
+          <Text style={styles.level}>{sameLook ? `Level ${plan.level} ➜ Level ${plan.level + 1}` : post ? FORT_NAMES[Math.max(1, wall)] : levelName(plan, plan.level)}</Text>
         </View>
         {maxed || sameLook ? null : (
           <>
@@ -39,7 +40,7 @@ export function BuildPanel({ plan }: { plan: BuildPlan }) {
           </>
         )}
       </View>
-      <Text style={styles.gain}>{maxed ? 'This is as big as it gets.' : plan.gain}</Text>
+      <Text style={styles.gain}>{post ? 'It changes along with the camp wall.' : maxed ? 'This is as big as it gets.' : plan.gain}</Text>
       {plan.status === 'locked' ? <Text style={styles.reason}>{`🔒 ${plan.reason}`}</Text> : null}
       {plan.status === 'ready' || plan.status === 'short' ? <CostRow cost={plan.cost} /> : null}
       {plan.status === 'short' ? <Text style={styles.find}>{findText(plan)}</Text> : null}

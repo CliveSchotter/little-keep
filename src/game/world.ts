@@ -83,7 +83,8 @@ export const PADS = {
   farm: { x: 40.9, y: 59.2 },
   castle: { x: 50, y: 50.2 },
   hut: { x: 59.1, y: 59.2 },
-  store: { x: 50, y: 63.2 },
+  // Just outside the south gate, so its doors never cover it.
+  store: { x: 50, y: 65.9 },
   bakery: { x: 32.4, y: 59.2 },
   cottage: { x: 67.6, y: 59.2 },
   mason: { x: 40.9, y: 35.4 },
@@ -109,15 +110,8 @@ export function buildingPhase(level: number, maxLevel: number): 1 | 2 | 3 {
 
 export const TOWER_COST = { wood: 8, coins: 8 };
 export const FORT_COST = { wood: 16, coins: 16 };
-export const FORT_NAMES = ['', 'wood', 'stone', 'brick', 'cement'] as const;
-
-/** Pairs of tower indexes that share a perimeter line (N, W, E, S). */
-export const WALL_EDGES: [number, number][] = [
-  [0, 1],
-  [0, 2],
-  [1, 3],
-  [2, 3],
-];
+/** What the towers are made of. The walls between them have names of their own, see `WALL_NAMES`. */
+export const FORT_NAMES = ['', 'wood', 'stone', 'ironthorn', 'moonstone'] as const;
 
 const FOREST_LAYOUT: { c: number; r: number; trees: [number, number][] }[] = [
   { c: 0, r: 0, trees: [[0.22, 0.28], [0.48, 0.2], [0.72, 0.32], [0.3, 0.55], [0.62, 0.58], [0.4, 0.78], [0.78, 0.72]] },
@@ -170,10 +164,10 @@ export const CAMP_MINE: MineDef = {
   cover: CAMP_MINE_COVER.map((t) => t.id),
 };
 
-/** Where the watch towers at the camp's mine stand, one on each side of it. */
+/** Where the watch towers at the camp's mine stand: on the south corners of its yard. */
 export const OUTPOST_SLOTS = [
-  { i: 4, x: 54.2, y: 76.3 },
-  { i: 5, x: 65.8, y: 76.3 },
+  { i: 4, x: 54.2, y: 81.6 },
+  { i: 5, x: 65.8, y: 81.6 },
 ];
 export const OUTPOST_COST = { wood: 9, coins: 9 };
 /** What each of those towers adds to every dig at that mine. */
@@ -219,9 +213,6 @@ export function walkSpeed(push: number, load: number, pace = 1): number {
   return WALK_SPEED * pace * clamp(push) * (1 - LOAD_DRAG * clamp(load));
 }
 
-export const TROLL_HP = 3;
-export const TROLL_AGGRO = 18;
-export const TROLL_SPEED = 11;
 export const HORDE_SPEED = 4.5;
 export const CHOP_REACH = 5.2;
 /** A small pine is only cut on the walk when its trunk is this close to the path. */

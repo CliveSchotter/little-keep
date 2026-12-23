@@ -1,7 +1,8 @@
 import { LEVELS, type LevelDef } from '../data/campaign';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { BuildingId, HeroId, QuestId } from '../data/types';
-import { CAMP_MINE_ID, FORT_NAMES } from './world';
+import { WALL_NAMES } from './walls';
+import { CAMP_MINE_ID } from './world';
 
 export type ProgressSnap = {
   questsDone: QuestId[];
@@ -58,7 +59,11 @@ export function mapsWonByOldSave(s: Pick<ProgressSnap, 'questsDone' | 'recruited
   const open = LEVELS.findIndex((level) => {
     const quest = level.map.spot?.quest;
     const spotDone = quest ? s.questsDone.includes(quest) : (s.buildingLevels.castle ?? 1) >= 3;
-    const snap = { ...s, levelsSeen: 0, raidsShooed: Infinity, spotStage: spotDone ? 2 : 0, revealedMines: ['old'] };
+    // The side quests came later, so what they lead to counts for them.
+    const played: QuestId[] = [...s.questsDone, 'stone'];
+    if (s.recruited.includes('mira')) played.push('gate');
+    if (spotDone) played.push('scarecrow');
+    const snap = { ...s, questsDone: played, levelsSeen: 0, raidsShooed: Infinity, spotStage: spotDone ? 2 : 0, revealedMines: ['old'] };
     return !isLevelMet(level, snap);
   });
   return open < 0 ? LEVELS.length : open;
@@ -96,11 +101,11 @@ export function levelGoals(level: LevelDef, s: ProgressSnap): LevelGoal[] {
     goals.push({
       id,
       text: wall
-        ? `Upgrade all four towers, so the wall turns to ${FORT_NAMES[min]}`
+        ? `Upgrade all four towers to get the ${WALL_NAMES[min]}`
         : min === 1
           ? `Build the ${name}`
           : `Grow the ${name} to level ${min}`,
-      short: wall ? `Wall of ${FORT_NAMES[min]}` : min === 1 ? `Build ${name}` : `${name} level ${min}`,
+      short: wall ? `Get the ${WALL_NAMES[min]}` : min === 1 ? `Build ${name}` : `${name} level ${min}`,
       done: (s.buildingLevels[id] ?? 0) >= min,
       tab: 'build',
     });
@@ -139,8 +144,9 @@ export function levelGoals(level: LevelDef, s: ProgressSnap): LevelGoal[] {
     goals.push({ id: spot.id, ...spot.goal, done: s.spotStage >= 2, tab: 'home' });
   }
   for (const id of level.winQuests) {
-    const name = QUESTS.find((q) => q.id === id)?.name ?? id;
-    goals.push({ id, text: `Finish the quest: ${name}`, short: name, done: s.questsDone.includes(id), tab: 'quests' });
+    const quest = QUESTS.find((q) => q.id === id);
+    const name = quest?.name ?? id;
+    goals.push({ id, ...(quest?.goal ?? { text: `Finish the quest: ${name}`, short: name }), done: s.questsDone.includes(id), tab: 'quests' });
   }
   return goals;
 }

@@ -16,8 +16,8 @@ export default function BuildScreen() {
 
   const towers = TOWER_SITES.map((site) => buildPlan(state, site));
   const built = towers.filter((t) => t.level > 0).length;
-  // One card for all four corners: it always offers the one furthest behind.
-  const tower = [...towers].sort((a, b) => a.level - b.level)[0];
+  // One card for all four corners: it always offers the one furthest behind, and of those one that stands.
+  const tower = [...towers].sort((a, b) => a.level - b.level || Number(a.status === 'locked') - Number(b.status === 'locked'))[0];
   // One card for both towers at the gold mine, once it is found.
   const posts = OUTPOST_SITES.map((site) => buildPlan(state, site)).filter((p) => p.status !== 'locked');
   const post = posts.find((p) => p.level === 0) ?? posts[0];
@@ -42,7 +42,7 @@ export default function BuildScreen() {
               <Text style={styles.blurb}>
                 {outpostIndex(plan.site) >= 0 ? 'Two towers can stand beside the gold mine. They keep trolls away and help you dig up more coins.' : def?.blurb}
               </Text>
-              <BuildPanel plan={plan} />
+              <BuildPanel plan={plan} wall={state.fortLevel ?? 0} />
             </Bubble>
           );
         })}

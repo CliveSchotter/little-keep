@@ -1,14 +1,15 @@
 import type { BuildingId } from '../data/types';
-import type { Ring } from './town';
+import type { MonsterKind } from './monsters';
+import type { Ring, Yard } from './town';
 
 export const BASH_MS = 720;
 export const BASH_REACH = 5.4;
 
 /** `still` ones guard a place in the woods and never walk to the camp. Dazed ones neither walk nor bash for a moment. */
-export type Foe = { id: string; x: number; y: number; coins: number; hp: number; max: number; nextBash: number; raided?: boolean; still?: boolean; dazedUntil?: number; boss?: 'thump' };
+export type Foe = { id: string; x: number; y: number; coins: number; hp: number; max: number; nextBash: number; raided?: boolean; still?: boolean; dazedUntil?: number; boss?: 'thump'; /** A troll when it is left out. */ kind?: MonsterKind };
 
-/** Thump the drum troll takes a lot of shooing. */
-export const BOSS_HP = 14;
+/** Thump the drum troll takes more shooing than a giant. */
+export const BOSS_HP = 40;
 
 export type BashHit =
   | { kind: 'wall'; i: number }
@@ -27,9 +28,11 @@ export function maxTowerHp(placed: boolean, fortLevel: number): number {
   return 26 + Math.max(1, fortLevel) * 10;
 }
 
+/** Health of each side, by the wall's rank. */
+const WALL_HP = [0, 46, 70, 100, 140];
+
 export function maxWallEdgeHp(fortLevel: number): number {
-  if (fortLevel < 1) return 0;
-  return 32 + fortLevel * 14;
+  return WALL_HP[Math.max(0, Math.min(WALL_HP.length - 1, fortLevel))];
 }
 
 export function hordeSize(levelN: number, wave: number): number {
@@ -43,7 +46,8 @@ export function clampToWalls(
   ny: number,
   wallHp: number[],
   fortLevel: number,
-  ring: Ring
+  ring: Ring,
+  yards: Yard[] = []
 ): { x: number; y: number; hit: BashHit | null } {
   if (fortLevel < 1) return { x: nx, y: ny, hit: null };
   const { l, r, t, b } = ring;
@@ -51,6 +55,14 @@ export function clampToWalls(
 
   if (y < t && ny >= t - pad && nx >= l && nx <= r && (wallHp[0] ?? 0) > 0) {
     return { x: nx, y: t - pad, hit: { kind: 'wall', i: 0 } };
+  }
+  for (const yard of yards) {
+    if ((wallHp[yard.side] ?? 0) <= 0) continue;
+    const hit: BashHit = { kind: 'wall', i: yard.side };
+    if (y > yard.b && ny <= yard.b + pad && nx >= yard.l && nx <= yard.r) return { x: nx, y: yard.b + pad, hit };
+    if (ny <= yard.t || ny > yard.b) continue;
+    if (x < yard.l && nx >= yard.l - pad) return { x: yard.l - pad, y: ny, hit };
+    if (x > yard.r && nx <= yard.r + pad) return { x: yard.r + pad, y: ny, hit };
   }
   if (y > b && ny <= b + pad && nx >= l && nx <= r && (wallHp[3] ?? 0) > 0) {
     return { x: nx, y: b + pad, hit: { kind: 'wall', i: 3 } };

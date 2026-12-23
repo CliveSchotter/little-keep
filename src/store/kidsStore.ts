@@ -6,15 +6,18 @@ import { LEVELS } from '../data/campaign';
 import { BUILDINGS, HEROES, NOTHING_BUILT, QUESTS } from '../data/catalog';
 import type { BuildingId, Fund, HeroId, QuestId, Resources } from '../data/types';
 import { MINI_GAMES } from '../data/miniGames';
-import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
+import { MONSTERS, type MonsterKind } from '../game/monsters';
+import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type BashHit, type Foe } from '../game/combat';
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
+import { openYards } from '../game/town';
+import { WALL_NAMES, WALL_POWERS, fullWallHp, savedWallHp } from '../game/walls';
 import { CAMP_MINE, CAMP_MINE_ID, CARRY_MAX, carryRoom, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
 import { buildPlan, campMineFound, outpostIndex, shortText, towerIndex, type BuildSite } from '../game/build';
 import { campaignComplete, currentLevel, levelsCleared, mapReached, mapsWonByOldSave, type ProgressSnap } from '../game/progress';
 import { emptySpotFund, firstStage, spotCost, spotOf, type SpotFund } from '../game/spots';
 import { forestOf } from '../game/forest';
 import { canAfford, collectYield, gain, pay } from '../game/economy';
-import { questBlock } from '../game/quests';
+import { heldBlock, questBlock } from '../game/quests';
 import { withBonus, woodHeals } from '../game/perks';
 import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { OLD_SAVE_MAP_XP, XP, joinXp, shareXp, type HeroXp, type LevelUpNews } from '../game/heroes';
@@ -70,6 +73,8 @@ export interface KidsState {
   spotStage: number;
   spotFund: SpotFund;
   heroXp: HeroXp;
+  /** The hero the player is. */
+  avatar: HeroId;
   /** Level ups still to be told, oldest first. */
   levelUps: LevelUpNews[];
   /** The quest whose mini game is open. The field holds still behind it. */
@@ -95,7 +100,8 @@ export interface KidsState {
   /** Moves one piece of each kind from your back into the Storage Hall. */
   storePiece: () => { wood: number; coins: number };
   chargeTower: (i: number) => { ok: boolean; message: string };
-  raidCamp: () => { ok: boolean; message: string };
+  /** A monster got into the hut and grabs what its kind likes. */
+  raidCamp: (kind?: MonsterKind) => { ok: boolean; message: string };
   hitWall: (i: number, n?: number) => { ok: boolean; message: string; hp: number };
   hitTower: (i: number, n?: number) => { ok: boolean; message: string; hp: number };
   hitBuilding: (id: BuildingId, n?: number) => { ok: boolean; message: string; hp: number };
@@ -108,10 +114,16 @@ export interface KidsState {
   countRaids: (n: number) => void;
   /** Experience for the party: all of it for `who` and half for the rest, or all of it for everyone. */
   earnXp: (n: number, who?: HeroId) => void;
+  /** Swaps to another hero of the party. */
+  playAs: (id: HeroId) => void;
   /** The first level up has been told. */
   nextLevelUp: () => void;
   /** Gives everything still standing in the camp some health back. */
   mendCamp: (n: number) => void;
+  /** Puts some health back into one part of the camp, a broken one too. */
+  mendPart: (part: BashHit, n: number) => void;
+  /** Puts wood straight into the Storage Hall. */
+  storeWood: (n: number) => void;
   /** The place on this map is reached, cleared or brought home. */
   advanceSpot: () => void;
   /** Puts food, wood and coins into the square of the place on this map. */
@@ -171,8 +183,11 @@ const initial = (): Omit<
   | 'rollGoals'
   | 'countRaids'
   | 'earnXp'
+  | 'playAs'
   | 'nextLevelUp'
   | 'mendCamp'
+  | 'mendPart'
+  | 'storeWood'
   | 'advanceSpot'
   | 'paySpot'
   | 'markHordeWave'
@@ -197,11 +212,12 @@ const initial = (): Omit<
   towerCharge: [0, 0, 0, 0],
   buildingHp: { ...NOTHING_BUILT, castle: maxBuildingHp('castle', 1) },
   towerHp: [0, 0, 0, 0],
-  wallHp: [0, 0, 0, 0],
+  wallHp: fullWallHp(0),
   levelsSeen: 0,
   introSeen: false,
   goalsRolledUp: false,
   heroXp: { pip: 0 },
+  avatar: 'pip',
   levelUps: [],
   playing: null,
   ...freshMap(1),
@@ -260,9 +276,17 @@ function keepGrewMessage(level: number): string {
 
 function raiseOutpost(state: KidsState, post: number): Grown {
   const outposts = [0, 1].map((n) => n === post || Boolean(state.outposts[n]));
+  const walls = wallRankFrom(towerRanks(state));
+  const wallHp = [...state.wallHp];
+  const opened = openYards(outposts, walls).filter((i) => !openYards(state.outposts, walls).includes(i));
+  for (const i of opened) wallHp[4 + i] = maxWallEdgeHp(walls);
   return {
-    message: outposts.every(Boolean) ? 'Both towers watch over the gold mine now!' : 'A watch tower stands at the gold mine!',
-    patch: { outposts },
+    message: outposts.every(Boolean)
+      ? walls > 0
+        ? 'Both mine towers stand, and the camp wall reaches round the gold mine now!'
+        : 'Both towers watch over the gold mine! Once the camp has a wall, it will reach round the mine.'
+      : 'A watch tower stands at the gold mine!',
+    patch: { outposts, wallHp },
   };
 }
 
@@ -281,8 +305,8 @@ function raiseTower(state: KidsState, i: number): Grown {
   if (walls > prevWalls) {
     message =
       walls === 1
-        ? 'All four towers are up — a wood wall rings the fort!'
-        : `All four towers match, so the wall is ${FORT_NAMES[walls]} now!`;
+        ? `All four towers are up, and a ${WALL_NAMES[1]} rings the camp!`
+        : `All four towers match, so you have the ${WALL_NAMES[walls]} now! ${WALL_POWERS[walls]}`;
   } else if (next === 1) message = `Tower built! ${behind} more to raise the wall.`;
   else if (behind) message = `This tower is ${FORT_NAMES[next]} now! ${behind} more to upgrade the wall.`;
   return {
@@ -305,11 +329,6 @@ function raiseBuilding(state: KidsState, id: BuildingId, name: string, next: num
       buildingHp: { ...state.buildingHp, [id]: maxBuildingHp(id, next) },
     },
   };
-}
-
-function fullWallHp(fortLevel: number): number[] {
-  const max = maxWallEdgeHp(fortLevel);
-  return [max, max, max, max];
 }
 
 export const useKidsStore = create<KidsState>()(
@@ -352,6 +371,8 @@ export const useKidsStore = create<KidsState>()(
         const hero = HEROES.find((h) => h.id === id);
         if (!hero) return { ok: false, message: 'Who?' };
         if (mapReached(state) < hero.fromMap) return { ok: false, message: `${hero.name} comes along later in the story.` };
+        const held = heldBlock(hero, state.questsDone);
+        if (held) return { ok: false, message: held };
         if (!canAfford(state.resources, hero.recruitCost)) {
           return { ok: false, message: 'Save up a bit more!' };
         }
@@ -393,13 +414,21 @@ export const useKidsStore = create<KidsState>()(
           food: quest.rewardFood ?? 0,
           wood: quest.rewardWood ?? 0,
         });
-        const message = `Quest complete! +${quest.rewardStars} stars ⭐ +${withBonus(XP.quest, state.buildingLevels)} XP`;
+        const friend = HEROES.find((h) => h.id === quest.frees && !state.recruited.includes(h.id));
+        const message = `${friend ? `${friend.name} joined your party!` : 'Quest complete!'} +${quest.rewardStars} stars ⭐ +${withBonus(XP.quest, state.buildingLevels)} XP`;
+        const grown = gainXp(state, XP.quest);
         set({
           resources,
           carryingWood: state.carryingWood - pulled.takeCarryW,
           carryingCoins: state.carryingCoins - pulled.takeCarryC,
           questsDone: [...state.questsDone, id],
-          ...gainXp(state, XP.quest),
+          ...grown,
+          ...(friend
+            ? {
+                recruited: [...state.recruited, friend.id],
+                heroXp: { ...grown.heroXp, [friend.id]: joinXp(state.recruited, state.heroXp) },
+              }
+            : {}),
           lastMessage: message,
         });
         return { ok: true, message };
@@ -544,7 +573,7 @@ export const useKidsStore = create<KidsState>()(
         const fortLevel = state.fortLevel ?? 0;
         const max = maxWallEdgeHp(fortLevel);
         if (max <= 0) return { ok: false, message: 'No wall there.', hp: 0 };
-        const wallHp = [...(state.wallHp.length === 4 ? state.wallHp : fullWallHp(fortLevel))];
+        const wallHp = [...state.wallHp];
         const hp = Math.max(0, (wallHp[i] ?? max) - n);
         wallHp[i] = hp;
         const message = hp <= 0 ? 'A wall gave way! Tap where it stood to repair it with wood.' : state.lastMessage;
@@ -587,15 +616,16 @@ export const useKidsStore = create<KidsState>()(
         if (!takeW) return { ok: false, done: false, message: 'You need wood to repair this.' };
         const hp = applyRepair(parts, takeW, heals);
         const left = need - takeW;
-        const message = left ? `Patched with ${takeW} wood. ${left} more to finish.` : 'Good as new!';
         const tower = /^tower-(\d)$/.exec(target);
+        const what = target === 'wall' ? 'wall' : tower ? 'tower' : (BUILDINGS.find((b) => b.id === target)?.name ?? 'building');
+        const message = left ? `Patched the ${what} with ${takeW} wood. ${left} more to finish.` : `The ${what} is good as new!`;
         set({
           carryingWood: state.carryingWood - takeCarryW,
           resources: { ...state.resources, wood: state.resources.wood - takeBankW },
           lastMessage: message,
           messageAt: Date.now(),
           ...(target === 'wall'
-            ? { wallHp: hp }
+            ? { wallHp: [...hp, ...state.wallHp.slice(hp.length)] }
             : tower
               ? { towerHp: [0, 1, 2, 3].map((i) => (i === Number(tower[1]) ? hp[0] : state.towerHp[i] ?? 0)) }
               : { buildingHp: { ...state.buildingHp, [target]: hp[0] } }),
@@ -627,6 +657,10 @@ export const useKidsStore = create<KidsState>()(
 
       earnXp: (n, who) => set(gainXp(get(), n, who)),
 
+      playAs: (id) => {
+        if (get().recruited.includes(id)) set({ avatar: id });
+      },
+
       nextLevelUp: () => set({ levelUps: get().levelUps.slice(1) }),
 
       mendCamp: (n) => {
@@ -640,6 +674,19 @@ export const useKidsStore = create<KidsState>()(
           ) as Record<BuildingId, number>,
         });
       },
+
+      mendPart: (part, n) => {
+        const { wallHp, towerHp, buildingHp, fortLevel, towerLevels, buildingLevels } = get();
+        const mend = (hp: number, max: number) => (hp < max ? Math.min(max, hp + n) : hp);
+        if (part.kind === 'building') {
+          const max = maxBuildingHp(part.id, buildingLevels[part.id]);
+          set({ buildingHp: { ...buildingHp, [part.id]: mend(buildingHp[part.id] ?? max, max) } });
+        } else if (part.kind === 'tower') {
+          set({ towerHp: towerHp.map((hp, i) => (i === part.i ? mend(hp, maxTowerHp(towerLevels[i] > 0, towerLevels[i])) : hp)) });
+        } else set({ wallHp: wallHp.map((hp, i) => (i === part.i ? mend(hp, maxWallEdgeHp(fortLevel)) : hp)) });
+      },
+
+      storeWood: (n) => set({ resources: gain(get().resources, { wood: n }) }),
 
       advanceSpot: () => {
         const state = get();
@@ -693,13 +740,14 @@ export const useKidsStore = create<KidsState>()(
         set({ hordeWave: n, hordeLevelN: levelN });
       },
 
-      raidCamp: () => {
-        const n = Math.min(3, get().resources.wood);
+      raidCamp: (kind = 'troll') => {
+        const { one, takes } = MONSTERS[kind];
+        const n = Math.min(3, get().resources[takes]);
         const message = n
-          ? `A troll nicked ${n} wood! Shoo it out of the camp.`
-          : 'A troll is in the camp! Shoo it away.';
+          ? `${one} nicked ${n} ${takes === 'coins' && n === 1 ? 'coin' : takes}! Shoo it out of the camp.`
+          : `${one} is in the camp! Shoo it away.`;
         set({
-          resources: n ? { ...get().resources, wood: get().resources.wood - n } : get().resources,
+          resources: n ? { ...get().resources, [takes]: get().resources[takes] - n } : get().resources,
           lastMessage: message,
           messageAt: Date.now(),
         });
@@ -770,6 +818,9 @@ export const useKidsStore = create<KidsState>()(
             })
           : Math.max(0, Math.min(LEVELS.length, p.levelsSeen ?? 0));
         const recruited = p.recruited ?? current.recruited;
+        // Friends who joined before there was a quest to free them.
+        const questsDone = [...(p.questsDone ?? current.questsDone)];
+        for (const q of QUESTS) if (q.frees && recruited.includes(q.frees) && !questsDone.includes(q.id)) questsDone.push(q.id);
         // Saves from before heroes had levels get them for the maps they have won.
         const heroXp = p.heroXp ?? Object.fromEntries(recruited.map((id) => [id, levelsSeen * OLD_SAVE_MAP_XP]));
         const moved = old && levelsSeen > 0 ? freshMap(Math.min(LEVELS.length, levelsSeen + 1)) : {};
@@ -780,7 +831,9 @@ export const useKidsStore = create<KidsState>()(
           lastMessage: null,
           levelUps: [],
           playing: null,
+          questsDone,
           heroXp,
+          avatar: p.avatar && recruited.includes(p.avatar) ? p.avatar : 'pip',
           resources,
           buildingLevels,
           levelsSeen,
@@ -808,12 +861,7 @@ export const useKidsStore = create<KidsState>()(
             p.towerHp?.length === 4
               ? p.towerHp
               : hydrated.towerLevels.map((n) => (n > 0 ? maxTowerHp(true, n) : 0)),
-          wallHp:
-            p.wallHp?.length === 4
-              ? p.wallHp
-              : hydrated.fortLevel >= 1
-                ? fullWallHp(hydrated.fortLevel)
-                : current.wallHp,
+          wallHp: savedWallHp(p.wallHp, hydrated.fortLevel),
           hordeWave: p.hordeWave ?? 0,
           hordeLevelN: p.hordeLevelN ?? 1,
           choppedTrees: p.choppedTrees ?? current.choppedTrees,

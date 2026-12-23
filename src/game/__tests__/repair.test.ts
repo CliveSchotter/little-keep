@@ -25,7 +25,7 @@ describe('repair', () => {
     expect(repairParts(s, 'farm')).toEqual([]);
   });
 
-  it('brings a fallen cement tower back to full', () => {
+  it('brings a fallen moonstone tower back to full', () => {
     const parts = repairParts(snap({ towerLevels: [4, 4, 4, 4], towerHp: [0, 66, 66, 66] }), 'tower-0');
     expect(repairWood(parts, 10)).toBe(7);
     expect(applyRepair(parts, 7, 10)).toEqual([66]);

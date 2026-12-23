@@ -1,20 +1,30 @@
 import type { ImageSourcePropType } from 'react-native';
+import type { MonsterKind } from '../game/monsters';
 import type { HeroId } from './types';
 
-export type ActorId = HeroId | 'troll';
+export type ActorId = HeroId | MonsterKind;
 export type ActorAction = 'idle' | 'walk' | 'chop' | 'attack';
 
-/** Sheets drawn by scripts/animate-characters.py: one row per action, eight frames across. */
+/** Sheets drawn by scripts/animate-characters.py, and scripts/build-monsters.py for the goblin and the giant: one row per action, eight frames across. */
 export const ACTOR_SHEET: Record<ActorId, ImageSourcePropType> = {
   pip: require('../../assets/game/anim/pip.webp') as ImageSourcePropType,
   mira: require('../../assets/game/anim/mira.webp') as ImageSourcePropType,
   blink: require('../../assets/game/anim/blink.webp') as ImageSourcePropType,
   nana: require('../../assets/game/anim/nana.webp') as ImageSourcePropType,
   troll: require('../../assets/game/anim/troll.webp') as ImageSourcePropType,
+  goblin: require('../../assets/game/anim/goblin.webp') as ImageSourcePropType,
+  giant: require('../../assets/game/anim/giant.webp') as ImageSourcePropType,
 };
 
 /** Which way each painting holds its weapon: 1 is right. */
-export const ACTOR_FACE: Record<ActorId, 1 | -1> = { pip: -1, mira: 1, blink: -1, nana: 1, troll: 1 };
+export const ACTOR_FACE: Record<ActorId, 1 | -1> = { pip: -1, mira: 1, blink: -1, nana: 1, troll: 1, goblin: 1, giant: 1 };
+
+/** For the red markers. */
+export const MONSTER_FACE: Record<MonsterKind, ImageSourcePropType> = {
+  troll: require('../../assets/game/troll.png') as ImageSourcePropType,
+  goblin: require('../../assets/game/anim/goblin-face.webp') as ImageSourcePropType,
+  giant: require('../../assets/game/anim/giant-face.webp') as ImageSourcePropType,
+};
 
 export const SHEET_COLS = 8;
 export const ACTIONS: Record<ActorAction, { row: number; frames: number }> = {

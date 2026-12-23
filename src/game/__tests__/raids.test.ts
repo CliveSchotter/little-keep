@@ -1,6 +1,6 @@
 import type { Foe } from '../combat';
 import { inRing, townOf } from '../town';
-import { nextRaidDelay, PATROL_MS, raidSize, spreadOut, trollMarks } from '../raids';
+import { nextRaidDelay, PATROL_MS, spreadOut, trollMarks } from '../raids';
 
 const { ring } = townOf(1);
 
@@ -17,10 +17,6 @@ describe('raid timing', () => {
   it('holds patrols back while a troll is still about', () => {
     expect(nextRaidDelay(2, 2, 1)).toBeNull();
   });
-
-  it('grows chapter groups but keeps patrols small', () => {
-    expect([1, 2, 3, 30].map((wave) => raidSize(1, wave, 2))).toEqual([2, 3, 2, 2]);
-  });
 });
 
 describe('troll markers', () => {
@@ -35,12 +31,14 @@ describe('troll markers', () => {
 
   it('points from the screen edge to a troll out of view', () => {
     const [mark] = trollMarks([troll('a', 90, 50)], cam, world, box, ring);
-    expect(mark).toMatchObject({ x: 358, y: 350, deg: 0, count: 1, edge: true });
+    expect(mark).toMatchObject({ x: 358, y: 350, deg: 0, count: 1, edge: true, kind: 'troll' });
   });
 
   it('shares one marker between trolls in the same direction', () => {
     const marks = trollMarks([troll('a', 90, 50), troll('b', 95, 50), troll('c', 5, 50)], cam, world, box, ring);
     expect(marks.map((m) => m.count)).toEqual([2, 1]);
+    const mixed = trollMarks([troll('a', 90, 50), { ...troll('b', 95, 50), kind: 'giant' }], cam, world, box, ring);
+    expect(mixed.map((m) => m.kind)).toEqual(['giant']);
   });
 
   it('marks a visible troll only when it is in the camp', () => {

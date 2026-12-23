@@ -15,6 +15,7 @@ import {
 } from '../data/actorArt';
 import { DRUM_ART } from '../data/storyArt';
 import { BASH_MS, type Foe } from '../game/combat';
+import { monsterOf } from '../game/monsters';
 import { CAMP } from '../game/world';
 import { colors } from '../theme/theme';
 
@@ -81,9 +82,12 @@ const TROLL_STEP_MS = 760;
 /** The fist lands on the fifth of six frames, and the damage at the start of each bash. */
 const BASH_PHASE = 4 / 6;
 
-/** A troll on the field: it stomps in, bashes, flinches when hit, and runs off when shooed. */
+/** A troll, goblin or giant on the field: it stomps in, bashes, flinches when hit, and runs off when shooed. */
 export function Troll({ foe, size: usual, targeted }: { foe: Foe; size: number; targeted: boolean }) {
-  const size = foe.boss ? usual * 1.55 : usual;
+  const { size: scale, pace } = monsterOf(foe);
+  const size = usual * (foe.boss ? 1.55 : scale);
+  // Small feet patter, and a giant takes its time.
+  const stepMs = TROLL_STEP_MS * Math.sqrt(scale / pace);
   const [hurt] = useState(() => new Animated.Value(0));
   const [flee] = useState(() => new Animated.Value(0));
   const [dir, setDir] = useState(foe.x <= CAMP.x ? 1 : -1);
@@ -139,7 +143,8 @@ export function Troll({ foe, size: usual, targeted }: { foe: Foe; size: number; 
         width: size,
         height: size,
         marginLeft: -size / 2,
-        marginTop: -size / 2,
+        // The feet of all of them stand on the same line, whatever their size.
+        marginTop: usual / 2 - size,
         alignItems: 'center',
         // Above walls, towers and waiting friends, so nothing in the camp can hide a troll.
         zIndex: 6,
@@ -168,19 +173,19 @@ export function Troll({ foe, size: usual, targeted }: { foe: Foe; size: number; 
         style={{
           opacity: flee.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1, 0] }),
           transform: [
-            { translateX: Animated.add(Animated.multiply(hurt, -dir * 9), Animated.multiply(flee, away * size * 2.4)) },
+            { translateX: Animated.add(Animated.multiply(hurt, (-dir * 9) / scale), Animated.multiply(flee, away * size * 2.4)) },
             { translateY: hurt.interpolate({ inputRange: [0, 1], outputRange: [0, -7] }) },
-            { rotate: hurt.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${-dir * 14}deg`] }) },
+            { rotate: hurt.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${(-dir * 14) / scale}deg`] }) },
           ],
         }}
       >
         <View style={[styles.shadow, { width: size * 0.7, height: size * 0.2, left: size * 0.15 }]} />
         <Sprite
-          who="troll"
+          who={foe.kind ?? 'troll'}
           action={bashing ? 'attack' : waiting ? 'idle' : 'walk'}
           size={size}
           dir={shooed ? away : dir}
-          cycleMs={shooed ? 300 : bashing ? BASH_MS : waiting ? IDLE_MS : TROLL_STEP_MS}
+          cycleMs={shooed ? 300 : bashing ? BASH_MS : waiting ? IDLE_MS : stepMs}
           phase={bashing ? BASH_PHASE : 0}
           take={bashing ? foe.nextBash : 0}
         />
@@ -194,7 +199,7 @@ export function Troll({ foe, size: usual, targeted }: { foe: Foe; size: number; 
       </Animated.View>
       {dazed ? <Text style={styles.stars}>✨</Text> : null}
       {foe.hp < foe.max && !shooed ? (
-        <View style={styles.hpTrack}>
+        <View style={[styles.hpTrack, { width: Math.max(28, size * 0.55) }]}>
           <View
             style={[
               styles.hpFill,

@@ -10,6 +10,7 @@ import { TopBar } from '../../src/components/TopBar';
 import { HEROES } from '../../src/data/catalog';
 import { heroPower, partyPower } from '../../src/game/heroes';
 import { mapReached } from '../../src/game/progress';
+import { heldBlock } from '../../src/game/quests';
 import { useKidsStore } from '../../src/store/kidsStore';
 import { colors, fonts } from '../../src/theme/theme';
 
@@ -17,6 +18,7 @@ export default function FriendsScreen() {
   const insets = useSafeAreaInsets();
   const recruited = useKidsStore((s) => s.recruited);
   const heroXp = useKidsStore((s) => s.heroXp);
+  const questsDone = useKidsStore((s) => s.questsDone);
   const recruit = useKidsStore((s) => s.recruit);
   const say = useKidsStore((s) => s.say);
   const lastMessage = useKidsStore((s) => s.lastMessage);
@@ -61,6 +63,8 @@ export default function FriendsScreen() {
                 <HeroGrowth id={h.id} />
               ) : reached < h.fromMap ? (
                 <Text style={styles.cost}>Joins later in the story</Text>
+              ) : heldBlock(h, questsDone) ? (
+                <Text style={styles.cost}>{heldBlock(h, questsDone)}</Text>
               ) : (
                 <>
                   <Text style={styles.cost}>{cost || 'Free friend'}</Text>

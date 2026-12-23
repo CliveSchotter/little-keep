@@ -39,8 +39,8 @@ A **3×3** overworld (9 tiles). Center tile is **camp**. The eight around it are
 3. **Horde** — shoo trolls and they **turn into coins on the grass**. Walk over them. Wood and coins **stack on your back** in two piles, up to 20 each (`CARRY_MAX`), and full piles are the same height. A full wood pile doesn't stop you picking up coins, or the other way round. Two full piles slow the hero as much as one full back used to.  
 4. **Store and build** — the **Storage Hall** in the middle of the camp holds your wood and coins. Stand on the square in front of it and your back empties. Every plot and every building that can grow has its own **square showing what it still needs**. Stand on it and it fills, from your back first and then from the hall. Leave early and what went in stays in. When it is full the building goes up. One stop pays for one level: step off and on again for the next. Walking across a square takes nothing.  
 5. **Keep rank** — find and plant **all four towers**, then the wood wall comes up, then the hut can grow. After the hut grows, the towers can be upgraded again. After hut 2 the workshop pad opens; after hut 3 a mill pad opens **inside the west wall**. Camp buildings sit inside the ring so hordes must break a wall first.  
-6. **Towers** — each gold square is a security tower. Rank them one at a time up to the hut’s current level. When all four match, the wall ranks wood → stone → brick → cement. An archer stands on top of every tower, a new one for each rank (ranger, knight, rogue, elf with a magic bow): on watch, then aiming and shooting when a troll comes near. The towers take turns to shoot. A broken tower has no archer until it is repaired.  
-7. **Defend** — walls block hordes. Buildings, towers, and each wall side have hit points. Trolls bash until a side gives way. Walk up to a damaged wall, tower or building and press **Repair**, or tap it, to patch it with wood from your back or the store. Each campaign chapter sends a set number of hordes, then small patrols keep coming, about 45 seconds after the last troll is gone. A troll that gets into the camp takes a little wood once and stays until it is shooed. Red markers lead to every troll out of view.  
+6. **Towers** — each gold square is a security tower. Rank them one at a time up to the hut’s current level. When all four match, the wall goes up a step: log palisade → knight's wall → ironthorn wall → rune wall (the towers: wood → stone → ironthorn → moonstone). An archer stands on top of every tower, a new one for each rank (ranger, knight, rogue, elf with a magic bow): on watch, then aiming and shooting when a troll comes near. The towers take turns to shoot. A broken tower has no archer until it is repaired.  
+7. **Defend** — walls block hordes. Buildings, towers, and each wall side have hit points. Trolls bash until a side gives way. Walk up to a damaged wall, tower or building and press **Repair**, or tap it, to patch it with wood from your back or the store. Beside a damaged tower the button repairs the tower first, then the wall. A repaired tower keeps its level, and the square for its next level takes nothing until it is repaired. Each campaign chapter sends a set number of hordes, then small patrols keep coming, about 45 seconds after the last troll is gone. A troll that gets into the camp takes a little wood once and stays until it is shooed. Red markers lead to every troll out of view.  
 8. **Action button** — lights up gold beside anything the hero can use and names what it will do: Fight, Build, Upgrade, Store, Repair, Collect, Meet, Quest, Mine, Chop or Look in. It is dim when nothing is near. The bar under it shows how full the back is.  
 9. Swap Pip / Mira / Blink / Nana from the portrait strip.
 
@@ -62,7 +62,23 @@ Rules and numbers are in `src/game/heroes.ts`. A **hero level** is not a map; ma
 - Every level hits 10% harder (of a first-level hit) and a little faster, and adds 2 power, which quests ask for.
 - Each hero learns one skill at level 3 that grows at 8, 15 and 25: Pip's **Big Sweep** hits more trolls at once, Mira's **Long Shot** reaches further, Blink's **Dazzle** makes trolls stand still, Nana's **Mending** gives the camp health back for every troll she shoos.
 - A new friend joins one level behind the best. Saves from before this get 80 XP for every won map.
-- Trolls have 3 health on every map so far. From hero level 21 one hit is enough, so later lands need tougher trolls.
+- Trolls get tougher from map to map faster than heroes do, see "Raids and monsters".
+
+### Jobs in the camp
+
+Daniel agreed to this on 2026-12-23: the heroes nobody plays are in the camp and work by themselves. Rules and numbers are first choices, in `src/game/helpers.ts`; `CampHelper` draws them.
+
+| Hero | Job | With levels |
+|---|---|---|
+| Pip | stands outside the gate and shoos raiders near it or inside the walls | hits harder, sweeps |
+| Mira | runs along the inside of the wall to the nearest raider, for the gaps between the archers | hits harder, shoots further |
+| Blink | flies over the wall for small pines near the camp and puts the wood in the hall | 3 logs a trip, one more every 4 levels |
+| Nana | mends walls, towers and buildings for free; broken ones wait until the raid is over | 2 health at a time, one more every 5 levels |
+
+- They hit half as hard as when they are played, and slower. A troll they shoo gives everyone half XP, like one a tower shoos.
+- Big pines, pines on gold and pines the goal asks for are left to the player. So are the trolls that guard a place in the woods.
+- Tapping a portrait swaps at once: the new hero is where the player stands, and the old one walks off to work. Tapping the hero being played opens their card. Who is played is saved (`avatar`).
+- Those on foot use the gate, and it opens only while they walk through. Raiders are stopped at the wall all the same.
 
 ## Quests (gentle)
 
@@ -80,6 +96,18 @@ A quest is played, not tapped. Which game a quest has, its words and its rules a
 
 - **Path puzzle** (Help the Baker): turn stones until one path runs from the camp to the bakery past the flour and the firewood. It can't be lost, and a hint puts one stone right. Logic: `src/game/roadPuzzle.ts`.
 - **Escape** (Firewood Run, optional, from map 1): Pip rides a sled away from the camera on three lanes, for about 40 seconds. Swipe or tap to steer, swipe up or press Jump to jump. Rocks, pines and trolls have to be steered round; ice and fallen trees can be jumped, and a tree across the whole road must be. Three bumps and the trolls have the wood. Every lost run makes the next one 10% slower, down to 60%. A way through always exists, and the tests play 200 runs to prove it. Logic: `src/game/escapeRun.ts`. Pictures: `scripts/build-run-art.py`, sizes in `src/data/runArt.ts`.
+
+### Old Quill's side quests
+
+Asked for by Daniel on 2026-12-23: one mini game per level, some of them jewel games that save somebody, handed out like a dungeon master's side quests, and needed to finish the level. The plan for maps 1 to 10 is the Claude Doc "Dragonhold: a mini game for each level". Maps 2, 3 and 4 are built. Who Quill is, the die, and the numbers are first choices.
+
+- **Old Quill**, the Quest Master, sits by the red flag (`FLAG`). A side quest is a quest in `winQuests` with no cost. While one is open, the strip and the gold arrow lead to it before anything else (`first` in `errandOf`).
+- **The die** (`src/game/luck.ts`): a game with `die` texts rolls 1 to 20 before every try. 1 to 5 is a twist, 6 to 15 helps, 16 to 20 helps a lot. No roll can lose the game.
+- **Free Mira** (map 2, `src/game/jewels.ts`): match three to break the rune locks before the moves run out. Four in a row makes a star that clears its row and column. Winning is the only way Mira joins (`frees` and `heldBy`). Every lost try adds 3 moves.
+- **Save the Scarecrow** (map 3, `src/game/strawThieves.ts`): 40 seconds of trolls popping up. A pot needs two taps, a squashed carrot costs straw. Every lost try gives 10% more time for each troll. The wood it pays is what the fence costs.
+- **Free the Dragon Stone** (map 4, `src/game/rockSlide.ts`): slide rocks along their long side. Piles take 8 to 12 slides, or 13 to 17 after a low roll. It can't be lost, and there is a hint every 8 seconds.
+- Older saves: a map that is already won stays won, its side quest is offered as an extra, and a save with Mira in the party counts her as freed.
+- Pictures: `quill`, `die`, the jewels and the rest in `scripts/build-art.py`, kept in `assets/game/quests`.
 
 ## Visual direction
 
@@ -183,9 +211,9 @@ The camp, the party and the stores go along from map to map. The woods around th
 | n | name | win |
 |---|------|-----|
 | 1 | Dragonhold Wakes | Four towers + Help the Baker |
-| 2 | Ranger at the Gate | 2 raids shooed + Mira joins |
-| 3 | Trolls in the Patch | Spot: shoo the garden trolls, fence the patch |
-| 4 | Stones Go Higher | Hut 2 + stone wall |
+| 2 | Ranger at the Gate | 2 raids shooed + side quest: Free Mira |
+| 3 | Trolls in the Patch | Spot: shoo the garden trolls, fence the patch + side quest: Save the Scarecrow |
+| 4 | Stones Go Higher | Hut 2 + stone wall + side quest: Free the Dragon Stone |
 | 5 | Shop on the Path | Workshop |
 | 6 | Whiskers in the Weeds | Spot: find Whiskers, carry the kitten home |
 | 7 | Fairy on the Lawn | Blink joins + the hidden gold is found |
@@ -214,7 +242,7 @@ Daniel asked for this on 2026-12-23. Which buildings, what they do and how far t
 | 5 | Workshop | builds cost less |
 | 6 | Stable | heroes walk 8% faster |
 | 7 | Fairy Fountain | 25% more XP |
-| 8 | Archery Range | towers shoot farther |
+| 8 | Archery Range | towers shoot 0.75% of the world farther |
 | 9 | Mill (hut 3) | 3 more food from the farm |
 | 10 | Inn | 3 more food and 1 coin from the farm |
 
@@ -315,9 +343,44 @@ Home becomes the field. Do not invent a second economy.
 
 The map gets the room. The header is one row, and the level goals and what to build next share one strip that rolls up (`GuideStrip`, saved as `goalsRolledUp`). Only recruited heroes have a portrait on the map, and the Camp button shows only away from the camp. Labels, squares and controls should not overlap on a phone 390 px wide or more.
 
+## Raids and monsters
+
+Daniel asked on 2026-12-23 for archers with a certain range, tougher trolls, and bigger and different monsters. Which monsters, numbers and maps are first choices, all in `src/game/monsters.ts` and `src/game/towers.ts`.
+
+- **Archers** reach 8% of the world plus 0.75 per tower level, plus 0.75 per archery range level (`towerRange`). That covers a corner, not the walls between, so heroes have to defend the middle. A blue ring shows the range: clearly beside a tower or with its sheet open, faintly for every tower during a raid. Better towers also hit harder (`arrowHit`).
+- **Trolls** have 3 health on map 1 and 10 on map 10 (`trollHp`). At the usual hero level that is 3 hits early on and 5 later. Thump has 40.
+
+| monster | from map | health | pace | bash | what it does |
+|---------|----------|--------|------|------|--------------|
+| Troll | 1 | 1x | 1x | 1 | takes wood |
+| Goblin | 2 | half | 1.7x | 1 | comes in twos and takes coins |
+| Giant | 4 | 4x | 0.62x | 3 | twice as tall, breaks walls fast |
+
+- `raidParty` says who comes: a map's first group is trolls alone, later groups swap a troll for two goblins, and from map 4 the last group brings a giant (from map 7 the last two). Every third patrol after that has one too.
+- Like the trolls they are shooed, never slain, and the cold is what drives them down from the mountain.
+- Pictures: `scripts/build-monsters.py` draws the goblin and the giant with their movements. A trolls-only save still loads: a foe without a `kind` is a troll.
+
 ## The gold mine by the camp
 
 - `CAMP_MINE` in `src/game/world.ts` lies outside the south gate, under three pines that sparkle. The south wall never moves, so the mine is in the same place on every map. Once found it stays found.
 - A dig there pays 3 coins, against 10 for the far mine, because it is so close to the Storage Hall. The hero's coin pile still has to be emptied.
-- Two **mine towers** can be built beside it (`OUTPOST_SLOTS`, 9 wood and 9 coins each). Each one shoots trolls and adds 2 coins to every dig. They are built once, take the camp wall's material by themselves, and move on with the camp. Trolls don't attack them.
+- Two **mine towers** can be built south of it (`OUTPOST_SLOTS`, 9 wood and 9 coins each). Each one shoots trolls and adds 2 coins to every dig. They are built once, take the camp wall's material by themselves, and move on with the camp. Trolls don't attack them.
+- Once **both mine towers and a camp wall** stand, the wall grows round the mine (`MINE_YARDS` and `openYards` in `src/game/town.ts`). It costs nothing more, and saves that already have both towers get it at once. A door in the south wall leads to it; the gate stays on the road. It has its own health and is mended on its own, so a hole there leaves the camp shut. Mine towers never count towards the wall's level. Finding the mine clears the ground for the towers, and the yard loses its pines and gets its own ground picture (`scripts/build-ground.py --yard`). Another mine needs one more line in `MINE_YARDS`.
+- `src/game/walls.ts` says where the wall runs, how it looks when hurt or broken, and what the next wall takes (shown on Home). `src/data/wallArt.ts` holds one set of pictures for each wall rank.
+
+### The four walls
+
+Daniel chose these on 2026-12-23. The wall has the rank of the weakest corner tower, costs nothing, and keeps the powers of the walls before it. The numbers are worked out, not play tested.
+
+| Wall | Towers | Health of a side | New power |
+|---|---|---|---|
+| Log palisade | wood, ranger | 46 | none |
+| Knight's wall | stone, knight | 70 | a goblin's bash counts half |
+| Ironthorn wall | ironthorn, rogue | 100 | thorns take 0.25 health off whoever bashes it, each time |
+| Rune wall | moonstone, elf | 140 | when a side is bashed its runes flash, at most every 8 seconds, and daze everyone at that side for 2 seconds |
+
+- Rules: `src/game/walls.ts`, health in `maxWallEdgeHp`. Below half health a side looks hurt, and at none only rubble is left.
+- `wallHp` has the camp's four sides (north, west, east, south) and then one for each mine yard. Saves from before the new walls have four numbers and lower limits; `savedWallHp` keeps the same share of their health.
+- Every wall has its own gate, at the camp and, smaller, at the door to a mine yard: log doors, oak doors with shields, an iron portcullis that sinks into the ground, and bars of rune light. Gates open when the hero comes near and stay shut on raiders (`gateOpen`). They share the health of the south side, so they crack and break with it, and raiders get in only once it is broken. The square of the Storage Hall lies just outside the camp's gate.
+- Pictures: `scripts/build-walls.py`, about a minute and a half for all four; `--doors` draws only the gates. Towers: `scripts/build-art.py`, then `scripts/build-tower-anim.py`.
 - The far mine changes place on every map, and is the one map 7 asks for (`farGoldFound`).

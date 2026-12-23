@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import { MINI_GAMES } from '../data/miniGames';
 import type { HeroId, QuestId, Resources } from '../data/types';
@@ -9,9 +9,10 @@ import { questCost } from '../game/quests';
 import { heroPower } from '../game/heroes';
 import { woodHeals } from '../game/perks';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
-import { FORT_NAMES } from '../game/world';
+import { nextWall, WALL_MAX_RANK, WALL_NAMES, WALL_POWERS } from '../game/walls';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
+import { QUILL_ART } from '../data/questArt';
 import { BigButton } from './BigButton';
 import { BuildPanel } from './BuildPanel';
 import { CostRow } from './CostRow';
@@ -56,7 +57,7 @@ export function FieldSheet({ target, onClose }: Props) {
   const outposts = useKidsStore((s) => s.outposts);
   const plan = isBuildSite(target)
     ? buildPlan(
-        { buildingLevels, towerLevels, fortLevel, resources, carryingWood, carryingCoins, buildingFund, levelsSeen, revealedMines, outposts },
+        { buildingLevels, towerLevels, fortLevel, resources, carryingWood, carryingCoins, buildingFund, levelsSeen, revealedMines, outposts, towerHp },
         target
       )
     : null;
@@ -81,7 +82,7 @@ export function FieldSheet({ target, onClose }: Props) {
   const canBreak = target === 'wall' || target.startsWith('tower-') || BUILDINGS.some((b) => b.id === target);
   const repairTarget = canBreak ? (target as RepairTarget) : null;
   const parts = repairTarget
-    ? repairParts({ buildingLevels, towerLevels, buildingHp, towerHp, wallHp }, repairTarget)
+    ? repairParts({ buildingLevels, towerLevels, buildingHp, towerHp, wallHp, outposts }, repairTarget)
     : [];
   const repairCost = repairWood(parts, woodHeals(buildingLevels));
   const health = parts.reduce((n, p) => n + p.hp, 0);
@@ -104,12 +105,12 @@ export function FieldSheet({ target, onClose }: Props) {
   if (plan) {
     title = plan.name;
   } else if (target === 'wall') {
-    title = 'Palisade';
-    meta = fortLevel > 0 ? `${FORT_NAMES[fortLevel]} · lv ${fortLevel}` : null;
-    sentence =
-      fortLevel > 0
-        ? 'The wall gets stronger by itself when all four towers are upgraded.'
-        : 'Build a tower on all four corners and the wall goes up by itself.';
+    const next = nextWall({ buildingLevels, towerLevels, fortLevel, levelsSeen });
+    const name = WALL_NAMES[fortLevel] || 'camp wall';
+    title = name[0].toUpperCase() + name.slice(1);
+    meta = fortLevel > 0 ? `Wall ${fortLevel} of ${WALL_MAX_RANK}` : null;
+    const power = WALL_POWERS[fortLevel];
+    sentence = `${power ? `${power} ` : ''}${next ? `Next: the ${next.name}. ${next.text} The wall costs nothing and changes by itself.` : 'This wall is as strong as it gets.'}`;
   } else if (target === 'store') {
     title = 'Storage Hall';
     meta = `Inside: ${resources.wood} wood · ${resources.coins} coins`;
@@ -125,12 +126,12 @@ export function FieldSheet({ target, onClose }: Props) {
       : undefined;
     const quest = preferred && open.includes(preferred) ? preferred : open.find((q) => castle >= q.unlockCastle);
     if (!quest) {
-      title = 'Gate';
-      sentence = chapter.winSpot && spotStage < 2 ? chapter.map.spot!.hints[spotStage] : 'No adventure at the gate now. Look at the goal on Home.';
+      title = 'Old Quill';
+      sentence = chapter.winSpot && spotStage < 2 ? chapter.map.spot!.hints[spotStage] : '"No side quest now," says Old Quill, and turns a page. "Come back on the next level."';
     } else {
       title = quest.name;
       sentence = quest.blurb;
-      meta = `Needs power ${quest.powerNeeded}`;
+      meta = `A side quest from Old Quill · Needs power ${quest.powerNeeded}`;
       cost = questCost({ resources, carryingWood, carryingCoins }, quest);
       primary = { label: MINI_GAMES[quest.id] ? 'Play' : 'Go Adventure', tone: 'green', onPress: () => runQuest(quest.id) };
     }
@@ -176,14 +177,15 @@ export function FieldSheet({ target, onClose }: Props) {
           </View>
         ) : (
           <>
+            {target === 'flag' ? <Image source={QUILL_ART} style={styles.quill} resizeMode="contain" /> : null}
             <Text style={styles.title}>{title}</Text>
             {meta ? <Text style={styles.meta}>{meta}</Text> : null}
           </>
         )}
-        {plan ? <BuildPanel plan={plan} /> : <Text style={styles.sentence}>{sentence}</Text>}
+        {plan ? <BuildPanel plan={plan} wall={fortLevel} /> : <Text style={styles.sentence}>{sentence}</Text>}
         {cost.length ? <CostRow cost={cost} /> : null}
         {heroId && recruited.includes(heroId) ? <HeroGrowth id={heroId} /> : null}
-        {repairCost ? <Text style={styles.meta}>{`Health ${health} of ${healthMax}`}</Text> : null}
+        {repairCost ? <Text style={styles.meta}>{`Health ${Math.ceil(health)} of ${healthMax}`}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {repairTarget && repairCost ? (
           <BigButton label={`Repair · ${repairCost} wood`} tone="green" onPress={() => runRepair(repairTarget)} />
@@ -232,6 +234,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   heroCopy: { flex: 1, gap: 4 },
+  quill: { width: 150, height: 120, alignSelf: 'center' },
   title: {
     fontFamily: fonts.display,
     fontSize: 24,

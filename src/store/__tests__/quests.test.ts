@@ -1,4 +1,5 @@
-import { storyWaits } from '../../game/progress';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { levelsCleared, storyWaits } from '../../game/progress';
 import { useKidsStore } from '../kidsStore';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -55,5 +56,32 @@ describe('a quest with a mini game', () => {
     game().startQuest('baker');
     await useKidsStore.persist.rehydrate();
     expect(game().playing).toBeNull();
+  });
+});
+
+describe('side quests that finish a level', () => {
+  beforeEach(() => {
+    game().startGame('Tester');
+    useKidsStore.setState((s) => ({ introSeen: true, levelsSeen: 1, resources: { ...s.resources, food: 500, wood: 500 } }));
+  });
+
+  it('are how Mira joins, for free, and there is no way round', () => {
+    expect(game().recruit('mira')).toMatchObject({ ok: false, message: expect.stringContaining('Free Mira') });
+    game().countRaids(2);
+    expect(levelsCleared(game())).toBe(1);
+    const { food, wood } = game().resources;
+    expect(game().doQuest('gate').message).toContain('Mira joined');
+    expect(game().recruited).toEqual(['pip', 'mira']);
+    expect(game().heroXp.mira).toBeGreaterThanOrEqual(0);
+    expect(game().resources).toMatchObject({ food, wood });
+    expect(levelsCleared(game())).toBe(2);
+  });
+
+  it('do not send anybody back who is past them', async () => {
+    const save = { ...game(), levelsSeen: 5, questsDone: ['baker', 'garden'], recruited: ['pip', 'mira'] };
+    await AsyncStorage.setItem('little-keep-save-v1', JSON.stringify({ state: save, version: 0 }));
+    await useKidsStore.persist.rehydrate();
+    expect(game()).toMatchObject({ levelsSeen: 5, questsDone: ['baker', 'garden', 'gate'] });
+    expect(game().startQuest('scarecrow').ok).toBe(true);
   });
 });

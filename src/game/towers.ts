@@ -6,15 +6,27 @@ export type TowerSlot = { i: number; x: number; y: number };
 /** An arrow on its way: which tower sent it and from where, where it is going, and when it gets there. */
 export type TowerShot = { tower: number; from: { x: number; y: number }; level: number; foe: string; x: number; y: number; at: number; lands: number };
 
-export const TOWER_RANGE = 12;
+/** How far any archer shoots, in % of the world, before what the tower and the town add. */
+export const TOWER_RANGE = 8;
+const RANGE_PER_LEVEL = 0.75;
 /** The towers share one beat, and each time one of them shoots. */
 export const TOWER_SHOT_MS = 480;
 export const ARROW_MS = 230;
 
+/** How far a tower's archer shoots, from the tower's slot. It covers a corner, not the walls between. */
+export function towerRange(level: number, extra = 0): number {
+  return TOWER_RANGE + RANGE_PER_LEVEL * level + extra;
+}
+
+/** What an arrow takes off a troll. Trolls get tougher from map to map, so better towers hit harder. */
+export function arrowHit(level: number): number {
+  return 1 + 0.25 * (Math.max(1, level) - 1);
+}
+
 /** The troll a tower aims at: the first one within its range. `extra` is what the town adds to it, see `towerExtra`. */
 export function towerTarget(slot: TowerSlot, level: number, hp: number, foes: Foe[], extra = 0): Foe | null {
   if (level < 1 || hp <= 0) return null;
-  return foes.find((f) => f.hp > 0 && distPct(slot.x, slot.y, f.x, f.y) <= TOWER_RANGE + level + extra) ?? null;
+  return foes.find((f) => f.hp > 0 && distPct(slot.x, slot.y, f.x, f.y) <= towerRange(level, extra)) ?? null;
 }
 
 /**
@@ -37,7 +49,7 @@ export function landArrow(foes: Foe[], shot: TowerShot): { foes: Foe[]; shooed: 
   let shooed: Foe | null = null;
   const next = foes.map((f) => {
     if (f.id !== shot.foe || f.hp <= 0) return f;
-    const after = { ...f, hp: hurt(f, 1).hp };
+    const after = { ...f, hp: hurt(f, arrowHit(shot.level)).hp };
     if (after.hp <= 0) shooed = after;
     return after;
   });

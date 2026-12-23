@@ -68,12 +68,49 @@ describe('saves', () => {
     expect(game().heroXp).toEqual({ pip: 6 * OLD_SAVE_MAP_XP, mira: 6 * OLD_SAVE_MAP_XP });
     expect(levelOf(game().heroXp.pip)).toBe(7);
     expect(game().levelUps).toEqual([]);
-    expect(game()).toMatchObject({ levelsSeen: 6, questsDone: ['baker'], recruited: ['pip', 'mira'] });
+    expect(game()).toMatchObject({ levelsSeen: 6, questsDone: ['baker', 'gate'], recruited: ['pip', 'mira'] });
   });
 
   it('keep what each hero has learned', async () => {
     await load({ started: true, levelsSeen: 3, spotStage: 0, recruited: ['pip', 'mira'], heroXp: { pip: 70, mira: 12 }, levelUps: [{ id: 'pip', level: 3 }] });
     expect(game().heroXp).toEqual({ pip: 70, mira: 12 });
     expect(game().levelUps).toEqual([]);
+  });
+});
+
+describe('the camp jobs', () => {
+  it('mend one part, a broken one too, and never past full', () => {
+    game().reset();
+    useKidsStore.setState((s) => ({ towerLevels: [1, 1, 0, 0], towerHp: [0, 35, 0, 0], buildingHp: { ...s.buildingHp, castle: 20 } }));
+    game().mendPart({ kind: 'tower', i: 0 }, 2);
+    game().mendPart({ kind: 'tower', i: 1 }, 5);
+    game().mendPart({ kind: 'tower', i: 2 }, 5);
+    game().mendPart({ kind: 'building', id: 'castle' }, 3);
+    expect(game().towerHp).toEqual([2, 36, 0, 0]);
+    expect(game().buildingHp.castle).toBe(23);
+  });
+
+  it('put wood in the hall, not on the back', () => {
+    game().reset();
+    const { wood } = game().resources;
+    game().storeWood(3);
+    expect(game().resources.wood).toBe(wood + 3);
+    expect(game().carryingWood).toBe(0);
+  });
+});
+
+describe('the hero being played', () => {
+  it('is kept, and only somebody in the party can be', async () => {
+    await load({ started: true, levelsSeen: 3, spotStage: 0, recruited: ['pip', 'mira'] });
+    expect(game().avatar).toBe('pip');
+    game().playAs('nana');
+    expect(game().avatar).toBe('pip');
+    game().playAs('mira');
+    game().startGame('Sam');
+    expect(game().avatar).toBe('pip');
+    await load({ started: true, levelsSeen: 3, spotStage: 0, recruited: ['pip', 'mira'], avatar: 'mira' });
+    expect(game().avatar).toBe('mira');
+    await load({ started: true, levelsSeen: 3, spotStage: 0, recruited: ['pip'], avatar: 'mira' });
+    expect(game().avatar).toBe('pip');
   });
 });

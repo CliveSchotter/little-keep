@@ -1,6 +1,7 @@
 import { HEROES } from '../data/catalog';
 import type { HeroId } from '../data/types';
 import type { Foe } from './combat';
+import { edgeDist } from './monsters';
 
 /** Experience, kept per hero. A hero without an entry has none yet. */
 export type HeroXp = Partial<Record<HeroId, number>>;
@@ -10,13 +11,9 @@ export type LevelUpNews = { id: HeroId; level: number };
 /** With about 170 a map in the later lands, the last levels come around map 50. */
 export const MAX_HERO_LEVEL = 30;
 
-/** What earns experience. */
+/** What earns experience, besides shooing: for that see `MONSTERS`. */
 export const XP = {
-  /** A troll the hero shoos. */
-  troll: 4,
   boss: 20,
-  /** A troll a tower shoos. */
-  towerTroll: 2,
   bigPine: 1,
   quest: 20,
   map: 30,
@@ -83,7 +80,7 @@ export function skillText(id: HeroId, rank: number): { name: string; text: strin
     case 'mira':
       return { name: 'Long Shot', text: `Arrows fly ${Math.round((reachExtra(id, level) / 7.2) * 100)}% further.` };
     case 'blink':
-      return { name: 'Dazzle', text: `A troll that gets hit stands still for ${dazeMs(id, level) / 1000} seconds.` };
+      return { name: 'Dazzle', text: `A troll that gets hit stands still for ${dazeMs(id, level) / 1000} ${dazeMs(id, level) === 1000 ? 'second' : 'seconds'}.` };
     case 'nana':
       return { name: 'Mending', text: `Each troll Nana shoos mends the camp by ${mendHp(id, level)}.` };
   }
@@ -96,7 +93,7 @@ export function nextSkill(id: HeroId, level: number): { level: number; name: str
   return { level: SKILL_LEVELS[rank], ...skillText(id, rank + 1) };
 }
 
-/** What one hit takes off a troll. A plain troll has 3. */
+/** What one hit takes off a troll. For what trolls have, see `trollHp`. */
 export function hitPower(level: number): number {
   return (10 + (level - 1)) / 10;
 }
@@ -140,12 +137,12 @@ export function joinXp(recruited: HeroId[], heroXp: HeroXp): number {
 
 /** Takes a hit off a troll. Rounded, so tenths never leave a sliver of health behind. */
 export function hurt(foe: Foe, hit: number): Foe {
-  return { ...foe, hp: Math.max(0, Math.round((foe.hp - hit) * 10) / 10) };
+  return { ...foe, hp: Math.max(0, Math.round((foe.hp - hit) * 100) / 100) };
 }
 
 /** The trolls a swing lands on: the aimed one, then the nearest others in reach. */
 export function hitList(foes: Foe[], aim: Foe, at: { x: number; y: number }, reach: number, extra: number): string[] {
-  const far = (f: Foe) => Math.hypot(f.x - at.x, f.y - at.y);
+  const far = (f: Foe) => edgeDist(at, f);
   const others = foes
     .filter((f) => f.id !== aim.id && f.hp > 0 && far(f) <= reach)
     .sort((a, b) => far(a) - far(b))

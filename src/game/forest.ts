@@ -6,6 +6,7 @@ import {
   CHOP_REACH,
   MINES,
   OUTPOST_SLOTS,
+  PADS,
   PATH_REACH,
   TREES,
   cellKey,
@@ -16,7 +17,7 @@ import {
   type MineDef,
   type TreeDef,
 } from './world';
-import { townOf, type Ring } from './town';
+import { MINE_YARDS, townOf, type Ring } from './town';
 
 /**
  * Every pine in the forest. All of them can be chopped, one tree per chop.
@@ -72,10 +73,17 @@ function hidesMine(mines: MineDef[], x: number, y: number) {
   return mines.some((m) => distPct(x, y, m.x, m.y) < 2.6 || (Math.abs(x - m.x) < 4.6 && y > m.y && y < m.y + 9));
 }
 
-/** Keeps the ground clear for the watch towers at the camp's mine. */
-function onOutpost(x: number, y: number) {
-  return OUTPOST_SLOTS.some((o) => Math.abs(x - o.x) < 3.2 && y > o.y - 2 && y < o.y + 7);
+/** Open ground on both sides of the camp's mine. */
+function besideMine(x: number, y: number) {
+  return [-5.8, 5.8].some((dx) => Math.abs(x - CAMP_MINE.x - dx) < 3.2 && y > CAMP_MINE.y - 2 && y < CAMP_MINE.y + 7);
 }
+
+/** Pines rise from their trunk, so those just south of a tower or a wall would hide it. */
+const onOutpost = (x: number, y: number) => OUTPOST_SLOTS.some((o) => Math.abs(x - o.x) < 3.6 && y > o.y - 3 && y < o.y + 7);
+const inYard = ({ l, r, t, b }: Ring, x: number, y: number) => x > l - 2 && x < r + 2 && y > t && y < b + 5.5;
+
+/** The square of the Storage Hall, outside the gate. */
+const onStore = (x: number, y: number) => Math.abs(x - PADS.store.x) < 3.8 && y > PADS.store.y - 2 && y < PADS.store.y + 6;
 
 function crowdsTree(trees: TreeDef[], x: number, y: number) {
   return trees.some(
@@ -135,7 +143,7 @@ function mapTrees(n: number, map: MapDef): { trees: TreeDef[]; mines: MineDef[];
     const x = Math.max(4, Math.min(96, t.x + (noise(i, n, 11) - 0.5) * 9));
     const y = Math.max(6, Math.min(97, t.y + (noise(i, n, 12) - 0.5) * 8));
     if (inCampClearing(x, y, ring) || nearTrail(map.trail, x, y) || nearSpot(map, x, y)) return;
-    if (mines.some((m) => distPct(x, y, m.x, m.y) < 6.5) || hidesMine(mines, x, y) || onOutpost(x, y)) return;
+    if (mines.some((m) => distPct(x, y, m.x, m.y) < 6.5) || hidesMine(mines, x, y) || besideMine(x, y)) return;
     if (trees.some((o) => distPct(o.x, o.y, x, y) < 4)) return;
     trees.push({ ...t, x, y, tile: tileAt({ x, y }) });
   });
@@ -163,8 +171,8 @@ function buildForest(n: number): Forest {
     for (let c = 0; c <= cols; c++) {
       const x = (c + (r % 2) * 0.5 + (noise(c, r, salt + 1) - 0.5) * 0.7) * STEP_X;
       const y = (r + (noise(c, r, salt + 2) - 0.5) * 0.7) * STEP_Y;
-      if (inCampClearing(x, y, ring)) continue;
-      if (hidesMine(mines, x, y) || onOutpost(x, y) || crowdsTree(trees, x, y)) continue;
+      if (inCampClearing(x, y, ring) || onStore(x, y)) continue;
+      if (hidesMine(mines, x, y) || besideMine(x, y) || crowdsTree(trees, x, y)) continue;
       if (nearTrail(map.trail, x, y) || nearSpot(map, x, y)) continue;
       pines.push({
         id: `g${r}-${c}`,
@@ -182,11 +190,19 @@ function buildForest(n: number): Forest {
   return { pines, byId: new Map(pines.map((p) => [p.id, p])), mines, cover };
 }
 
-const FORESTS: Record<number, Forest> = {};
+const FORESTS: Record<string, Forest> = {};
 
-/** The woods of a map, by its number. */
-export function forestOf(n: number): Forest {
-  return (FORESTS[n] ??= buildForest(n));
+/**
+ * The woods of a map, by its number. Finding the camp's mine (`mineFound`) clears the ground for its watch towers,
+ * and every mine yard inside the wall is cleared as a whole.
+ */
+export function forestOf(n: number, mineFound = false, yards: number[] = []): Forest {
+  return (FORESTS[`${n}:${mineFound}:${yards}`] ??= mineFound ? thinned(forestOf(n), yards) : buildForest(n));
+}
+
+function thinned(woods: Forest, yards: number[]): Forest {
+  const pines = woods.pines.filter((p) => !onOutpost(p.x, p.y) && !yards.some((i) => inYard(MINE_YARDS[i].ring, p.x, p.y)));
+  return { ...woods, pines, byId: new Map(pines.map((p) => [p.id, p])) };
 }
 
 const FIRST = forestOf(1);

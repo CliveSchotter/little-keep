@@ -2,7 +2,8 @@ import { NOTHING_BUILT } from '../../data/catalog';
 import { inRing, townOf } from '../town';
 import { nextAction, type Around } from '../action';
 import { buildPlan, onMap, outpostIndex, type BuildSnap } from '../build';
-import { ALL_SITES, HALL_PAD, onPad, padFor, planUnder, siteAt, type Pad } from '../pads';
+import { forestOf } from '../forest';
+import { ALL_SITES, HALL_PAD, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../pads';
 import { COURT_PADS, FLAG, HOME, PLOTS } from '../world';
 
 const town = townOf(1);
@@ -66,6 +67,20 @@ describe('squares', () => {
   });
 });
 
+it('keeps the square of the Storage Hall clear of the gate, and lets the hero store from all of it', () => {
+  const half = HALL_PAD.size / 2;
+  // The feet are 0.8 below the middle of the hero.
+  expect(HALL_PAD.y - half).toBeGreaterThan(townOf(1).ring.b);
+  for (const x of [-half, 0, half]) for (const y of [-half, 0, half]) expect(nearHall({ x: HALL_PAD.x + x, y: HALL_PAD.y + y - 0.8 })).toBe(true);
+});
+
+it('keeps pines off the square of the Storage Hall on every map', () => {
+  for (let n = 1; n <= 10; n++) {
+    const over = forestOf(n).pines.filter((p) => Math.abs(p.x - HALL_PAD.x) < 2.5 && p.y > HALL_PAD.y - 2 && p.y < HALL_PAD.y + 5);
+    expect(over).toEqual([]);
+  }
+});
+
 it('keeps the quest flag inside the walls of every map', () => {
   for (let n = 1; n <= 10; n++) expect(inRing(townOf(n).ring, FLAG)).toBe(true);
 });
@@ -88,6 +103,16 @@ describe('the big button', () => {
   it('goes on chopping on a square that nothing can be paid into', () => {
     const under = buildPlan(snap(), 'tower-0');
     expect(nextAction(around({ hero: siteAt('tower-0', town), under, treeId: 'g1-1' }))).toEqual({ kind: 'chop', id: 'g1-1' });
+  });
+
+  it('repairs the tower the hero stands at before the wall it stands on', () => {
+    for (const [i, corner] of town.slots.entries()) {
+      for (const [dx, dy] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [1.5, 1.5], [-1.5, -1.5]]) {
+        const hero = { x: corner.x + dx, y: corner.y + dy };
+        expect(nextAction(around({ hero, damaged: ['wall', `tower-${i}`] }))).toMatchObject({ kind: 'repair', target: `tower-${i}` });
+        expect(nextAction(around({ hero, damaged: ['wall'] }))).toMatchObject({ kind: 'repair', target: 'wall' });
+      }
+    }
   });
 
   it('offers the friend, the farm and repairs beside the hero', () => {

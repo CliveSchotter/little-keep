@@ -4,8 +4,8 @@
 
 Each building is modelled from a small kit of parts (logs, shingles, stones), inked with
 a dark outline, and rendered on a transparent background. No names renders all of them.
-The story's pictures are kept as WebP in assets/game/story, and those of the buildings that come
-with later maps in assets/game/town, so render those elsewhere and convert them.
+The story's pictures are kept as WebP in assets/game/story, those of the side quests in assets/game/quests, and
+those of the buildings that come with later maps in assets/game/town, so render those elsewhere and convert them.
 """
 import math
 import random
@@ -38,6 +38,9 @@ C = dict(
     iron="#4B5665", steel="#C3CEDA", gold="#FFC93A", rope="#EBD3A0", sack="#DDB77A", glass="#FFD76A", door="#8A4E25",
     black="#2A1D18", smoke="#FFFFFF", ogre="#93A6C4", ogrepale="#B9C6DB", fur="#F39A45", furpale="#FFE3BE", ember="#E8632E",
     emberpale="#FFB347", pink="#EF8FA0", purple="#7C5BA8", skin="#F5C294",
+    basalt="#5A4A52", basaltdark="#3B3038", crimson="#C22A30", spike="#8C95A3", moon="#8390C6", moondark="#56629C",
+    runeblue="#4FE0FF", flame="#FF8A1E", moss="#6FA84A",
+    ruby="#F0384A", topaz="#FFB81F", emerald="#2FC46B", sapphire="#2E8DF2", amethyst="#A65BE8", pearl="#F6EEF8", rune="#B98CFF",
 )
 
 
@@ -54,9 +57,9 @@ def mat(name):
     m.use_nodes = True
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
-    b.inputs["Roughness"].default_value = 0.35 if name in ("gold", "steel", "iron") else 0.75
-    if name in ("glass", "fire"):
-        col = rgb("#FF9A2E" if name == "fire" else C["glass"])
+    b.inputs["Roughness"].default_value = 0.15 if name in GEMS else 0.35 if name in ("gold", "steel", "iron") else 0.75
+    if name in ("glass", "fire", "rune", "runeblue", "flame"):
+        col = rgb("#FF9A2E" if name == "fire" else C[name])
         b.inputs["Base Color"].default_value = col
         b.inputs["Emission Color"].default_value = col
         b.inputs["Emission Strength"].default_value = 1.1
@@ -864,6 +867,22 @@ def stone_tower(m, trim, kind, color, big=False):
     tower_top(1.6, 0.98, trim, m, kind, color)
 
 
+def ironthorn_tower():
+    stone_tower("basalt", "basaltdark", "rogue", "crimson")
+    for u in (-0.45, -0.15, 0.15, 0.45):
+        cyl("spike", u, -0.8, 0.5, 0.075, 0.42, 0, rot=(math.pi / 2 + 0.5, 0, 0), seg=8)
+    for u in (-0.48, 0.48):  # Clear of the door.
+        cyl("spike", 0.8, u, 0.5, 0.075, 0.42, 0, rot=(0, math.pi / 2 - 0.5, 0), seg=8)
+
+
+def moonstone_tower():
+    stone_tower("moon", "moondark", "elf", "roofblue", True)
+    for f in (Face("F", -0.55), Face("R", 0.55)):
+        for u in (-0.36, 0.36):
+            f.box("runeblue", u, 0.72, 0.06, 0.5, 0.03, 0.05, line=0)
+            f.box("runeblue", u, 0.95, 0.18, 0.05, 0.03, 0.05, line=0)
+
+
 def hall():
     """The main store of the camp: a long hall with its doors wide open on the wood and gold inside."""
     ground(1.95)
@@ -1455,7 +1474,210 @@ def bumble_awake():
     nightcap(0, 0.02, 2.15, 0.5)
 
 
+# ---- the side quests: Old Quill and what the games are played with ----------------
+
+
+VIEW = Vector((1, -1, 0.92)).normalized()
+
+
+def flat(m, pts, d=0.1, off=0.0, bevel=0.03, line=INK):
+    """An outline in the plane of the picture, `d` thick, with its back `off` toward the viewer."""
+    bm = bmesh.new()
+    lo = [bm.verts.new((x, y, off)) for x, y in pts]
+    hi = [bm.verts.new((x, y, off + d)) for x, y in pts]
+    bm.faces.new(hi)
+    bm.faces.new(lo[::-1])
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts)
+        bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    o = add(bm, m, bevel=bevel, line=line)
+    o.matrix_world = VIEW.to_track_quat("Z", "Y").to_matrix().to_4x4()
+    return o
+
+
+def gem(m, pts, table=0.58):
+    """A cut jewel seen from above: sloping facets round a flat top."""
+    bm = bmesh.new()
+    n = len(pts)
+    rings = [[bm.verts.new((x * k, y * k, z)) for x, y in pts] for k, z in ((0.9, -0.1), (1.0, 0.0), (table, 0.3))]
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[2])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    o = add(bm, m, bevel=0.012, line=0.05)
+    o.matrix_world = VIEW.to_track_quat("Z", "Y").to_matrix().to_4x4()
+    shine = flat("white", [(-0.3, 0.2), (-0.16, 0.34), (-0.1, 0.28), (-0.24, 0.14)], 0.01, 0.3, 0, 0)
+    return o, shine
+
+
+def ngon(n, r=1.0, turn=0.0, sx=1.0, sy=1.0):
+    return [(r * sx * math.cos(turn + i / n * math.tau), r * sy * math.sin(turn + i / n * math.tau)) for i in range(n)]
+
+
+GEMS = {
+    "ruby": ("ruby", ngon(6, 1.0, 0)),
+    "topaz": ("topaz", [(0, 1.08), (0.8, 0), (0, -1.08), (-0.8, 0)]),
+    "emerald": ("emerald", [(-0.45, 1), (0.45, 1), (0.8, 0.65), (0.8, -0.65), (0.45, -1), (-0.45, -1), (-0.8, -0.65), (-0.8, 0.65)]),
+    "sapphire": ("sapphire", [(0, 1.15), (0.42, 0.45), (0.78, -0.2), (0.68, -0.68), (0.3, -0.95), (-0.3, -0.95), (-0.68, -0.68), (-0.78, -0.2), (-0.42, 0.45)]),
+    "amethyst": ("amethyst", [(-0.98, 0.72), (0.98, 0.72), (0.86, 0.2), (0, -1.0), (-0.86, 0.2)]),
+    "pearl": ("pearl", ngon(16, 0.92)),
+}
+
+
+def quill():
+    """Old Quill, the Quest Master: a hooded storyteller on a log by a small fire, with a huge book."""
+    blob("grass", 0.1, 0.1, 0, 1.5, 0.95, 0.06)
+    x, y = at(-0.35, -0.1)
+    cyl("log", x, y, 0.2, 0.2, 1.3, rot=(math.pi / 2, 0, 3 * math.pi / 4), seg=14)
+    blob("purple", -0.35, 0, 0.55, 0.56, 0.48, 0.55)
+    blob("purple", -0.35, 0.3, 0.26, 0.62, 0.42, 0.26)
+    for u in (-0.6, -0.12):
+        blob("dark", u, 0.68, 0.1, 0.13, 0.2, 0.1)
+    # Hood, with the point falling back.
+    blob("purple", -0.35, -0.06, 1.3, 0.44, 0.42, 0.46)
+    horn("purple", -0.28, -0.12, 1.55, 0.3, 0.6, 0.6)
+    blob("gold", -0.35, 0.2, 1.24, 0.37, 0.2, 0.39)
+    blob("skin", -0.35, 0.3, 1.24, 0.31, 0.2, 0.33, 0)
+    for s in (-1, 1):
+        blob("gold", -0.35 + s * 0.13, 0.49, 1.29, 0.115, 0.03, 0.115, 0)
+        blob("white", -0.35 + s * 0.13, 0.515, 1.29, 0.088, 0.03, 0.088, 0)
+        blob("black", -0.35 + s * 0.12, 0.54, 1.29, 0.036, 0.03, 0.05, 0)
+        facing("smoke", -0.35 + s * 0.14, 0.5, 1.45, 0.17, 0.045, 0.05, tilt=s * 0.25)
+    blob("pink", -0.35, 0.53, 1.18, 0.06, 0.06, 0.05, 0)
+    for s in (-1, 1):
+        facing("dark", -0.35 + s * 0.055, 0.5, 1.085, 0.12, 0.03, tilt=s * 0.4)
+    # A long feather in the hood.
+    blob("white", -0.8, -0.05, 1.72, 0.07, 0.03, 0.3, turn=-0.45)
+    # The book, open on the lap.
+    for s in (-1, 1):
+        o = box("red", 0, 0, 0, 0.46, 0.56, 0.05)
+        p = box("furpale", 0, 0, 0, 0.42, 0.5, 0.08)
+        x, y = at(-0.35 + s * 0.23, 0.55)
+        for part, up in ((o, 0.0), (p, 0.06)):
+            part.matrix_world = (Matrix.Translation((x, y, 0.62 + up)) @ Matrix.Rotation(math.pi / 4, 4, "Z")
+                                 @ Matrix.Rotation(-0.55, 4, "X") @ Matrix.Rotation(-s * 0.16, 4, "Y"))
+        for k in range(3):
+            q = box("dark", 0, 0, 0, 0.28, 0.02, 0.01, line=0, bevel=0)
+            q.matrix_world = part.matrix_world @ Matrix.Translation((0, 0.12 - k * 0.11, 0.045))
+        blob("purple", -0.35 + s * 0.5, 0.38, 0.72, 0.15, 0.27, 0.16)
+        blob("skin", -0.35 + s * 0.47, 0.62, 0.68, 0.09, 0.09, 0.08)
+    # The fire.
+    for i in range(7):
+        a = i / 7 * math.tau
+        blob("stone", 0.85 + 0.33 * math.cos(a), 0.45 + 0.33 * math.sin(a), 0.07, 0.11, 0.1, 0.09)
+    for t in (-0.9, 0.9):
+        horn("log", 0.85 - math.copysign(0.2, t), 0.45, 0.1, 0.06, 0.45, t)
+    horn("ember", 0.85, 0.42, 0.1, 0.2, 0.62, 0.06)
+    horn("fire", 0.8, 0.5, 0.1, 0.14, 0.44, -0.08)
+    horn("glass", 0.88, 0.56, 0.1, 0.08, 0.28, 0.05)
+
+
+def die():
+    """A twenty-sided die, face on, with room for the number."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1)
+    top = max(bm.faces, key=lambda f: f.calc_center_median().z).normal.copy()
+    q = top.rotation_difference(Vector((0, 0, 1)))
+    bmesh.ops.rotate(bm, matrix=q.to_matrix(), verts=bm.verts)
+    v = max((v.co for v in bm.verts), key=lambda c: (round(c.z, 3), c.y))
+    bmesh.ops.rotate(bm, matrix=Matrix.Rotation(math.pi / 2 - math.atan2(v.y, v.x), 3, "Z"), verts=bm.verts)
+    o = add(bm, "amethyst", bevel=0.03, line=0.03)
+    o.matrix_world = VIEW.to_track_quat("Z", "Y").to_matrix().to_4x4()
+
+
+def rune_gate(shut=True):
+    """An old stone doorway in the woods. Shut, bars of rune light close it."""
+    turn = Matrix.Rotation(math.pi / 4, 4, "Z")
+    blob("grass", 0, 0, 0, 1.75, 0.8, 0.06)
+    parts = []
+    for s in (-1, 1):
+        for k in range(5):
+            parts.append(box("stone" if (k + s) % 2 else "stonedark", s * 0.98, 0, k * 0.4, 0.48 + 0.05 * (k % 2), 0.5, 0.39, bevel=0.05))
+        parts.append(box("stonedark", s * 0.98, 0, 0, 0.66, 0.66, 0.16, bevel=0.04))
+    for i in range(7):
+        a = math.pi * (i + 0.5) / 7
+        parts.append(box("stone" if i % 2 else "stonedark", 0.98 * math.cos(a), 0, 2.0 + 0.98 * math.sin(a) - 0.2, 0.46, 0.5, 0.42, rot=(0, math.pi / 2 - a, 0), bevel=0.05))
+    for o in parts:
+        o.matrix_world = turn @ o.matrix_basis
+    for s in (-1, 1):
+        for z in (0.55, 1.0, 1.45):
+            facing("rune" if shut else "stonedark", s * 0.98, 0.27, z, 0.05, 0.2, 0.02, tilt=s * 0.4)
+            facing("rune" if shut else "stonedark", s * 0.98 + 0.05, 0.27, z + 0.04, 0.05, 0.14, 0.02, tilt=-s * 0.7)
+    if shut:
+        for u in (-0.52, -0.18, 0.18, 0.52):
+            facing("rune", u, 0.1, 1.25 + (0.12 if abs(u) < 0.3 else 0), 0.07, 2.4 + (0.3 if abs(u) < 0.3 else 0), 0.05, line=0.012)
+        for z in (0.7, 1.6):
+            facing("rune", 0, 0.14, z, 1.5, 0.07, 0.05, line=0.012)
+    for u, v, r in ((-1.45, 0.3, 0.16), (1.4, 0.35, 0.13)):
+        blob("stone", u, v, 0.06, r, r, r * 0.7)
+    blob("leaf", -1.0, 0.1, 2.35, 0.34, 0.3, 0.14)
+
+
+def straw_man():
+    ground(0.8, m="soil")
+    scarecrow(0, 0, True)
+    blob("wheat", 0.0, 0.35, 0.12, 0.42, 0.24, 0.14)
+
+
+def carrot():
+    blob("soil", 0, 0, 0, 0.42, 0.34, 0.12)
+    blob("orange", 0, 0, 0.32, 0.24, 0.22, 0.36)
+    for z in (0.3, 0.48):
+        facing("ember", -0.08, 0.215, z, 0.13, 0.025)
+    for t in (-0.55, -0.2, 0.2, 0.55):
+        horn("leaf", 0, 0, 0.62, 0.075, 0.5, t)
+
+
+def mound():
+    """A hole in the vegetable bed. Whatever pops up is drawn over it."""
+    blob("soil", 0, 0, 0, 0.62, 0.5, 0.16)
+    blob("black", 0, 0.04, 0.1, 0.42, 0.3, 0.075, 0)
+
+
+def rock(w, h, m="stone"):
+    """A boulder that fills w by h squares of the sliding puzzle."""
+    def edge(k):
+        pts = []
+        for i in range(28):
+            a = i / 28 * math.tau
+            c, s = math.cos(a), math.sin(a)
+            rad = 1 / ((abs(c) ** 5 + abs(s) ** 5) ** 0.2)
+            wob = 1 - 0.035 * rng.random()
+            pts.append(((w / 2 - 0.05 - k) * rad * c * wob, (h / 2 - 0.05 - k) * rad * s * wob))
+        return pts
+    flat(m, edge(0), 0.14, 0, 0.05, 0.03)
+    flat(m, edge(0.1), 0.1, 0.12, 0.05, 0)
+
+
+def cracked(w, h):
+    rock(w, h, "stone" if w > h else "stonedark")
+    for _ in range(3):
+        x, y, a = rng.uniform(-w / 2 + 0.35, w / 2 - 0.35), rng.uniform(-h / 2 + 0.35, h / 2 - 0.35), rng.uniform(0, 3)
+        c, s = math.cos(a) * 0.14, math.sin(a) * 0.14
+        flat("iron", [(x - c, y - s), (x + 0.02, y + 0.02), (x + c, y + s), (x + 0.05, y - 0.02)], 0.01, 0.225, 0, 0)
+
+
+def dragon_block():
+    """The carved stone of map 4, seen from above as it lies in the ground."""
+    rock(1, 2, "plaster")
+    z = 0.225
+    head = [(-0.36, -0.02), (-0.3, 0.12), (-0.14, 0.2), (-0.04, 0.36), (0.06, 0.4), (0.3, 0.68), (0.24, 0.4), (0.38, 0.46), (0.28, 0.24),
+            (0.38, 0.12), (0.27, 0.04), (0.34, -0.1), (0.2, -0.14), (0.18, -0.3), (-0.02, -0.28), (-0.06, -0.14), (-0.28, -0.22), (-0.3, -0.12), (-0.1, -0.03)]
+    flat("orange", head, 0.03, z, 0.01, 0.014)
+    flat("black", [(x + 0.02, y + 0.2) for x, y in ngon(10, 0.05)], 0.01, z + 0.04, 0, 0)
+    flat("black", [(x - 0.26, y + 0.06) for x, y in ngon(8, 0.022)], 0.01, z + 0.04, 0, 0)
+    for x, k in ((-0.18, 0.7), (0, 1), (0.18, 0.7)):
+        flat("ember", [(x - 0.08, -0.72), (x + 0.08, -0.72), (x + 0.07, -0.6), (x, -0.72 + 0.34 * k), (x - 0.07, -0.6)], 0.03, z, 0.01, 0.01)
+
+
+
 ALL = {
+    "quill": quill, "die": die, "gate": rune_gate, "gate-open": lambda: rune_gate(False), "straw-man": straw_man,
+    "carrot": carrot, "mound": mound, "dragon-block": dragon_block,
+    **{f"rock-{w}x{h}": (lambda w=w, h=h: cracked(w, h)) for w, h in ((2, 1), (3, 1), (1, 2), (1, 3))},
+    **{name: (lambda m=m, pts=pts: gem(m, pts)) for name, (m, pts) in GEMS.items()},
     "patch": patch, "patch-fenced": lambda: patch(True), "dragon-stone": dragon_stone, "dragon-lantern": dragon_lantern,
     "scale": scale_plate, "kitten-scale": kitten_scale, "kitten": kitten, "drum": drum,
     "bumble": bumble_asleep, "bumble-awake": bumble_awake,
@@ -1466,13 +1688,16 @@ ALL = {
     "mill": mill1, "mill-2": mill2, "mill-3": mill3,
     "tower": tower1,
     "tower-stone": lambda: stone_tower("stone", "beam", "knight", "blue"),
-    "tower-brick": lambda: stone_tower("brick", "beam", "rogue", "red"),
-    "tower-cement": lambda: stone_tower("cement", "stonedark", "elf", "roofblue", True),
+    "tower-ironthorn": ironthorn_tower,
+    "tower-moonstone": moonstone_tower,
     **{name + (f"-{n}" if n > 1 else ""): (lambda f=f, n=n: f(n)) for n in (1, 2, 3) for name, f in (
         ("bakery", bakery), ("cottage", cottages), ("mason", mason), ("stable", stable),
         ("fountain", fountain), ("archery", archery), ("inn", inn))},
     "hall": hall, "site": site, "tower-site": tower_site,
 }
+
+
+SMALL = ("kitten", "drum", "carrot", "mound", "die", "dragon-block")
 
 
 def stage():
@@ -1536,7 +1761,7 @@ def snap(sc, path):
 
 
 def shoot(sc, name):
-    frame_up(sc, 640 if name.startswith(("hut", "hall")) else 256 if name in ("kitten", "drum") else 512)
+    frame_up(sc, 640 if name.startswith(("hut", "hall")) else 160 if name in GEMS else 256 if name in SMALL or name.startswith("rock") else 512)
     snap(sc, OUT / f"{name}.png")
 
 

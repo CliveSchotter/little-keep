@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import type { MapDef, Point, Season } from '../data/campaign';
+import type { Ring } from '../game/town';
 import { MAP, cellKey, tileOrigin } from '../game/world';
 
 /** Drawn by scripts/build-ground.py as one picture cut in nine, by row then column. */
@@ -107,8 +108,18 @@ function trailSteps(trail: Point[]): Point[] {
   });
 }
 
+/** The clearing of a mine yard, drawn by scripts/build-ground.py with `--yard`. It reaches this far past the walls, in % of the world. */
+const YARDS: Record<'summer' | Season, ImageSourcePropType> = {
+  summer: require('../../assets/game/ground/yard/summer.webp'),
+  gold: require('../../assets/game/ground/yard/gold.webp'),
+  autumn: require('../../assets/game/ground/yard/autumn.webp'),
+  frost: require('../../assets/game/ground/yard/frost.webp'),
+  snow: require('../../assets/game/ground/yard/snow.webp'),
+};
+const YARD_EDGE = 4;
+
 /** Meadow, paths and forest floor, with fog over land not walked yet. */
-export const Ground = memo(function Ground({ worldW, revealed, map }: { worldW: number; revealed: Set<string>; map: MapDef }) {
+export const Ground = memo(function Ground({ worldW, revealed, map, yards }: { worldW: number; revealed: Set<string>; map: MapDef; yards: Ring[] }) {
   if (worldW <= 0) return null;
   const tile = worldW / MAP;
   const fog = tile * FOG_SPREAD;
@@ -140,6 +151,20 @@ export const Ground = memo(function Ground({ worldW, revealed, map }: { worldW: 
         />
       ))}
       </View>
+      {yards.map(({ l, r, t, b }) => (
+        <Image
+          key={`yard-${l}`}
+          source={YARDS[map.season ?? 'summer']}
+          style={{
+            position: 'absolute',
+            left: `${l - YARD_EDGE}%`,
+            top: `${t - YARD_EDGE}%`,
+            width: ((r - l + 2 * YARD_EDGE) / 100) * worldW,
+            height: ((b - t + 2 * YARD_EDGE) / 100) * worldW,
+          }}
+          resizeMode="stretch"
+        />
+      ))}
       {trailSteps(map.trail).map((p, i) => dirt(`t${i}`, p, 4.6))}
       {map.spot ? dirt('spot', { x: map.spot.x, y: map.spot.y + 1.5 }, map.spot.w * 1.7) : null}
       {cells
