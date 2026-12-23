@@ -104,12 +104,12 @@ export const LEVELS: LevelDef[] = [
     name: 'Ranger at the Gate',
     pic: 'mira',
     story:
-      'Mira has followed troll footprints for days. They all lead uphill. She will join a camp that can hold its walls.',
+      'Mira has followed troll footprints for days. They all lead uphill. The last ones went through an old rune gate, and it slammed shut behind her. Old Quill, by the red flag, knows a way to open it.',
     ending: 'Mira unrolls her map. "They come down from the mountain," she says. "All of them. Something is wrong up there."',
     hordes: 2,
-    winQuests: [],
+    winQuests: ['gate'],
+    flagQuest: 'gate',
     winRaids: 2,
-    winRecruited: ['mira'],
     map: {
       mine: { x: 14, y: 52 },
       trail: [{ x: 50, y: 34 }, { x: 53, y: 26 }, { x: 47, y: 17 }, { x: 52, y: 8 }, { x: 50, y: 0 }],
@@ -122,10 +122,11 @@ export const LEVELS: LevelDef[] = [
     name: 'Trolls in the Patch',
     pic: 'patch',
     story:
-      'Garden trolls are in the village vegetable patch. They leave the carrots alone. They are pulling the straw out of the scarecrow, to sleep on.',
+      'Garden trolls are in the village vegetable patch. They leave the carrots alone. They are pulling the straw out of the scarecrow, to sleep on. Old Quill saw it all.',
     ending: 'The patch has a fence again. But why would a troll need a warm bed?',
     hordes: 3,
-    winQuests: [],
+    winQuests: ['scarecrow'],
+    flagQuest: 'scarecrow',
     winSpot: true,
     map: {
       mine: { x: 20, y: 18 },
@@ -157,10 +158,11 @@ export const LEVELS: LevelDef[] = [
     n: 4,
     name: 'Stones Go Higher',
     pic: 'stone',
-    story: 'It is time for a bigger hut and a stone wall. When you dig, the spade hits something hard.',
+    story: 'It is time for a bigger hut and a stone wall. When you dig, the spade hits something hard, under a pile of rocks. Old Quill has a story about that.',
     ending: 'It is a stone carved with a dragon. Under it is one word: DRAGONHOLD. That was the name of this camp, long ago.',
     hordes: 3,
-    winQuests: [],
+    winQuests: ['stone'],
+    flagQuest: 'stone',
     winBuildings: { castle: 2, wall: 2 },
     map: {
       mine: { x: 84, y: 82 },

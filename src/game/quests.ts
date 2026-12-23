@@ -1,6 +1,6 @@
 import { COURT_PADS, FLAG } from './world';
 import { HEROES, QUESTS } from '../data/catalog';
-import type { HeroId, QuestDef, QuestId, Resources } from '../data/types';
+import type { HeroDef, HeroId, QuestDef, QuestId, Resources } from '../data/types';
 import type { CostLine } from './build';
 import { partyPower, type HeroXp } from './heroes';
 import { mapReached, type LevelGoal } from './progress';
@@ -50,14 +50,26 @@ export function questBlock(s: QuestSnap, quest: QuestDef): string | null {
   return null;
 }
 
+/** Why a friend can't be invited yet, or null when they can. */
+export function heldBlock(hero: HeroDef, questsDone: QuestId[]): string | null {
+  if (!hero.heldBy || questsDone.includes(hero.heldBy)) return null;
+  const quest = QUESTS.find((q) => q.id === hero.heldBy);
+  return `${hero.name} needs your help first. Ask Old Quill, by the red flag on Home, about "${quest?.name}".`;
+}
+
 /** Where to go for a goal that is met by talking to somebody, and what to say about it. */
-export type Errand = { title: string; hero?: HeroId; cost: CostLine[]; hint: string; /** Only when there is enough to go. */ at?: { x: number; y: number } };
+export type Errand = { title: string; hero?: HeroId; cost: CostLine[]; hint: string; /** Only when there is enough to go. */ at?: { x: number; y: number }; /** Goes before the map's other goals. */ first?: boolean };
 
 /**
  * The quest or friend that is all a map still needs, once everything else is done.
  * Without this, Home would go on suggesting buildings while the map waits for a visit to the flag.
  */
 export function errandOf(s: QuestSnap, left: LevelGoal[]): Errand | null {
+  // A side quest that costs nothing can be played straight away, and its prize helps with the rest.
+  const side = QUESTS.find((q) => !Object.keys(q.cost).length && left.some((g) => g.id === q.id));
+  if (side && !questBlock(s, side)) {
+    return { title: side.name, cost: [], hint: 'Old Quill has a side quest for you! Follow the arrow to the red flag.', at: FLAG, first: true };
+  }
   const goal = left[0];
   if (!goal || left.some((g) => g.tab !== 'quests' && g.tab !== 'friends')) return null;
   const quest = QUESTS.find((q) => q.id === goal.id);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import { MINI_GAMES } from '../data/miniGames';
 import type { HeroId, QuestId, Resources } from '../data/types';
@@ -12,6 +12,7 @@ import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { FORT_NAMES } from '../game/world';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
+import { QUILL_ART } from '../data/questArt';
 import { BigButton } from './BigButton';
 import { BuildPanel } from './BuildPanel';
 import { CostRow } from './CostRow';
@@ -123,12 +124,12 @@ export function FieldSheet({ target, onClose }: Props) {
       : undefined;
     const quest = preferred && open.includes(preferred) ? preferred : open.find((q) => castle >= q.unlockCastle);
     if (!quest) {
-      title = 'Gate';
-      sentence = chapter.winSpot && spotStage < 2 ? chapter.map.spot!.hints[spotStage] : 'No adventure at the gate now. Look at the goal on Home.';
+      title = 'Old Quill';
+      sentence = chapter.winSpot && spotStage < 2 ? chapter.map.spot!.hints[spotStage] : '"No side quest now," says Old Quill, and turns a page. "Come back on the next level."';
     } else {
       title = quest.name;
       sentence = quest.blurb;
-      meta = `Needs power ${quest.powerNeeded}`;
+      meta = `A side quest from Old Quill · Needs power ${quest.powerNeeded}`;
       cost = questCost({ resources, carryingWood, carryingCoins }, quest);
       primary = { label: MINI_GAMES[quest.id] ? 'Play' : 'Go Adventure', tone: 'green', onPress: () => runQuest(quest.id) };
     }
@@ -174,6 +175,7 @@ export function FieldSheet({ target, onClose }: Props) {
           </View>
         ) : (
           <>
+            {target === 'flag' ? <Image source={QUILL_ART} style={styles.quill} resizeMode="contain" /> : null}
             <Text style={styles.title}>{title}</Text>
             {meta ? <Text style={styles.meta}>{meta}</Text> : null}
           </>
@@ -230,6 +232,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   heroCopy: { flex: 1, gap: 4 },
+  quill: { width: 150, height: 120, alignSelf: 'center' },
   title: {
     fontFamily: fonts.display,
     fontSize: 24,

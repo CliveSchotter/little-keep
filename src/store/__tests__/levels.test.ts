@@ -68,7 +68,7 @@ describe('saves', () => {
     expect(game().heroXp).toEqual({ pip: 6 * OLD_SAVE_MAP_XP, mira: 6 * OLD_SAVE_MAP_XP });
     expect(levelOf(game().heroXp.pip)).toBe(7);
     expect(game().levelUps).toEqual([]);
-    expect(game()).toMatchObject({ levelsSeen: 6, questsDone: ['baker'], recruited: ['pip', 'mira'] });
+    expect(game()).toMatchObject({ levelsSeen: 6, questsDone: ['baker', 'gate'], recruited: ['pip', 'mira'] });
   });
 
   it('keep what each hero has learned', async () => {

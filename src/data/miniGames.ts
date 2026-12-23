@@ -1,6 +1,7 @@
 import type { ImageSourcePropType } from 'react-native';
 import type { QuestId } from './types';
 import { siteArt } from './buildingArt';
+import type { Luck } from '../game/luck';
 
 /** Turn the path stones until a path runs from the camp to the other side. */
 export type RoadRules = {
@@ -28,15 +29,57 @@ export type RunRules = {
   logEvery: number;
 };
 
+/** Match three jewels to break the locks behind them before the moves run out. */
+export type JewelRules = {
+  /** One string for each row of the board: x has a lock behind it. */
+  gate: string[];
+  kinds: number;
+  moves: number;
+  /** Moves the die adds or takes. */
+  luck: Record<Luck, number>;
+};
+
+/** Tap the trolls that pop up before they take the straw. Pairs are at the start and at the end. */
+export type ThiefRules = {
+  seconds: number;
+  holes: number;
+  /** Seconds between two of them, and how long each stays up. */
+  gap: [number, number];
+  up: [number, number];
+  /** Chance of a carrot, and of a troll with a pot on its head. */
+  carrots: [number, number];
+  pots: [number, number];
+  /** Bundles that can be lost. The last one ends the try. */
+  straw: number;
+  luck: Record<Luck, number>;
+};
+
+/** Slide the rocks away until the dragon stone can come out at the top. */
+export type SlideRules = {
+  /** Piles to pick from, see `readPile`. A low roll gets a hard one. */
+  piles: string[];
+  hardPiles: string[];
+  /** Rocks that may be smashed. */
+  luck: Record<Luck, number>;
+};
+
 type Words = {
   /** What is going on, told before it starts. */
   story: string;
   how: string;
   won: string;
+  /** The die is rolled before each try, and this says what the roll does. */
+  die?: Record<Luck, string>;
 };
 
 export type MiniGame = Words &
-  ({ kind: 'road'; rules: RoadRules; goal: string; goalArt: ImageSourcePropType } | { kind: 'run'; rules: RunRules; lost: string });
+  (
+    | { kind: 'road'; rules: RoadRules; goal: string; goalArt: ImageSourcePropType }
+    | { kind: 'run'; rules: RunRules; lost: string }
+    | { kind: 'jewels'; rules: JewelRules; lost: string }
+    | { kind: 'thieves'; rules: ThiefRules; lost: string }
+    | { kind: 'slide'; rules: SlideRules }
+  );
 
 /** Quests with a game in them. A quest that isn't here is done with one tap, as before. */
 export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
@@ -56,6 +99,85 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
     won: 'You made it! The village has firewood for tonight.',
     lost: 'The trolls ran off with the wood, very pleased. Nobody is hurt, and there is more wood in the shed.',
     rules: { seconds: 30, speed: [0.42, 0.7], gap: [1.25, 0.8], double: [0.2, 0.75], logs: 3, logEvery: 8 },
+  },
+  gate: {
+    kind: 'jewels',
+    story:
+      'Mira followed the trolls through an old gate, and it slammed shut behind her. Rune locks hold it, and more trolls are on their way back.',
+    how: 'Swap two jewels to line up three of a kind. Clear the jewels that have a purple lock behind them. Every move brings the trolls closer. Line up four for a star.',
+    won: 'The last lock cracks and the gate swings open. "I knew somebody would come," says Mira, and picks up her bow.',
+    lost: 'The trolls got to the gate first, so you hid in the ferns. Mira is safe behind the bars, and the trolls have wandered off again.',
+    die: {
+      twist: 'A twig snaps! The trolls heard you, so you have 2 fewer moves.',
+      help: 'The trolls stop for a snack. You have 2 extra moves.',
+      great: 'The trolls take a wrong turn! You have 5 extra moves.',
+    },
+    rules: {
+      gate: ['..xxx..', '.x...x.', 'x.....x', '.x...x.', '.x...x.', '.x...x.', '.......'],
+      kinds: 5,
+      moves: 14,
+      luck: { twist: -2, help: 2, great: 5 },
+    },
+  },
+  scarecrow: {
+    kind: 'thieves',
+    story: 'It is a cold night, and the garden trolls want the scarecrow\'s straw for their beds. They have dug holes all over the carrot bed.',
+    how: 'Tap a troll before it ducks down with a bundle of straw. A troll with a pot on its head needs two taps. Leave the carrots alone, or you squash the straw.',
+    won: 'The last troll dives down its hole, and the scarecrow still has straw in both sleeves. You find some wood they left behind.',
+    lost: 'The scarecrow is as flat as a pancake. Good thing the farmer has more straw in the barn.',
+    die: {
+      twist: 'A windy night. One bundle of straw has blown away already.',
+      help: 'The farmer left a spare bundle of straw.',
+      great: 'The barn door is open! You have three spare bundles of straw.',
+    },
+    rules: {
+      seconds: 40,
+      holes: 12,
+      gap: [1.05, 0.5],
+      up: [1.7, 1],
+      carrots: [0.12, 0.32],
+      pots: [0, 0.3],
+      straw: 5,
+      luck: { twist: -1, help: 1, great: 3 },
+    },
+  },
+  stone: {
+    kind: 'slide',
+    story: 'Under the grass lies a stone with a dragon carved in it. Whoever buried it did not want it found: rocks are packed in all around it.',
+    how: 'Drag the rocks. Long ones slide left and right, tall ones slide up and down. Clear the way so the dragon stone can come out at the top.',
+    won: 'The stone slides free, and the moss falls off it. A dragon, a flame, and one word nobody has read for a very long time.',
+    die: {
+      twist: 'It rained last night and the rocks have settled. This is a tricky pile.',
+      help: 'The ground is dry, so the rocks slide well.',
+      great: 'Pip brought the big hammer! You may smash one rock.',
+    },
+    rules: {
+      piles: [
+        '.D..EEGD.CBIGJJCBILLKKB...AFHH..AF..',
+        'BCCHDDB..H..JJAGGGKKA.IE....IE.FF...',
+        'EEEI.C..AI.C..AFFC...HGBKDDHGBK.JJG.',
+        'F..GG.FCLLJH.C.EJHI..EBBIDAK..IDAK..',
+        'IIIDDK.CFJJKBCF.HGB...HGB..AHG...AEE',
+        '.DDD..BB.HHE..IGGE..IACC...A....FF..',
+        'KKHHHG..BBBGLDD.IJL.A.IJE.AC..E..CFF',
+        'C.GGG.C..F...DDF...BIIHH.BAEE.JJA...',
+        'GGIIHB...AHB.D.AFF.D.....D.CC.EEE...',
+        '..II.GDDDC.G..ACFFE.AJJ.E..BB.HHH...',
+        '.IIIEBFDHHEBFD..E..DA.GG..A...CCC...',
+        'C...KKCIIGGGEEHHH.BBADJJ..ADFF...D..',
+      ],
+      hardPiles: [
+        'GGDD.ECCCB.E.F.BI..FHHI..FA.....A.JJ',
+        '.HHB.KJJJBDKCFEED.CFALLI.GA..I.G....',
+        'JB....JBFFF.DDII..EHHA..ECCA..GGG...',
+        '.IDD..FI.CCCFKK.BB.....G.EEA.G.JJAHH',
+        'BGJJJKBGEE.KBGFAIIDDFA..HHF.....CC..',
+        'GFBB..GFCCCE...A.EII.A.EHJJ...HKKKDD',
+        '.III...CCCF.BBB.FHE.AGGHE.ADD.......',
+        '.CG.DD.CG.IFHHBBIFEE.A.J...A.J......',
+      ],
+      luck: { twist: 0, help: 0, great: 1 },
+    },
   },
 };
 

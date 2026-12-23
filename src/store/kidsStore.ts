@@ -14,7 +14,7 @@ import { campaignComplete, currentLevel, levelsCleared, mapReached, mapsWonByOld
 import { emptySpotFund, firstStage, spotCost, spotOf, type SpotFund } from '../game/spots';
 import { forestOf } from '../game/forest';
 import { canAfford, collectYield, gain, pay } from '../game/economy';
-import { questBlock } from '../game/quests';
+import { heldBlock, questBlock } from '../game/quests';
 import { withBonus, woodHeals } from '../game/perks';
 import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { OLD_SAVE_MAP_XP, XP, joinXp, shareXp, type HeroXp, type LevelUpNews } from '../game/heroes';
@@ -334,6 +334,8 @@ export const useKidsStore = create<KidsState>()(
         const hero = HEROES.find((h) => h.id === id);
         if (!hero) return { ok: false, message: 'Who?' };
         if (mapReached(state) < hero.fromMap) return { ok: false, message: `${hero.name} comes along later in the story.` };
+        const held = heldBlock(hero, state.questsDone);
+        if (held) return { ok: false, message: held };
         if (!canAfford(state.resources, hero.recruitCost)) {
           return { ok: false, message: 'Save up a bit more!' };
         }
@@ -375,13 +377,21 @@ export const useKidsStore = create<KidsState>()(
           food: quest.rewardFood ?? 0,
           wood: quest.rewardWood ?? 0,
         });
-        const message = `Quest complete! +${quest.rewardStars} stars ⭐ +${withBonus(XP.quest, state.buildingLevels)} XP`;
+        const friend = HEROES.find((h) => h.id === quest.frees && !state.recruited.includes(h.id));
+        const message = `${friend ? `${friend.name} joined your party!` : 'Quest complete!'} +${quest.rewardStars} stars ⭐ +${withBonus(XP.quest, state.buildingLevels)} XP`;
+        const grown = gainXp(state, XP.quest);
         set({
           resources,
           carryingWood: state.carryingWood - pulled.takeCarryW,
           carryingCoins: state.carryingCoins - pulled.takeCarryC,
           questsDone: [...state.questsDone, id],
-          ...gainXp(state, XP.quest),
+          ...grown,
+          ...(friend
+            ? {
+                recruited: [...state.recruited, friend.id],
+                heroXp: { ...grown.heroXp, [friend.id]: joinXp(state.recruited, state.heroXp) },
+              }
+            : {}),
           lastMessage: message,
         });
         return { ok: true, message };
@@ -749,6 +759,9 @@ export const useKidsStore = create<KidsState>()(
             })
           : Math.max(0, Math.min(LEVELS.length, p.levelsSeen ?? 0));
         const recruited = p.recruited ?? current.recruited;
+        // Friends who joined before there was a quest to free them.
+        const questsDone = [...(p.questsDone ?? current.questsDone)];
+        for (const q of QUESTS) if (q.frees && recruited.includes(q.frees) && !questsDone.includes(q.id)) questsDone.push(q.id);
         // Saves from before heroes had levels get them for the maps they have won.
         const heroXp = p.heroXp ?? Object.fromEntries(recruited.map((id) => [id, levelsSeen * OLD_SAVE_MAP_XP]));
         const moved = old && levelsSeen > 0 ? freshMap(Math.min(LEVELS.length, levelsSeen + 1)) : {};
@@ -759,6 +772,7 @@ export const useKidsStore = create<KidsState>()(
           lastMessage: null,
           levelUps: [],
           playing: null,
+          questsDone,
           heroXp,
           resources,
           buildingLevels,

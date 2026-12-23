@@ -9,6 +9,9 @@ export type HeroId = 'pip' | 'mira' | 'blink' | 'nana';
 export type QuestId =
   | 'baker'
   | 'sled'
+  | 'gate'
+  | 'scarecrow'
+  | 'stone'
   | 'garden'
   | 'kitten'
   | 'woods'
@@ -53,6 +56,8 @@ export interface HeroDef {
   recruitCost: Partial<Resources>;
   /** Map from which they wait on the lawn. */
   fromMap: number;
+  /** Can't be invited: winning this quest is how they join. */
+  heldBy?: QuestId;
 }
 
 export interface QuestDef {
@@ -69,6 +74,12 @@ export interface QuestDef {
   fromMap: number;
   /** Done out in the woods, at the map's spot, and not from a button. */
   onField?: boolean;
+  /** Joins the party when it is won. */
+  frees?: HeroId;
+  /** What else winning is good for, in words. */
+  prize?: string;
+  /** How a level's goals ask for it. Its name, when left out. */
+  goal?: { text: string; short: string };
   unlockCastle: number;
 }
 

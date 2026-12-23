@@ -44,7 +44,11 @@ export default function QuestsScreen() {
   const [tried, setTried] = useState<QuestId | null>(null);
 
   const reached = useKidsStore((s) => mapReached(s));
-  const available = QUESTS.filter((q) => questsDone.includes(q.id) || (reached >= q.fromMap && (q.onField || castle >= q.unlockCastle)));
+  // What is still to do comes first, and the newest of it on top.
+  const available = QUESTS.filter((q) => questsDone.includes(q.id) || (reached >= q.fromMap && (q.onField || castle >= q.unlockCastle)))
+    .map((q) => ({ q, rank: questsDone.includes(q.id) ? 0 : q.fromMap }))
+    .sort((a, b) => b.rank - a.rank)
+    .map(({ q }) => q);
 
   return (
     <Shell>
@@ -54,7 +58,7 @@ export default function QuestsScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={styles.title}>Quests</Text>
         <Text style={styles.sub}>
-          Party power {power}. Shoo trolls and ogres — never slay them. The red flag on Home opens the next adventure too.
+          Party power {power}. Shoo trolls and ogres — never slay them. Old Quill, by the red flag on Home, has the next one too.
         </Text>
 
         {available.map((q) => {
@@ -64,6 +68,7 @@ export default function QuestsScreen() {
           if (q.rewardFood) rewardBits.push(`${q.rewardFood} food`);
           if (q.rewardWood) rewardBits.push(`${q.rewardWood} wood`);
           rewardBits.push(`${withBonus(XP.quest, snap.buildingLevels)} XP`);
+          if (q.prize) rewardBits.push(q.prize);
           return (
             <Bubble key={q.id} style={done ? styles.doneCard : undefined}>
               <View style={styles.head}>

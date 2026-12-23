@@ -34,7 +34,8 @@ import { wallRank } from '../game/keep';
 import { ALL_SITES, HALL_PAD, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../game/pads';
 import { inRing, townOf } from '../game/town';
 import { pace, towerExtra, woodHeals } from '../game/perks';
-import { errandOf } from '../game/quests';
+import { errandOf, heldBlock } from '../game/quests';
+import { QUILL_ART } from '../data/questArt';
 import { nextRaidDelay, raidSize, raidsOut, spreadOut, trollMarks } from '../game/raids';
 import { campaignComplete, currentLevel, levelGoals, mapReached, storyWaits } from '../game/progress';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
@@ -318,8 +319,9 @@ export function KeepField() {
   const woods = forestOf(chapter.n);
   const spotLines = spotCost({ levelsSeen, spotStage, spotFund, resources, carryingWood, carryingCoins });
   const friendsHere = COURT_PADS.filter((pad) => {
-    const from = HEROES.find((h) => h.id === pad.id)?.fromMap ?? 1;
-    return !recruited.includes(pad.id) && mapReached({ levelsSeen }) >= from;
+    const friend = HEROES.find((h) => h.id === pad.id);
+    if (!friend || recruited.includes(pad.id) || heldBlock(friend, questsDone)) return false;
+    return mapReached({ levelsSeen }) >= friend.fromMap;
   });
 
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -815,6 +817,8 @@ export function KeepField() {
         towerShotRef.current = null;
         const { foes: after, shooed: ran } = landArrow(foesRef.current, arrow);
         foesRef.current = after;
+        // Or a render before the next flush would bring back the trolls from before the hit.
+        trollsMoved = true;
         if (ran) {
           dropsRef.current = dropsRef.current.concat(burstDrops(ran.x, ran.y, ran.coins, 'coin', ran.id));
           useKidsStore.getState().earnXp(XP.towerTroll);
@@ -822,7 +826,9 @@ export function KeepField() {
       }
       if (nowTick - lastTower.current > TOWER_SHOT_MS) {
         lastTower.current = nowTick;
-        const next = nextTowerShot(town.slots, lastArcher.current, towerLvRef.current, snap.towerHp, foesRef.current, nowTick, towerExtra(town.ring, snap.buildingLevels));
+        // Trolls that stay at a place in the woods are the player's to shoo, not the archers'.
+        const raiders = foesRef.current.filter((f) => !f.still);
+        const next = nextTowerShot(town.slots, lastArcher.current, towerLvRef.current, snap.towerHp, raiders, nowTick, towerExtra(town.ring, snap.buildingLevels));
         if (next) {
           lastArcher.current = next.tower;
           towerShotRef.current = next;
@@ -1284,14 +1290,15 @@ export function KeepField() {
   const pinesBack = pinesShown.filter((p) => p.y <= feetY);
   const pinesFront = pinesShown.filter((p) => p.y > feetY);
 
-  const seekSpot = Boolean(chapter.winSpot && spot && spotStage < 2);
-  const seekMine = Boolean(chapter.winMine && recruited.includes('blink') && !revealedMines.length);
+  // Blink has to join before the gold can be looked for.
+  const mineOpen = Boolean(chapter.winMine && recruited.includes('blink') && !revealedMines.length);
+  const goalsLeft = done ? [] : levelGoals(chapter, progress).filter((g) => !g.done && (g.id !== 'mine' || mineOpen));
+  const errand = errandOf({ resources, carryingWood, carryingCoins, recruited, heroXp, questsDone, levelsSeen, buildingLevels }, goalsLeft);
+  const seekSpot = Boolean(chapter.winSpot && spot && spotStage < 2 && !errand?.first);
+  const seekMine = mineOpen && !errand?.first;
   /** Trees the goal asks for, ringed in gold. */
   const ringed = seekSpot && spotStage === 0 ? woods.cover : seekMine ? woods.mines[0].cover : [];
   ringedRef.current = ringed;
-  // Blink has to join before the gold can be looked for.
-  const goalsLeft = done ? [] : levelGoals(chapter, progress).filter((g) => !g.done && (g.id !== 'mine' || seekMine));
-  const errand = errandOf({ resources, carryingWood, carryingCoins, recruited, heroXp, questsDone, levelsSeen, buildingLevels }, goalsLeft);
 
   const act = actionNow();
   const busyNow = Boolean(chopId || mineId);
@@ -1662,6 +1669,7 @@ export function KeepField() {
 
           <View style={[styles.mark, { left: `${FLAG.x}%`, top: `${FLAG.y}%` }]}>
             <Text style={styles.flag}>🚩</Text>
+            <Image source={QUILL_ART} style={styles.quill} resizeMode="contain" />
           </View>
 
           {pinesBack.map(renderPine)}
@@ -1821,7 +1829,7 @@ export function KeepField() {
 
       <GuideStrip
         plan={seekSpot || seekMine || errand ? null : goal}
-        quest={seekSpot && spot ? { title: spot.goal.short, art: spot.id === 'kitten' ? KITTEN_ART : SPOT_ART[spot.id][spot.id === 'far-tower' ? 1 : 0], cost: spotLines } : errand && !seekMine ? { title: errand.title, art: errand.hero ? HERO_ART[errand.hero] : undefined, cost: errand.cost } : undefined}
+        quest={seekSpot && spot ? { title: spot.goal.short, art: spot.id === 'kitten' ? KITTEN_ART : SPOT_ART[spot.id][spot.id === 'far-tower' ? 1 : 0], cost: spotLines } : errand && !seekMine ? { title: errand.title, art: errand.hero ? HERO_ART[errand.hero] : errand.first ? QUILL_ART : undefined, cost: errand.cost } : undefined}
         hint={hint}
         onPlan={() => goal && setSelected(goal.site)}
       />
@@ -1923,6 +1931,7 @@ const styles = StyleSheet.create({
   },
   sparkle: { position: 'absolute', top: -18, fontSize: 22 },
   flag: { fontSize: 28 },
+  quill: { position: 'absolute', left: -40, top: 4, width: 60, height: 48 },
   charge: { position: 'absolute', top: -10, fontSize: 12 },
   needStar: { position: 'absolute', top: -8, fontSize: 14, opacity: 0.7 },
   towerHold: { position: 'absolute', width: 0, height: 0 },

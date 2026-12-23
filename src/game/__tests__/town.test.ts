@@ -1,5 +1,5 @@
 import { LEVELS } from '../../data/campaign';
-import { BUILDINGS, NOTHING_BUILT } from '../../data/catalog';
+import { BUILDINGS, NOTHING_BUILT, QUESTS } from '../../data/catalog';
 import { CAMP_SITES, TOWN_SITES, buildPlan, newOnMap, nextBuild, onMap, type BuildSnap } from '../build';
 import { clampToWalls } from '../combat';
 import { collectYield } from '../economy';
@@ -127,8 +127,13 @@ describe('the last errand of a map', () => {
     const poor = errandOf(quest({ resources: { food: 22, wood: 3, stars: 0, coins: 0 } }), left(1));
     expect(poor?.at).toBeUndefined();
     expect(poor?.hint).toContain('7 more wood');
-    expect(errandOf(quest({ levelsSeen: 1 }), left(2))?.hint).toBe('Mira will join for 18 more food and 7 more wood in the Storage Hall.');
+    const blink = left(7, { spotStage: 2, revealedMines: ['gold'] });
+    expect(errandOf(quest({ levelsSeen: 6 }), blink)?.hint).toBe('Blink will join for 8 more food and 27 more wood and 2 more stars in the Storage Hall.');
     const rich = { food: 90, wood: 90, stars: 9, coins: 9 };
-    expect(errandOf(quest({ levelsSeen: 1, resources: rich }), left(2))?.at).toBe(COURT_PADS[0]);
+    expect(errandOf(quest({ levelsSeen: 6, resources: rich }), blink)?.at).toBe(COURT_PADS[1]);
+  });
+
+  it('is a side quest first, whatever else is left', () => {
+    for (const n of [2, 3, 4]) expect(errandOf(quest({ levelsSeen: n - 1 }), left(n))).toMatchObject({ title: QUESTS.find((q) => q.id === LEVELS[n - 1].winQuests[0])?.name, at: FLAG, first: true });
   });
 });

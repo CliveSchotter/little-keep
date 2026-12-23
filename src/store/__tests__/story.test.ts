@@ -58,8 +58,8 @@ describe('the ten maps', () => {
       expect(game()).toMatchObject({ buildingLevels, recruited });
       if (level.n < LEVELS.length) expect(game()).toMatchObject({ choppedTrees: [], foes: [], raidsShooed: 0 });
     }
-    expect(game().questsDone).toEqual(['baker', 'garden', 'kitten', 'woods']);
-    expect(game().resources.stars).toBe(2 + 3 + 4 + 5 - 2);
+    expect(game().questsDone).toEqual(['baker', 'gate', 'scarecrow', 'garden', 'stone', 'kitten', 'woods']);
+    expect(game().resources.stars).toBe(2 + 2 + 2 + 3 + 3 + 4 + 5 - 2);
     rich();
     expect(game().recruit('nana').ok).toBe(true);
   });

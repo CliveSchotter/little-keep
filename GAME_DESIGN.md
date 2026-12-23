@@ -81,6 +81,18 @@ A quest is played, not tapped. Which game a quest has, its words and its rules a
 - **Path puzzle** (Help the Baker): turn stones until one path runs from the camp to the bakery past the flour and the firewood. It can't be lost, and a hint puts one stone right. Logic: `src/game/roadPuzzle.ts`.
 - **Escape** (Firewood Run, optional, from map 1): three lanes, about 30 seconds. Three bumps and the trolls have the wood. Every lost run makes the next one 10% slower, down to 60%. A free lane always leads on. Logic: `src/game/escapeRun.ts`.
 
+### Old Quill's side quests
+
+Asked for by Daniel on 2026-12-23: one mini game per level, some of them jewel games that save somebody, handed out like a dungeon master's side quests, and needed to finish the level. The plan for maps 1 to 10 is the Claude Doc "Dragonhold: a mini game for each level". Maps 2, 3 and 4 are built. Who Quill is, the die, and the numbers are first choices.
+
+- **Old Quill**, the Quest Master, sits by the red flag (`FLAG`). A side quest is a quest in `winQuests` with no cost. While one is open, the strip and the gold arrow lead to it before anything else (`first` in `errandOf`).
+- **The die** (`src/game/luck.ts`): a game with `die` texts rolls 1 to 20 before every try. 1 to 5 is a twist, 6 to 15 helps, 16 to 20 helps a lot. No roll can lose the game.
+- **Free Mira** (map 2, `src/game/jewels.ts`): match three to break the rune locks before the moves run out. Four in a row makes a star that clears its row and column. Winning is the only way Mira joins (`frees` and `heldBy`). Every lost try adds 3 moves.
+- **Save the Scarecrow** (map 3, `src/game/strawThieves.ts`): 40 seconds of trolls popping up. A pot needs two taps, a squashed carrot costs straw. Every lost try gives 10% more time for each troll. The wood it pays is what the fence costs.
+- **Free the Dragon Stone** (map 4, `src/game/rockSlide.ts`): slide rocks along their long side. Piles take 8 to 12 slides, or 13 to 17 after a low roll. It can't be lost, and there is a hint every 8 seconds.
+- Older saves: a map that is already won stays won, its side quest is offered as an extra, and a save with Mira in the party counts her as freed.
+- Pictures: `quill`, `die`, the jewels and the rest in `scripts/build-art.py`, kept in `assets/game/quests`.
+
 ## Visual direction
 
 - Soft sky blue → meadow green → warm gold accents  
@@ -183,9 +195,9 @@ The camp, the party and the stores go along from map to map. The woods around th
 | n | name | win |
 |---|------|-----|
 | 1 | Dragonhold Wakes | Four towers + Help the Baker |
-| 2 | Ranger at the Gate | 2 raids shooed + Mira joins |
-| 3 | Trolls in the Patch | Spot: shoo the garden trolls, fence the patch |
-| 4 | Stones Go Higher | Hut 2 + stone wall |
+| 2 | Ranger at the Gate | 2 raids shooed + side quest: Free Mira |
+| 3 | Trolls in the Patch | Spot: shoo the garden trolls, fence the patch + side quest: Save the Scarecrow |
+| 4 | Stones Go Higher | Hut 2 + stone wall + side quest: Free the Dragon Stone |
 | 5 | Shop on the Path | Workshop |
 | 6 | Whiskers in the Weeds | Spot: find Whiskers, carry the kitten home |
 | 7 | Fairy on the Lawn | Blink joins + the hidden gold is found |
