@@ -339,7 +339,8 @@ export function KeepField() {
   const [now, setNow] = useState(() => Date.now());
   const [selected, setSelected] = useState<FieldTarget | null>(null);
   const [floats, setFloats] = useState<{ key: number; food: number; wood: number; coins: number } | null>(null);
-  const [avatar, setAvatar] = useState<HeroId>('pip');
+  const avatar = useKidsStore((s) => s.avatar);
+  const playAs = useKidsStore((s) => s.playAs);
   const [walking, setWalking] = useState(false);
   const [face, setFace] = useState(1);
   const [struckAt, setStruckAt] = useState(0);
@@ -412,7 +413,7 @@ export function KeepField() {
     nana: new Animated.ValueXY(),
   }));
   /** Who was played a moment ago. They go to work from where the player let them go. */
-  const playedRef = useRef<HeroId>('pip');
+  const playedRef = useRef<HeroId | null>(null);
   const chopUntil = useRef(0);
   const chopTarget = useRef<string | null>(null);
   const mineUntil = useRef(0);
@@ -886,8 +887,9 @@ export function KeepField() {
         }
       }
 
-      const crew = helpersFor(helpersRef.current, snap.recruited, who, town, { id: playedRef.current, ...p });
-      playedRef.current = who;
+      const crew = helpersFor(helpersRef.current, snap.recruited, who, town, playedRef.current ? { id: playedRef.current, ...p } : undefined);
+      // Not before the save is in, or Pip would seem to have been played first.
+      if (snap.started) playedRef.current = who;
       if (snap.started && crew.length) {
         const work = stepHelpers(
           crew,
@@ -1968,10 +1970,11 @@ export function KeepField() {
             <Pressable
               key={h.id}
               accessibilityRole="button"
-              accessibilityLabel={`Play as ${h.name} the ${h.role}`}
+              accessibilityLabel={active ? `About ${h.name} the ${h.role}` : `Play as ${h.name} the ${h.role}`}
               onPress={() => {
-                setAvatar(h.id);
-                setSelected(h.id);
+                // A swap has to work in the middle of a raid, so nothing covers the field. Another tap tells about the hero.
+                if (active) setSelected(h.id);
+                else playAs(h.id);
               }}
               style={styles.avatarBtn}
             >

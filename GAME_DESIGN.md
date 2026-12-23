@@ -77,7 +77,7 @@ Daniel agreed to this on 2026-12-23: the heroes nobody plays are in the camp and
 
 - They hit half as hard as when they are played, and slower. A troll they shoo gives everyone half XP, like one a tower shoos.
 - Big pines, pines on gold and pines the goal asks for are left to the player. So are the trolls that guard a place in the woods.
-- Tapping a portrait swaps: the new hero is where the player stands, and the old one walks off to work.
+- Tapping a portrait swaps at once: the new hero is where the player stands, and the old one walks off to work. Tapping the hero being played opens their card. Who is played is saved (`avatar`).
 - Those on foot use the gate, and it opens only while they walk through. Raiders are stopped at the wall all the same.
 
 ## Quests (gentle)

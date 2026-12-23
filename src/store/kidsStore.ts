@@ -73,6 +73,8 @@ export interface KidsState {
   spotStage: number;
   spotFund: SpotFund;
   heroXp: HeroXp;
+  /** The hero the player is. */
+  avatar: HeroId;
   /** Level ups still to be told, oldest first. */
   levelUps: LevelUpNews[];
   /** The quest whose mini game is open. The field holds still behind it. */
@@ -112,6 +114,8 @@ export interface KidsState {
   countRaids: (n: number) => void;
   /** Experience for the party: all of it for `who` and half for the rest, or all of it for everyone. */
   earnXp: (n: number, who?: HeroId) => void;
+  /** Swaps to another hero of the party. */
+  playAs: (id: HeroId) => void;
   /** The first level up has been told. */
   nextLevelUp: () => void;
   /** Gives everything still standing in the camp some health back. */
@@ -179,6 +183,7 @@ const initial = (): Omit<
   | 'rollGoals'
   | 'countRaids'
   | 'earnXp'
+  | 'playAs'
   | 'nextLevelUp'
   | 'mendCamp'
   | 'mendPart'
@@ -212,6 +217,7 @@ const initial = (): Omit<
   introSeen: false,
   goalsRolledUp: false,
   heroXp: { pip: 0 },
+  avatar: 'pip',
   levelUps: [],
   playing: null,
   ...freshMap(1),
@@ -651,6 +657,10 @@ export const useKidsStore = create<KidsState>()(
 
       earnXp: (n, who) => set(gainXp(get(), n, who)),
 
+      playAs: (id) => {
+        if (get().recruited.includes(id)) set({ avatar: id });
+      },
+
       nextLevelUp: () => set({ levelUps: get().levelUps.slice(1) }),
 
       mendCamp: (n) => {
@@ -823,6 +833,7 @@ export const useKidsStore = create<KidsState>()(
           playing: null,
           questsDone,
           heroXp,
+          avatar: p.avatar && recruited.includes(p.avatar) ? p.avatar : 'pip',
           resources,
           buildingLevels,
           levelsSeen,
