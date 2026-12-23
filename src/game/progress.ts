@@ -1,7 +1,8 @@
 import { LEVELS, type LevelDef } from '../data/campaign';
 import { BUILDINGS, HEROES, QUESTS } from '../data/catalog';
 import type { BuildingId, HeroId, QuestId } from '../data/types';
-import { CAMP_MINE_ID, FORT_NAMES } from './world';
+import { WALL_NAMES } from './walls';
+import { CAMP_MINE_ID } from './world';
 
 export type ProgressSnap = {
   questsDone: QuestId[];
@@ -100,11 +101,11 @@ export function levelGoals(level: LevelDef, s: ProgressSnap): LevelGoal[] {
     goals.push({
       id,
       text: wall
-        ? `Upgrade all four towers, so the wall turns to ${FORT_NAMES[min]}`
+        ? `Upgrade all four towers, so the wall turns to ${WALL_NAMES[min]}`
         : min === 1
           ? `Build the ${name}`
           : `Grow the ${name} to level ${min}`,
-      short: wall ? `Wall of ${FORT_NAMES[min]}` : min === 1 ? `Build ${name}` : `${name} level ${min}`,
+      short: wall ? `Wall of ${WALL_NAMES[min]}` : min === 1 ? `Build ${name}` : `${name} level ${min}`,
       done: (s.buildingLevels[id] ?? 0) >= min,
       tab: 'build',
     });

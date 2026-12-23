@@ -1,6 +1,6 @@
 import type { Foe } from './combat';
 import { monsterOf, type MonsterKind } from './monsters';
-import { inRing, type Ring } from './town';
+import { inWalls, type Ring } from './town';
 
 /** Wait before the first group of a chapter, counted from the hero's first steps. */
 export const FIRST_RAID_MS = 9000;
@@ -24,9 +24,9 @@ export function raidsOut(foes: Foe[]): Set<string> {
 const ELBOW_ROOM = 3;
 
 /** Nudges trolls inside the walls apart, so two on the same spot never look like one. */
-export function spreadOut(foes: Foe[], step: number, ring: Ring): Foe[] {
+export function spreadOut(foes: Foe[], step: number, ring: Ring, yards: Ring[] = []): Foe[] {
   return foes.map((f, i) => {
-    if (f.hp <= 0 || !inRing(ring, f)) return f;
+    if (f.hp <= 0 || !inWalls(ring, yards, f)) return f;
     let dx = 0;
     let dy = 0;
     foes.forEach((o, j) => {
@@ -40,7 +40,7 @@ export function spreadOut(foes: Foe[], step: number, ring: Ring): Foe[] {
     const push = Math.hypot(dx, dy);
     if (push < 0.01) return f;
     const next = { ...f, x: f.x + (dx / push) * step, y: f.y + (dy / push) * step };
-    return inRing(ring, next) ? next : f;
+    return inWalls(ring, yards, next) ? next : f;
   });
 }
 
@@ -62,7 +62,8 @@ export function trollMarks(
   cam: { x: number; y: number },
   world: { w: number; h: number },
   box: Size,
-  ring: Ring
+  ring: Ring,
+  yards: Ring[] = []
 ): TrollMark[] {
   const marks: TrollMark[] = [];
   if (world.w <= 0 || box.width <= 0) return marks;
@@ -74,7 +75,7 @@ export function trollMarks(
     const x = Math.max(SIDE, Math.min(box.width - SIDE, tx));
     const y = Math.max(TOP, Math.min(box.height - BOTTOM, ty));
     if (Math.hypot(tx - x, ty - y) <= 24) {
-      if (inRing(ring, f)) marks.push({ id: f.id, x: tx, y: ty + 4 - 56 * monsterOf(f).size, deg: 90, count: 1, edge: false, kind });
+      if (inWalls(ring, yards, f)) marks.push({ id: f.id, x: tx, y: ty + 4 - 56 * monsterOf(f).size, deg: 90, count: 1, edge: false, kind });
       continue;
     }
     const near = marks.find((m) => m.edge && Math.hypot(m.x - x, m.y - y) < MERGE);

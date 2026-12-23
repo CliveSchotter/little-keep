@@ -9,7 +9,7 @@ import { questCost } from '../game/quests';
 import { heroPower } from '../game/heroes';
 import { woodHeals } from '../game/perks';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
-import { FORT_NAMES } from '../game/world';
+import { nextWall, WALL_MAX_RANK, WALL_NAMES } from '../game/walls';
 import { useKidsStore } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { QUILL_ART } from '../data/questArt';
@@ -105,12 +105,10 @@ export function FieldSheet({ target, onClose }: Props) {
   if (plan) {
     title = plan.name;
   } else if (target === 'wall') {
-    title = 'Palisade';
-    meta = fortLevel > 0 ? `${FORT_NAMES[fortLevel]} · lv ${fortLevel}` : null;
-    sentence =
-      fortLevel > 0
-        ? 'The wall gets stronger by itself when all four towers are upgraded.'
-        : 'Build a tower on all four corners and the wall goes up by itself.';
+    const next = nextWall({ buildingLevels, towerLevels, fortLevel, levelsSeen });
+    title = 'Camp Wall';
+    meta = fortLevel > 0 ? `Made of ${WALL_NAMES[fortLevel]} · level ${fortLevel} of ${WALL_MAX_RANK}` : null;
+    sentence = next ? `Next: a ${next.name} wall. ${next.text} The wall costs nothing and changes by itself.` : 'This wall is as strong as it gets.';
   } else if (target === 'store') {
     title = 'Storage Hall';
     meta = `Inside: ${resources.wood} wood · ${resources.coins} coins`;

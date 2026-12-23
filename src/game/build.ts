@@ -163,7 +163,7 @@ export function buildPlan(state: BuildSnap, site: BuildSite): BuildPlan {
       reason: found ? '' : 'Find the gold mine first. Look for pines that sparkle, south of the camp.',
       lock: '',
       cost,
-      gain: built ? '' : `It shoos trolls away from the gold mine, and every dig there gives ${OUTPOST_COINS} more coins.`,
+      gain: built ? '' : `It shoos trolls away from the gold mine, and every dig there gives ${OUTPOST_COINS} more coins. With both, the camp wall grows round the mine.`,
     };
   }
 

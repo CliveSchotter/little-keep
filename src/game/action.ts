@@ -2,7 +2,8 @@ import type { HeroId } from '../data/types';
 import type { BuildPlan } from './build';
 import { nearHall, siteAt, type Spot } from './pads';
 import type { RepairTarget } from './repair';
-import { COURT_PADS, FLAG, PLOTS, WALL_EDGES, distPct } from './world';
+import { COURT_PADS, FLAG, PLOTS, distPct } from './world';
+import { wallPoint } from './walls';
 import type { Town } from './town';
 
 /** What the big button will do if it is pressed now. `idle` and `full` can't act, so the button stays dim. */
@@ -48,18 +49,6 @@ const TALK_REACH = 3.4;
 const SITE_REACH = 5.4;
 const WALL_REACH = 3;
 
-/** The point of a wall side closest to the hero. */
-function wallPoint(hero: Spot, { slots }: Town): Spot {
-  let best: Spot = slots[0];
-  for (const [a, b] of WALL_EDGES) {
-    const A = slots[a];
-    const B = slots[b];
-    const p = { x: Math.max(A.x, Math.min(B.x, hero.x)), y: Math.max(A.y, Math.min(B.y, hero.y)) };
-    if (distPct(hero.x, hero.y, p.x, p.y) < distPct(hero.x, hero.y, best.x, best.y)) best = p;
-  }
-  return best;
-}
-
 /** True when some of what is still missing can be paid right now. */
 export function canPay(plan: BuildPlan): boolean {
   return plan.status === 'ready' || plan.cost.some((l) => l.paid < l.need && l.have > l.paid);
@@ -74,7 +63,7 @@ export function nextAction(a: Around): Action {
 
   const near: { d: number; act: Action }[] = [];
   for (const target of a.damaged) {
-    const at = target === 'wall' ? wallPoint(a.hero, a.town) : siteAt(target as BuildPlan['site'], a.town);
+    const at = target === 'wall' ? wallPoint(a.town, a.hero) : siteAt(target as BuildPlan['site'], a.town);
     if (far(at) <= (target === 'wall' ? WALL_REACH : SITE_REACH)) near.push({ d: far(at), act: { kind: 'repair', target, at } });
   }
   if (a.farmReady && far(PLOTS.farm) <= SITE_REACH) near.push({ d: far(PLOTS.farm), act: { kind: 'collect', at: PLOTS.farm } });

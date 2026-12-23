@@ -1,7 +1,7 @@
 import { LEVELS } from '../../data/campaign';
 import { forestOf, inCampClearing } from '../forest';
 import { onSpotPad } from '../spots';
-import { townOf } from '../town';
+import { MINE_YARDS, inRing, townOf } from '../town';
 import { CAMP_MINE, CHOP_REACH, OUTPOST_SLOTS, distPct, mineIsOpen } from '../world';
 
 describe.each(LEVELS.map((l) => [l.n, l] as const))('the woods of map %i', (n, level) => {
@@ -25,11 +25,22 @@ describe.each(LEVELS.map((l) => [l.n, l] as const))('the woods of map %i', (n, l
   });
 
   it('leave room for the watch towers at the mine by the camp', () => {
+    const found = forestOf(n, true);
     for (const at of OUTPOST_SLOTS) {
-      expect(woods.pines.filter((p) => distPct(p.x, p.y, at.x, at.y) < 2)).toEqual([]);
+      expect(found.pines.filter((p) => distPct(p.x, p.y, at.x, at.y) < 2)).toEqual([]);
       for (const t of trail) expect(distPct(t.x, t.y, at.x, at.y)).toBeGreaterThan(3);
       if (spot?.pad) expect(onSpotPad(at, spot)).toBe(false);
     }
+  });
+
+  it('lose nothing but the pines of the mine yard when the wall grows round it', () => {
+    const { ring } = MINE_YARDS[0];
+    const walled = forestOf(n, true, [0]);
+    expect(walled.pines.filter((p) => inRing(ring, p))).toEqual([]);
+    for (const p of woods.pines) if (Math.abs(p.x - 60) > 10 || p.y < 60 || p.y > 90) expect(walled.byId.has(p.id)).toBe(true);
+    expect(walled.pines.length).toBeGreaterThan(300);
+    expect(woods.cover.every((id) => walled.byId.has(id))).toBe(true);
+    if (spot) expect(inRing({ l: ring.l - 1, r: ring.r + 1, t: ring.t, b: ring.b }, spot.pad ?? spot)).toBe(false);
   });
 
   it('leave the trail and the square of the place open', () => {

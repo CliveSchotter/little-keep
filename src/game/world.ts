@@ -170,10 +170,10 @@ export const CAMP_MINE: MineDef = {
   cover: CAMP_MINE_COVER.map((t) => t.id),
 };
 
-/** Where the watch towers at the camp's mine stand, one on each side of it. */
+/** Where the watch towers at the camp's mine stand: on the south corners of its yard. */
 export const OUTPOST_SLOTS = [
-  { i: 4, x: 54.2, y: 76.3 },
-  { i: 5, x: 65.8, y: 76.3 },
+  { i: 4, x: 54.2, y: 81.6 },
+  { i: 5, x: 65.8, y: 81.6 },
 ];
 export const OUTPOST_COST = { wood: 9, coins: 9 };
 /** What each of those towers adds to every dig at that mine. */

@@ -44,7 +44,8 @@ export function clampToWalls(
   ny: number,
   wallHp: number[],
   fortLevel: number,
-  ring: Ring
+  ring: Ring,
+  yards: Ring[] = []
 ): { x: number; y: number; hit: BashHit | null } {
   if (fortLevel < 1) return { x: nx, y: ny, hit: null };
   const { l, r, t, b } = ring;
@@ -53,8 +54,16 @@ export function clampToWalls(
   if (y < t && ny >= t - pad && nx >= l && nx <= r && (wallHp[0] ?? 0) > 0) {
     return { x: nx, y: t - pad, hit: { kind: 'wall', i: 0 } };
   }
-  if (y > b && ny <= b + pad && nx >= l && nx <= r && (wallHp[3] ?? 0) > 0) {
-    return { x: nx, y: b + pad, hit: { kind: 'wall', i: 3 } };
+  if ((wallHp[3] ?? 0) > 0) {
+    // A mine yard is part of the south side: it stands and falls with it.
+    for (const yard of yards) {
+      if (y > yard.b && ny <= yard.b + pad && nx >= yard.l && nx <= yard.r) return { x: nx, y: yard.b + pad, hit: { kind: 'wall', i: 3 } };
+      if (ny <= yard.t || ny > yard.b) continue;
+      if (x < yard.l && nx >= yard.l - pad) return { x: yard.l - pad, y: ny, hit: { kind: 'wall', i: 3 } };
+      if (x > yard.r && nx <= yard.r + pad) return { x: yard.r + pad, y: ny, hit: { kind: 'wall', i: 3 } };
+    }
+    const open = yards.some((yard) => nx >= yard.l && nx <= yard.r);
+    if (!open && y > b && ny <= b + pad && nx >= l && nx <= r) return { x: nx, y: b + pad, hit: { kind: 'wall', i: 3 } };
   }
   if (x < l && nx >= l - pad && ny >= t && ny <= b && (wallHp[1] ?? 0) > 0) {
     return { x: l - pad, y: ny, hit: { kind: 'wall', i: 1 } };

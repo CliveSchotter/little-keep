@@ -2,6 +2,9 @@
 
   blender -b --factory-startup -P scripts/build-ground.py -- [--out assets/game/ground] [--size 1536] [--season summer] [--town camp] [tile ...]
 
+`--yard` draws only the clearing round the camp's mine, see-through at its edge, to <out>/yard/<season>.webp. The game
+lays it over the tiles once the wall takes the mine in. Its walls are those of `MINE_YARDS` in src/game/town.ts.
+
 Each season has its own folder, at 1152 px: gold is drawn with `--town wide`, autumn, frost and snow with `--town big`.
 
 The ground colours are painted first (meadow, worn paths, forest floor), then small things are
@@ -33,6 +36,8 @@ def option(flag, default):
 
 OUT = Path(option("--out", ROOT / "assets/game/ground")).resolve()
 SIZE = int(option("--size", 1536))
+YARD_ONLY = "--yard" in args
+args = [a for a in args if a != "--yard"]
 SEASON = option("--season", "summer")
 TOWN = option("--town", "camp")
 MAP = 3
@@ -66,6 +71,12 @@ else:
     PATHS += [(1.6, [(x(40.9), 59.2), (x(36.8), 59.8), (x(32.4), 59.2)]) for x in (lambda v: v, lambda v: 100 - v)]
 if TOWN == "big":
     PATHS += [(1.7, [(45.6, 50.2), (44.8, 44), (45, 38.6), (46.4, 35.8)]), (1.7, [(38.4, 35.4), (46, 36), (54, 35.6), (61.6, 35.4)])]
+
+# The walls of the mine's yard: left, right, top, bottom, and how far past them the picture goes.
+YARD, YARD_EDGE = (54.2, 65.8, 63.5, 81.6), 4.0
+if YARD_ONLY:
+    PATHS += [(1.8, [(51, 64.5), (55.6, 67.4), (58.6, 71.6), (60, 75)])]
+    PLAZAS.append(((60, 76.6), 3.6, 2.9))
 
 # Lawn, forest floor from shade to light, the step between them, dirt, and the turf along a path.
 SEASONS = {
@@ -132,7 +143,8 @@ def path_field():
     for (cx, cy), rx, ry in PLAZAS:
         best = np.maximum(best, (1 - np.hypot((x - cx) / rx, (y - cy) / ry)) * min(rx, ry))
     # South of the camp the trail is half grown over.
-    return best - smooth(ys, 66, 76) * (0.25 + 1.1 * smooth(cloud(2.4), 0.5, 0.75))
+    grown = smooth(ys, 66, 76) * (0.25 + 1.1 * smooth(cloud(2.4), 0.5, 0.75))
+    return best - (grown * (xs < 53) if YARD_ONLY else grown)
 
 
 def camp_field():
@@ -142,7 +154,18 @@ def camp_field():
     return 4.4 - (np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0))
 
 
+def yard_field():
+    """The same for the mine's yard, from just inside the camp to just past its walls."""
+    l, r, t, b = YARD
+    x, y = xs + wob_x * 0.8, ys + wob_y * 0.8
+    qx, qy = np.abs(x - (l + r) / 2) - ((r - l) / 2 - 1), np.abs(y - (t + b) / 2) - ((b - t) / 2 - 1)
+    return 3 - (np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0))
+
+
 PATH, CLEAR = path_field(), camp_field()
+if YARD_ONLY:
+    INSIDE = yard_field()
+    CLEAR = np.maximum(CLEAR, INSIDE)
 
 
 def paint():
@@ -403,6 +426,30 @@ def stage():
     return sc, cam
 
 
+def draw_yard(sc, cam):
+    l, r, t, b = YARD
+    l, r, t, b = l - YARD_EDGE, r + YARD_EDGE, t - YARD_EDGE, b + YARD_EDGE
+    across, down = r - l, b - t
+    sc.render.resolution_x, sc.render.resolution_y = round(SIZE * across / 100 * MAP), round(SIZE * down / 100 * MAP)
+    cam.data.ortho_scale = UNITS * max(across, down) / 100
+    cam.location = at((l + r) / 2, (t + b) / 2) + VIEW * 120
+    out = OUT / "yard" / f"{SEASON}.webp"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.filepath = str(out.with_suffix(".png"))
+    bpy.ops.render.render(write_still=True)
+    from PIL import Image
+    img = Image.open(out.with_suffix(".png")).convert("RGB")
+    box = [round(v / 100 * PX) for v in (l, t, r, b)]
+    # Fades out over the last step into the shade, and before the picture ends.
+    edge = np.minimum.reduce([xs - l, r - xs, ys - t, b - ys])
+    alpha = smooth(INSIDE, -1.5, -0.7) * smooth(edge, 0, 0.8)
+    mask = Image.fromarray((alpha * 255).astype(np.uint8)).crop(box).resize(img.size)
+    img.putalpha(mask)
+    img.save(out, quality=84)
+    out.with_suffix(".png").unlink()
+
+
 def fog():
     """A soft square for land not explored yet. Neighbours fade into each other across the tile line."""
     n = 128
@@ -419,9 +466,13 @@ def fog():
 
 OUT.mkdir(parents=True, exist_ok=True)
 scene, camera = stage()
-fog()
+if not YARD_ONLY:
+    fog()
 ground()
 bits()
+if YARD_ONLY:
+    draw_yard(scene, camera)
+    sys.exit()
 for r in range(MAP):
     for c in range(MAP):
         if args and f"{c}-{r}" not in args:

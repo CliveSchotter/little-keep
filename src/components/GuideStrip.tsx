@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } fr
 import { siteArt } from '../data/buildingArt';
 import type { BuildPlan, CostLine } from '../game/build';
 import { campaignComplete, currentLevel, levelGoals } from '../game/progress';
+import type { WallStep } from '../game/walls';
 import { useKidsStore, useProgress } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { CostIcon } from './CostRow';
@@ -12,13 +13,13 @@ import { GoalLine } from './GoalLine';
 export const STRIP_PX = 44;
 
 type Quest = { title: string; art?: ImageSourcePropType; cost: CostLine[] };
-type Props = { plan: BuildPlan | null; quest?: Quest; hint: string; onPlan: () => void };
+type Props = { plan: BuildPlan | null; quest?: Quest; wall: WallStep | null; hint: string; onPlan: () => void };
 
 /**
  * The strip along the top of the map. Rolled up it is one line: how many level goals are done and what to build next.
  * A tap rolls it down over the map, with every goal and what to do now.
  */
-export function GuideStrip({ plan, quest, hint, onPlan }: Props) {
+export function GuideStrip({ plan, quest, wall, hint, onPlan }: Props) {
   const up = useKidsStore((s) => s.goalsRolledUp);
   const roll = useKidsStore((s) => s.rollGoals);
   const snap = useProgress();
@@ -27,6 +28,7 @@ export function GuideStrip({ plan, quest, hint, onPlan }: Props) {
   const done = goals.filter((g) => g.done).length;
   const art = plan ? siteArt(plan.site, plan.level + 1) : quest?.art;
   const title = plan ? `${plan.level === 0 ? 'Build' : 'Upgrade'} next: ${plan.short}` : quest?.title;
+  const forWall = plan && wall && plan.level > 0 && plan.site.startsWith('tower-');
   const cost = plan?.cost ?? quest?.cost ?? [];
   const costs = cost.map((line) => (
     <View key={line.kind} style={styles.bit}>
@@ -50,7 +52,7 @@ export function GuideStrip({ plan, quest, hint, onPlan }: Props) {
           {up ? (
             <>
               <Text style={styles.nextText} numberOfLines={1}>
-                {plan ? plan.short : (title ?? hint)}
+                {forWall ? `Tower for ${wall.name} wall` : plan ? plan.short : (title ?? hint)}
               </Text>
               {costs}
             </>
@@ -84,6 +86,12 @@ export function GuideStrip({ plan, quest, hint, onPlan }: Props) {
               <Text style={styles.hint}>{hint}</Text>
             </View>
           </Pressable>
+          {wall ? (
+            <View style={[styles.wall, styles.line]}>
+              <Text style={styles.wallName}>{`Next wall: ${wall.name}`}</Text>
+              <Text style={styles.hint}>{wall.text}</Text>
+            </View>
+          ) : null}
         </>
       )}
     </View>
@@ -115,6 +123,8 @@ const styles = StyleSheet.create({
   goal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 34 },
   go: { fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: colors.goldDeep, paddingLeft: 8 },
   plan: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  wall: { paddingVertical: 6 },
+  wallName: { fontFamily: fonts.displaySemi, fontSize: 14, color: colors.goldInk },
   line: { borderTopWidth: 1, borderTopColor: colors.border },
   art: { width: 46, height: 46 },
   copy: { flex: 1, gap: 1 },

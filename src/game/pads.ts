@@ -21,9 +21,9 @@ export function padFor(site: BuildSite, level: number, town: Town): Pad {
   if (outpostIndex(site) >= 0) return { ...siteAt(site, town), size: CORNER_SIZE };
   if (level <= 0) return { ...siteAt(site, town), size: i >= 0 ? CORNER_SIZE : PLOT_SIZE };
   if (i < 0) return { ...PADS[site as keyof typeof PADS], size: PAD_SIZE };
-  // Outside the ring, so the walls never run through it.
+  // Outside the ring, so the walls never run through it. The south east one stands higher: a mine yard's wall can start below it.
   const at = town.slots[i];
-  return { x: at.x + (i % 2 ? 3.7 : -3.7), y: at.y + 0.9, size: PAD_SIZE };
+  return { x: at.x + (i % 2 ? 3.7 : -3.7), y: at.y + (i === 3 ? -2.6 : 0.9), size: PAD_SIZE };
 }
 
 export const HALL_PAD: Pad = { ...PADS.store, size: PAD_SIZE };

@@ -9,6 +9,7 @@ import { MINI_GAMES } from '../data/miniGames';
 import { MONSTERS, type MonsterKind } from '../game/monsters';
 import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type Foe } from '../game/combat';
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
+import { WALL_NAMES } from '../game/walls';
 import { CAMP_MINE, CAMP_MINE_ID, CARRY_MAX, carryRoom, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
 import { buildPlan, campMineFound, outpostIndex, shortText, towerIndex, type BuildSite } from '../game/build';
 import { campaignComplete, currentLevel, levelsCleared, mapReached, mapsWonByOldSave, type ProgressSnap } from '../game/progress';
@@ -263,7 +264,11 @@ function keepGrewMessage(level: number): string {
 function raiseOutpost(state: KidsState, post: number): Grown {
   const outposts = [0, 1].map((n) => n === post || Boolean(state.outposts[n]));
   return {
-    message: outposts.every(Boolean) ? 'Both towers watch over the gold mine now!' : 'A watch tower stands at the gold mine!',
+    message: outposts.every(Boolean)
+      ? wallRankFrom(towerRanks(state)) > 0
+        ? 'Both mine towers stand, and the camp wall reaches round the gold mine now!'
+        : 'Both towers watch over the gold mine! Once the camp has a wall, it will reach round the mine.'
+      : 'A watch tower stands at the gold mine!',
     patch: { outposts },
   };
 }
@@ -283,8 +288,8 @@ function raiseTower(state: KidsState, i: number): Grown {
   if (walls > prevWalls) {
     message =
       walls === 1
-        ? 'All four towers are up — a wood wall rings the fort!'
-        : `All four towers match, so the wall is ${FORT_NAMES[walls]} now!`;
+        ? `All four towers are up — a ${WALL_NAMES[1]} wall rings the fort!`
+        : `All four towers match, so the wall is ${WALL_NAMES[walls]} now!`;
   } else if (next === 1) message = `Tower built! ${behind} more to raise the wall.`;
   else if (behind) message = `This tower is ${FORT_NAMES[next]} now! ${behind} more to upgrade the wall.`;
   return {

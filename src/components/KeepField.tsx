@@ -32,7 +32,7 @@ import {
 import { forestOf, goalTree, nearestTree, pineById, treeOnWalk, type ForestPine } from '../game/forest';
 import { wallRank } from '../game/keep';
 import { ALL_SITES, HALL_PAD, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../game/pads';
-import { inRing, townOf } from '../game/town';
+import { inRing, inWalls, openYards, townOf } from '../game/town';
 import { pace, towerExtra, woodHeals } from '../game/perks';
 import { errandOf, heldBlock } from '../game/quests';
 import { QUILL_ART } from '../data/questArt';
@@ -79,6 +79,7 @@ import {
   type MineDef,
 } from '../game/world';
 import { TOWER_GAP, TOWER_SHOT_MS, landArrow, nextTowerShot, roundTower, towerRange, towerTarget, type TowerShot } from '../game/towers';
+import { nextWall, wallLook, wallPoint } from '../game/walls';
 import { useKidsStore, useProgress, type KidsState } from '../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../theme/theme';
 import { Arrow, IDLE_MS, Sprite, Troll } from './Actor';
@@ -96,18 +97,9 @@ import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 import { TrollMarkers } from './TrollMarkers';
+import { WallSide } from './WallSide';
 import { Weather } from './Weather';
 
-const POST_WOOD = require('../../assets/game/fence-post-wood.png') as ImageSourcePropType;
-const POST_STONE = require('../../assets/game/fence-post-stone.png') as ImageSourcePropType;
-const POST_BRICK = require('../../assets/game/fence-post-brick.png') as ImageSourcePropType;
-const POST_CEMENT = require('../../assets/game/fence-post-cement.png') as ImageSourcePropType;
-function postArt(lv: number): ImageSourcePropType {
-  if (lv >= 4) return POST_CEMENT;
-  if (lv >= 3) return POST_BRICK;
-  if (lv >= 2) return POST_STONE;
-  return POST_WOOD;
-}
 const MINE_ART = require('../../assets/game/mine.png') as ImageSourcePropType;
 
 const TILE_SCALE = 1.12;
@@ -142,8 +134,6 @@ function guardsOf(spot: SpotDef, n: number): Foe[] {
   });
 }
 
-/** The opening in the south wall, in % of the world. */
-const GATE_W = 5.94;
 const WEAPON: Record<HeroId, string> = {
   pip: '⚔️',
   mira: '🏹',
@@ -317,11 +307,16 @@ export function KeepField() {
     .filter((plan) => outpostIndex(plan.site) < 0 || plan.status !== 'locked');
   // The field is mounted again for each map, so these stay the same while it is up.
   const map = chapter.map;
-  const town = townOf(chapter.n);
+  const yards = openYards(outposts, ringLevel);
+  const town = townOf(chapter.n, yards);
+  const townRef = useRef(town);
+  townRef.current = town;
   const postRanks = OUTPOST_SLOTS.map((_, i) => outpostRank({ outposts }, i, ringLevel));
   const inTown = (p: { x: number; y: number }) => inRing(town.ring, p);
   const spot = map.spot;
-  const woods = forestOf(chapter.n);
+  const woods = forestOf(chapter.n, campMineFound({ revealedMines }), yards);
+  const woodsRef = useRef(woods);
+  woodsRef.current = woods;
   const spotLines = spotCost({ levelsSeen, spotStage, spotFund, resources, carryingWood, carryingCoins });
   const friendsHere = COURT_PADS.filter((pad) => {
     const friend = HEROES.find((h) => h.id === pad.id);
@@ -511,7 +506,7 @@ export function KeepField() {
   };
 
   const revealed = revealedCells.length ? revealedCells : startRevealed();
-  const revealedSet = useMemo(() => new Set([...revealed, ...townOf(currentLevel({ levelsSeen }).n).tiles]), [revealed, levelsSeen]);
+  const revealedSet = useMemo(() => new Set([...revealed, ...town.tiles]), [revealed, town]);
 
   useEffect(() => {
     const stale = revealedCells.some((k) => {
@@ -587,6 +582,8 @@ export function KeepField() {
     let raf = 0;
     let last = Date.now();
     const tick = () => {
+      const town = townRef.current;
+      const woods = woodsRef.current;
       // Ask for the next frame first, so one bad frame can't stop the hero for good.
       raf = requestAnimationFrame(tick);
       const nowTick = Date.now();
@@ -771,7 +768,7 @@ export function KeepField() {
             break;
           }
         }
-        const blocked = hit ? { x: f.x, y: f.y, hit } : clampToWalls(f.x, f.y, nx, ny, wallsNow, fortNow, town.ring);
+        const blocked = hit ? { x: f.x, y: f.y, hit } : clampToWalls(f.x, f.y, nx, ny, wallsNow, fortNow, town.ring, town.yards);
         if (blocked.hit) {
           trollsMoved = true;
           if (nowTick >= (f.nextBash ?? 0)) {
@@ -813,7 +810,7 @@ export function KeepField() {
         trollsMoved = true;
         return { ...f, x: blocked.x, y: blocked.y };
       });
-      foesRef.current = spreadOut(foesRef.current, HORDE_SPEED * dt, town.ring);
+      foesRef.current = spreadOut(foesRef.current, HORDE_SPEED * dt, town.ring, town.yards);
 
       const arrow = towerShotRef.current;
       if (arrow && nowTick >= arrow.lands) {
@@ -1029,63 +1026,6 @@ export function KeepField() {
   const reachPx = world.w > 0 ? (reach / 100) * world.w : 90;
   const hallSize = plotPx(world.w, PLOTS.store.w);
   const spotPx = spot ? plotPx(world.w, spot.w) : 0;
-  const wallFill =
-    ringLevel >= 4 ? '#B0B4B0' : ringLevel === 3 ? '#B04A40' : ringLevel === 2 ? '#8A929C' : '#6B4428';
-  const wallInk =
-    ringLevel >= 4 ? '#5A5E5A' : ringLevel === 3 ? '#5A241E' : ringLevel === 2 ? '#3E4450' : '#3A2414';
-  const wallRuns =
-    ringLevel < 1
-      ? []
-      : WALL_EDGES.map(([a, b], edge) => {
-          const A = town.slots[a];
-          const B = town.slots[b];
-          const horiz = Math.abs(A.y - B.y) < 1;
-          const span = Math.abs(horiz ? A.x - B.x : A.y - B.y);
-          const postH = 26;
-          const postW = Math.round(postH * 0.38);
-          const postN = Math.max(8, Math.round(span / (horiz ? 1.2 : 1.4)));
-          const gate = edge === 3;
-          // The gate stays on the road, wherever the corners are.
-          const mid = (CAMP.x - A.x) / (B.x - A.x);
-          const half = GATE_W / 2 / span;
-          const posts: { x: number; y: number; w: number; h: number }[] = [];
-          for (let i = 0; i < postN; i++) {
-            const t = (i / (postN - 1)) * 1.04 - 0.02;
-            if (gate && Math.abs(t - mid) < half) continue;
-            posts.push({
-              x: A.x + (B.x - A.x) * t,
-              y: A.y + (B.y - A.y) * t,
-              w: postW,
-              h: postH,
-            });
-          }
-          const rails = gate
-            ? [
-                { t0: -0.02, t1: mid - half },
-                { t0: mid + half, t1: 1.02 },
-              ]
-            : [{ t0: -0.02, t1: 1.02 }];
-          return {
-            key: `run-${edge}`,
-            edge,
-            horiz,
-            x: (A.x + B.x) / 2,
-            y: (A.y + B.y) / 2,
-            span,
-            posts,
-            rails: rails.map((r) => {
-              const x0 = A.x + (B.x - A.x) * r.t0;
-              const y0 = A.y + (B.y - A.y) * r.t0;
-              const x1 = A.x + (B.x - A.x) * r.t1;
-              const y1 = A.y + (B.y - A.y) * r.t1;
-              return {
-                x: (x0 + x1) / 2,
-                y: (y0 + y1) / 2,
-                span: Math.abs(horiz ? x1 - x0 : y1 - y0),
-              };
-            }),
-          };
-        });
   const visWood = Math.min(carryingWood, CARRY_MAX);
   const visCoins = Math.min(carryingCoins, CARRY_MAX);
   const carryTotal = carryingWood + carryingCoins;
@@ -1230,12 +1170,9 @@ export function KeepField() {
       }
     }
     if (ringLevel >= 1) {
-      const onWall = WALL_EDGES.some(([a, b]) => {
-        const A = town.slots[a];
-        const B = town.slots[b];
-        const slop = (24 / world.w) * 100;
-        return px >= A.x - slop && px <= B.x + slop && py >= A.y - slop && py <= B.y + slop;
-      });
+      const at = wallPoint(town, { x: px, y: py });
+      const slop = (24 / world.w) * 100;
+      const onWall = Math.abs(at.x - px) <= slop && Math.abs(at.y - py) <= slop;
       if (onWall) {
         setSelected('wall');
         return;
@@ -1342,7 +1279,7 @@ export function KeepField() {
   const mineFound = campMineFound({ revealedMines });
   let hint = 'Everything is built!';
   const raiders = alive.filter((f) => !f.still);
-  const inCamp = raiders.filter(inTown);
+  const inCamp = raiders.filter((f) => inWalls(town.ring, town.yards, f));
   if (raiders.length) {
     const { name, many } = namesOf(inCamp.length ? inCamp : raiders);
     hint = `${name} ${many ? 'are' : 'is'} ${inCamp.length ? 'in your camp' : 'coming'}! Follow the red arrow and walk up to shoo ${many ? 'them' : 'it'}.`;
@@ -1417,7 +1354,7 @@ export function KeepField() {
     >
       <View style={[styles.viewport, HOLD_STILL]} {...panResponder.panHandlers}>
         <View style={[styles.world, { width: world.w, height: world.h, left: camXY.x, top: camXY.y }]}>
-          <Ground worldW={world.w} revealed={revealedSet} map={map} />
+          <Ground worldW={world.w} revealed={revealedSet} map={map} yards={town.yards} />
 
           {spot ? (
             <Image
@@ -1452,75 +1389,36 @@ export function KeepField() {
             />
           ) : null}
 
-          {wallRuns
-            .filter((run) => (wallHp[run.edge] ?? 1) > 0)
-            .map((run) => {
-              const railPx = 6;
-              return (
-                <Fragment key={run.key}>
-                  {run.rails.flatMap((seg, si) => {
-                    const longPx = (seg.span / 100) * (run.horiz ? world.w : world.h);
-                    return [ -5, 4 ].map((off, ri) => (
-                      <View
-                        key={`${run.key}-r${si}-${ri}`}
-                        style={{
-                          position: 'absolute',
-                          left: `${seg.x}%`,
-                          top: `${seg.y}%`,
-                          width: run.horiz ? longPx : railPx,
-                          height: run.horiz ? railPx : longPx,
-                          marginLeft: run.horiz ? -longPx / 2 : -railPx / 2 + off,
-                          marginTop: run.horiz ? -railPx / 2 + off : -longPx / 2,
-                          backgroundColor: wallFill,
-                          borderRadius: 3,
-                          borderWidth: 1.5,
-                          borderColor: wallInk,
-                          zIndex: 3,
-                        }}
-                      />
-                    ));
-                  })}
-                  {run.posts.map((post, i) => (
-                    <Image
-                      key={`${run.key}-p${i}`}
-                      source={postArt(ringLevel)}
-                      style={{
-                        position: 'absolute',
-                        left: `${post.x}%`,
-                        top: `${post.y}%`,
-                        width: post.w,
-                        height: post.h,
-                        marginLeft: -post.w / 2,
-                        marginTop: -post.h * (run.horiz ? 0.82 : 0.55),
-                        zIndex: 4,
-                      }}
-                      resizeMode="contain"
-                    />
-                  ))}
-                </Fragment>
-              );
-            })}
+          {ringLevel >= 1
+            ? WALL_EDGES.map((_, edge) => (
+                <WallSide
+                  key={`wall-${edge}`}
+                  walls={town}
+                  edge={edge}
+                  rank={ringLevel}
+                  look={wallLook(wallHp[edge] ?? 1, wallHp[edge] === undefined ? 1 : maxWallEdgeHp(ringLevel))}
+                  worldW={world.w}
+                  worldH={world.h}
+                />
+              ))
+            : null}
 
           {ringLevel >= 1
-            ? WALL_EDGES.map(([a, b], edge) => {
+            ? WALL_EDGES.flatMap(([a, b], edge) => {
                 const max = maxWallEdgeHp(ringLevel);
                 const A = town.slots[a];
                 const B = town.slots[b];
-                return (
+                const spots = [{ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }];
+                // Trolls bash a mine yard far from the middle of the south side, so its health shows there too.
+                if (edge === 3) spots.push(...town.yards.map((yard) => ({ x: (yard.l + yard.r) / 2, y: yard.b })));
+                return spots.map((at, k) => (
                   <View
-                    key={`whp-${edge}`}
-                    style={{
-                      position: 'absolute',
-                      left: `${(A.x + B.x) / 2}%`,
-                      top: `${(A.y + B.y) / 2}%`,
-                      marginLeft: -20,
-                      marginTop: 6,
-                      zIndex: 5,
-                    }}
+                    key={`whp-${edge}-${k}`}
+                    style={{ position: 'absolute', left: `${at.x}%`, top: `${at.y}%`, marginLeft: -20, marginTop: 6, zIndex: 5 }}
                   >
                     <HpMark hp={wallHp[edge] ?? max} max={max} />
                   </View>
-                );
+                ));
               })
             : null}
 
@@ -1910,6 +1808,7 @@ export function KeepField() {
         plan={seekSpot || seekMine || errand ? null : goal}
         quest={seekSpot && spot ? { title: spot.goal.short, art: spot.id === 'kitten' ? KITTEN_ART : SPOT_ART[spot.id][spot.id === 'far-tower' ? 1 : 0], cost: spotLines } : errand && !seekMine ? { title: errand.title, art: errand.hero ? HERO_ART[errand.hero] : errand.first ? QUILL_ART : undefined, cost: errand.cost } : undefined}
         hint={hint}
+        wall={nextWall(buildSnap)}
         onPlan={() => goal && setSelected(goal.site)}
       />
 
@@ -1919,7 +1818,7 @@ export function KeepField() {
         </View>
       ) : null}
 
-      {selected ? null : <TrollMarkers marks={trollMarks(alive, camXY, world, box, town.ring)} now={now} />}
+      {selected ? null : <TrollMarkers marks={trollMarks(alive, camXY, world, box, town.ring, town.yards)} now={now} />}
 
       <View style={styles.avatars}>
         {HEROES.filter((h) => h.id === 'pip' || recruited.includes(h.id)).map((h) => {

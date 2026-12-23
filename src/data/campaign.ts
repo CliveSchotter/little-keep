@@ -166,7 +166,7 @@ export const LEVELS: LevelDef[] = [
     winBuildings: { castle: 2, wall: 2 },
     map: {
       mine: { x: 84, y: 82 },
-      trail: [{ x: 50, y: 66 }, { x: 47, y: 74 }, { x: 53, y: 83 }, { x: 49, y: 92 }, { x: 50, y: 100 }],
+      trail: [{ x: 50, y: 66 }, { x: 47, y: 74 }, { x: 50.4, y: 83 }, { x: 49, y: 92 }, { x: 50, y: 100 }],
       season: 'autumn',
       flip: true,
     },
@@ -302,7 +302,7 @@ export const LEVELS: LevelDef[] = [
     winSpot: true,
     map: {
       mine: { x: 16, y: 20 },
-      trail: [{ x: 50, y: 66 }, { x: 48, y: 74 }, { x: 51, y: 82 }, { x: 50, y: 91 }, { x: 50, y: 100 }],
+      trail: [{ x: 50, y: 66 }, { x: 48, y: 74 }, { x: 47, y: 82 }, { x: 48, y: 91 }, { x: 50, y: 100 }],
       season: 'snow',
       tint: 'rgba(120, 150, 210, 0.16)',
       flip: true,
@@ -310,10 +310,10 @@ export const LEVELS: LevelDef[] = [
       spot: {
         id: 'bumble',
         name: 'Bumble the ogre',
-        x: 50,
+        x: 46.5,
         y: 86,
         w: 14,
-        pad: { x: 50, y: 79.6 },
+        pad: { x: 46.5, y: 79.6 },
         cost: { food: 40, wood: 10 },
         verb: 'Cook',
         glyph: '🍳',
