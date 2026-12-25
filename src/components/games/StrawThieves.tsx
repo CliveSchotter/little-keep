@@ -66,10 +66,13 @@ export function StrawThieves({ rules, luck, losses, active, onWin, onLose }: Pro
               <Text key={i} style={[styles.bundle, i >= raid.straw && styles.bundleGone]}>🌾</Text>
             ))}
           </View>
-          <View style={styles.track}>
-            <View style={[styles.fill, { width: `${Math.min(100, (raid.seconds / rules.seconds) * 100)}%` }]} />
+          <View style={styles.time} accessible accessibilityLabel="Time until sunrise">
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${Math.min(100, (raid.seconds / rules.seconds) * 100)}%` }]} />
+            </View>
+            <Text style={styles.sun}>🌅</Text>
           </View>
-          <Text style={styles.until}>{`Hold on until sunrise · ${raid.shooed} shooed`}</Text>
+          <Text style={styles.until}>Tap the trolls, not the carrots!</Text>
         </View>
       </View>
       <View style={styles.bed} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
@@ -141,7 +144,9 @@ const styles = StyleSheet.create({
   bundles: { flexDirection: 'row', gap: 4 },
   bundle: { fontSize: 22 },
   bundleGone: { opacity: 0.25 },
-  track: { height: 12, borderRadius: 6, backgroundColor: 'rgba(255, 255, 255, 0.35)', overflow: 'hidden' },
+  time: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sun: { fontSize: 20, lineHeight: 24 },
+  track: { flex: 1, height: 12, borderRadius: 6, backgroundColor: 'rgba(255, 255, 255, 0.35)', overflow: 'hidden' },
   fill: { height: 12, borderRadius: 6, backgroundColor: colors.gold },
   until: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.white },
   bed: { flex: 1, margin: 10, alignItems: 'center', justifyContent: 'center' },

@@ -28,7 +28,7 @@ export function JewelMatch({ rules, luck, losses, onWin, onLose }: Props) {
   const [popping, setPopping] = useState<number[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
   const [nudge, setNudge] = useState<number[]>([]);
-  const [says, setSays] = useState('Swap two jewels to line up three.');
+  const [says, setSays] = useState('Line up three jewels. Purple squares are locks!');
   const [box, setBox] = useState({ w: 0, h: 0 });
   /** What the finger works with between renders. `from` is where it went down, until it has swapped something. */
   const live = useRef({ board, moves, picked, busy: false, gone: false, size: 0, from: null as number | null });
@@ -92,7 +92,7 @@ export function JewelMatch({ rules, luck, losses, onWin, onLose }: Props) {
         setPopping(hit.gone.map((at) => now.board.cells[at].id));
         if (hit.broken.length) setSays(hit.broken.length > 1 ? `Crack! ${hit.broken.length} locks broken!` : 'Crack! A lock broke!');
         else if (hit.stars.length) setSays('A star! Match it to clear its row and column.');
-        else setSays(chain > 1 ? 'And again!' : 'Now go for the jewels on purple.');
+        else setSays(chain > 1 ? 'And again!' : 'Good! Now line some up on the purple squares.');
         await wait(POP_MS);
         if (now.gone) return;
         setPopping([]);

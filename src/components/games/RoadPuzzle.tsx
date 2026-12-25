@@ -63,7 +63,7 @@ export function RoadPuzzle({ game, onWin }: Props) {
     ? 'The path is open!'
     : through
       ? `Almost! You still need the ${missed.map((s) => STOP_NAME[s]).join(' and the ')}.`
-      : 'Tap a stone to turn it. Gold is your path.';
+      : path.length ? 'Good! Make the gold path reach the bakery.' : 'Tap the stones to turn them. Start at the camp!';
 
   return (
     <View style={[styles.wrap, HOLD_STILL]}>

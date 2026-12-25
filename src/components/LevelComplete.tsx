@@ -66,7 +66,7 @@ export function LevelComplete() {
       <Animated.View
         style={[styles.card, { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]}
       >
-        <ScrollView contentContainerStyle={styles.body}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
           {won ? (
             <>
               <Text style={styles.title}>{`⭐ Level ${played.n} complete!`}</Text>
@@ -97,16 +97,17 @@ export function LevelComplete() {
           ) : (
             <Text style={styles.story}>{LAND_END}</Text>
           )}
-          <BigButton
-            label={next ? `Start level ${next.n}` : 'Keep playing'}
-            tone="green"
-            style={styles.button}
-            onPress={() => {
-              seeLevels();
-              router.navigate('/home');
-            }}
-          />
         </ScrollView>
+        {/* Under the text and not in it, so it is always in view. */}
+        <BigButton
+          label={next ? `Start level ${next.n}` : 'Keep playing'}
+          tone="green"
+          style={styles.button}
+          onPress={() => {
+            seeLevels();
+            router.navigate('/home');
+          }}
+        />
       </Animated.View>
     </View>
   );
@@ -143,5 +144,6 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.displaySemi, fontSize: 18, color: colors.ink },
   next: { borderRadius: 18, padding: 14, backgroundColor: 'rgba(242, 193, 78, 0.25)' },
   up: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.inkSoft },
-  button: { marginTop: 4 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  button: { marginHorizontal: 20, marginTop: 4, marginBottom: 16 },
 });

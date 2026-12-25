@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { colors, HOLD_STILL } from '../theme/theme';
 
 const SIZE = 128;
@@ -8,9 +8,11 @@ const MAX = 38;
 
 type Props = {
   onVector: (x: number, y: number) => void;
+  /** Shows a hand that drags it, for somebody who has never walked. */
+  teach?: boolean;
 };
 
-export function Joystick({ onVector }: Props) {
+export function Joystick({ onVector, teach }: Props) {
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const vecRef = useRef(onVector);
   vecRef.current = onVector;
@@ -53,11 +55,33 @@ export function Joystick({ onVector }: Props) {
           { transform: [{ translateX: knob.x }, { translateY: knob.y }] },
         ]}
       />
+      {teach && !knob.x && !knob.y ? <Hand /> : null}
     </View>
   );
 }
 
+/** Slides from the knob to the edge and starts again. */
+function Hand() {
+  const [slide] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(slide, { toValue: 1, duration: 900, useNativeDriver: false }),
+        Animated.delay(350),
+        Animated.timing(slide, { toValue: 0, duration: 0, useNativeDriver: false }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [slide]);
+  const move = (to: number) => slide.interpolate({ inputRange: [0, 1], outputRange: [0, to] });
+  return <Animated.View style={[styles.hand, { transform: [{ translateX: move(-34) }, { translateY: move(-20) }] }]}><Text style={styles.handGlyph}>👆</Text></Animated.View>;
+}
+
 const styles = StyleSheet.create({
+  // The fingertip starts on the middle of the knob.
+  hand: { position: 'absolute', left: SIZE / 2 - 24, top: SIZE / 2 - 6, pointerEvents: 'none' },
+  handGlyph: { fontSize: 42, lineHeight: 50 },
   base: {
     width: SIZE,
     height: SIZE,

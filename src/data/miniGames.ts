@@ -113,7 +113,10 @@ export type TiptoeRules = {
 type Words = {
   /** What is going on, told before it starts. */
   story: string;
-  how: string;
+  /** What has to be done, in one short line. */
+  aim: string;
+  /** How to do it, as pictures with a few words each. */
+  steps: { icon: string; text: string }[];
   won: string;
   /** The die is rolled before each try, and this says what the roll does. */
   die?: Record<Luck, string>;
@@ -135,7 +138,12 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
   baker: {
     kind: 'road',
     story: 'The cold wind has blown the path stones around, and nobody can get to the bakery.',
-    how: 'Tap a stone to turn it. Make one path from the camp to the bakery that picks up the flour and the firewood.',
+    aim: 'Make a path from the camp to the bakery.',
+    steps: [
+      { icon: '👆', text: 'Tap a stone to turn it.' },
+      { icon: '🟡', text: 'Stones on your path turn gold.' },
+      { icon: '🌾', text: 'Pass the flour and the firewood on the way.' },
+    ],
     won: 'The oven is hot, and the whole village smells of warm bread!',
     goal: 'Bakery',
     goalArt: siteArt('castle', 2),
@@ -144,7 +152,12 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
   sled: {
     kind: 'run',
     story: 'You are riding a sled of firewood down to the village, and trolls have smelled the wood. Go!',
-    how: 'Swipe left or right to steer and up to jump, or use the buttons. Steer round rocks, pines and trolls. Jump over ice and fallen trees. Every bump costs a log, and with none left the trolls catch you.',
+    aim: 'Get the firewood to the village.',
+    steps: [
+      { icon: '↔️', text: 'Steer round rocks, pines and trolls.' },
+      { icon: '⬆️', text: 'Jump over ice and fallen trees.' },
+      { icon: '🪵', text: 'Every bump costs a log. Keep at least one!' },
+    ],
     won: 'You made it! The village has firewood for tonight.',
     lost: 'The trolls ran off with the wood, very pleased. Nobody is hurt, and there is more wood in the shed.',
     rules: {
@@ -163,7 +176,12 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
     kind: 'jewels',
     story:
       'Mira followed the trolls through an old gate, and it slammed shut behind her. Rune locks hold it, and more trolls are on their way back.',
-    how: 'Swap two jewels to line up three of a kind. Clear the jewels that have a purple lock behind them. Every move brings the trolls closer. Line up four for a star.',
+    aim: 'Break all the purple locks.',
+    steps: [
+      { icon: '👆', text: 'Swap two jewels to line up three.' },
+      { icon: '🟪', text: 'Line them up on purple to break the locks.' },
+      { icon: '👣', text: 'Every move brings the trolls closer.' },
+    ],
     won: 'The last lock cracks and the gate swings open. "I knew somebody would come," says Mira, and picks up her bow.',
     lost: 'The trolls got to the gate first, so you hid in the ferns. Mira is safe behind the bars, and the trolls have wandered off again.',
     die: {
@@ -181,7 +199,12 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
   scarecrow: {
     kind: 'thieves',
     story: 'It is a cold night, and the garden trolls want the scarecrow\'s straw for their beds. They have dug holes all over the carrot bed.',
-    how: 'Tap a troll before it ducks down with a bundle of straw. A troll with a pot on its head needs two taps. Leave the carrots alone, or you squash the straw.',
+    aim: 'Keep the straw safe until sunrise.',
+    steps: [
+      { icon: '👆', text: 'Tap the trolls before they duck down.' },
+      { icon: '🪣', text: 'A pot on its head? Tap it twice.' },
+      { icon: '🥕', text: 'Do not tap the carrots!' },
+    ],
     won: 'The last troll dives down its hole, and the scarecrow still has straw in both sleeves. You find some wood they left behind.',
     lost: 'The scarecrow is as flat as a pancake. Good thing the farmer has more straw in the barn.',
     die: {
@@ -203,7 +226,12 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
   stone: {
     kind: 'slide',
     story: 'Under the grass lies a stone with a dragon carved in it. Whoever buried it did not want it found: rocks are packed in all around it.',
-    how: 'Drag the rocks. Long ones slide left and right, tall ones slide up and down. Clear the way so the dragon stone can come out at the top.',
+    aim: 'Get the dragon stone out at the top.',
+    steps: [
+      { icon: '👆', text: 'Drag the rocks out of its way.' },
+      { icon: '↔️', text: 'Long rocks slide left and right.' },
+      { icon: '↕️', text: 'Tall rocks slide up and down.' },
+    ],
     won: 'The stone slides free, and the moss falls off it. A dragon, a flame, and one word nobody has read for a very long time.',
     die: {
       twist: 'It rained last night and the rocks have settled. This is a tricky pile.',
@@ -242,7 +270,12 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
     kind: 'boss',
     story:
       'When the dragon stone came out of the ground, its old guard woke up. Mossbeard is a golem, made of rock, and he has slept for a hundred years. He is very, very grumpy, and nobody has told him that you are friends.',
-    how: 'Pick a move and roll. The white dice knock out his grumps, and the purple one is luck. Attacks earn sparks for spells. Blow a bubble before a big hit!',
+    aim: 'Knock out all of his grumps.',
+    steps: [
+      { icon: '⚔️', text: 'Tap Attack. It also earns you a spark.' },
+      { icon: '✨', text: 'Sparks pay for Fire Bolt, Bubble and Heal.' },
+      { icon: '🛡️', text: 'Look at "Next". Big hit coming? Tap Bubble!' },
+    ],
     won: '"Oh," rumbles Mossbeard. "You are friends of the dragon. Why did nobody say so?" He sits down among his stones, pats the grass beside him, and is asleep before you can answer.',
     lost: 'Everybody is out of puff, so you hide behind a big stone. Mossbeard grumbles, scratches his beard, and forgets what he was cross about.',
     die: {
@@ -275,7 +308,13 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
   tiptoe: {
     kind: 'tiptoe',
     story: 'The dragon scale is lovely and warm, so the trolls have carried it off for a pillow. Now they are snoring in the woods, all along the path to it. Tiptoe in and bring it back, and do not wake them.',
-    how: 'Roll the die and sneak that many steps. But a 1 snaps a twig: a troll stirs, and you run back to your last bush. Hide to put a bush where you stand. A 6 finds a spark, and a bubble hushes one snap.',
+    aim: 'Sneak up to the dragon scale.',
+    steps: [
+      { icon: '🎲', text: 'Tap Roll to walk. But a 1 snaps a twig!' },
+      { icon: '🌳', text: 'Tap Hide to save your place. A snap sends you back there.' },
+      { icon: '🔴', text: 'On red stones a 2 snaps too. Tap Bubble there.' },
+      { icon: '😴', text: 'Too many snaps wake the trolls.' },
+    ],
     won: 'You lift the scale, as warm as fresh bread, and tiptoe out again. Behind you a troll turns over and cuddles a pine cone instead.',
     lost: 'The trolls sit up, see you, and get a bigger fright than you did. Everybody runs! Soon they are back, and snoring again.',
     die: {

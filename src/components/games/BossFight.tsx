@@ -32,6 +32,9 @@ type Float = { id: number; text: string; on: 'boss' | 'heroes'; color: string };
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const buzz = (style: Haptics.ImpactFeedbackStyle) => Haptics.impactAsync(style).catch(() => undefined);
 const FLY_MS = 420;
+/** Never sends anybody to a button they can't press yet. */
+const skinSays = (f: Fight) =>
+  canCast('fire', f.sparks) ? 'His stone skin is on. Tap Fire Bolt to break it!' : 'Stone skin takes half. Tap Attack to earn sparks!';
 
 export function BossFight({ rules, luck, losses, onWin, onLose }: Props) {
   const hero = useKidsStore((s) => s.avatar);
@@ -42,7 +45,7 @@ export function BossFight({ rules, luck, losses, onWin, onLose }: Props) {
   const [fight, setFight] = useState<Fight>(() => startFight(rules, luck, losses, { friends: friends.length, plus: levelPlus(xp) }));
   const [busy, setBusy] = useState(false);
   const [says, setSays] = useState(() =>
-    fight.asleep ? `${rules.name} yawns. You get a free turn!` : fight.skin ? 'He has his stone skin on. Fire breaks it!' : `${rules.name} stamps his feet. Your turn!`
+    fight.asleep ? `${rules.name} yawns. You get a free turn! Tap a move.` : fight.skin ? skinSays(fight) : 'Your turn! Tap Attack to knock out his grumps.'
   );
   const [act, setAct] = useState<{ name: GolemAct; take: number }>({ name: 'idle', take: 0 });
   const [swing, setSwing] = useState(0);
@@ -213,13 +216,13 @@ export function BossFight({ rules, luck, losses, onWin, onLose }: Props) {
     set(back.fight);
     const coming = nextMove(back.fight);
     setSays(
-      coming === 'quake' && !back.fight.bubble
-        ? 'Look out, a big one is coming! Blow a bubble?'
-        : back.fight.hearts <= back.fight.maxHearts * 0.3
-          ? 'You are nearly out of hearts. Heal?'
+      coming === 'quake' && !back.fight.bubble && canCast('shield', back.fight.sparks)
+        ? 'Look out, a big hit is coming! Tap Bubble?'
+        : back.fight.hearts <= back.fight.maxHearts * 0.3 && canCast('heal', back.fight.sparks)
+          ? 'You are nearly out of hearts! Tap Heal?'
           : back.fight.skin
-            ? 'His stone skin is on. Fire breaks it!'
-            : 'Your turn!'
+            ? skinSays(back.fight)
+            : 'Your turn! Tap a move.'
     );
     now.busy = false;
     setBusy(false);

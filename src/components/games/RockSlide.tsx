@@ -27,7 +27,7 @@ export function RockSlide({ rules, luck, onWin }: Props) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const size = Math.floor(Math.min((box.w - 40) / SIDE, (box.h - 40) / (SIDE + 0.6), 74));
   const freed = isFree(pile);
-  const tip = smashing ? 'Tap the rock to smash.' : freed ? 'It is free!' : 'Drag a rock to slide it.';
+  const tip = smashing ? 'Tap the rock to smash.' : freed ? 'It is free!' : slides ? `Get the dragon out at the top!  Slides: ${slides}` : 'Drag the rocks away. The dragon goes out at the top!';
 
   const [out] = useState(() => new Animated.Value(0));
   const won = useRef(onWin);
@@ -73,7 +73,7 @@ export function RockSlide({ rules, luck, onWin }: Props) {
 
   return (
     <View style={[styles.wrap, HOLD_STILL]}>
-      <Text style={styles.says} accessibilityLiveRegion="polite">{`${tip}  Slides: ${slides}`}</Text>
+      <Text style={styles.says} accessibilityLiveRegion="polite">{tip}</Text>
       <View style={styles.space} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
         {size > 0 ? (
           <View style={[styles.pit, { width: size * SIDE + 20, height: size * SIDE + 20 }]}>

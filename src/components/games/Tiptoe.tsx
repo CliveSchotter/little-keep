@@ -27,10 +27,10 @@ const RUN_MS = 60;
 function hint(s: Sneak): string {
   const gone = s.at - s.bush;
   const what = advice(s);
-  if (what === 'bubble') return 'Shhh, a troll is close! A 2 snaps a twig here too. Blow a bubble?';
-  if (what === 'hide') return `${gone} steps since your last bush. Hide, so you can't lose them?`;
-  if (!s.hides && gone >= 4) return 'No more bushes. Be brave and roll!';
-  return gone ? 'Roll again, or hide?' : 'Roll the die and sneak ahead!';
+  if (what === 'bubble') return 'Shhh, a troll is close! A 2 snaps a twig here too. Tap Bubble?';
+  if (what === 'hide') return `${gone} steps! Tap Hide, so you can't lose them?`;
+  if (!s.hides && gone >= 4) return 'No more bushes. Be brave and tap Roll!';
+  return gone ? 'Tap Roll to go on, or Hide to save your place.' : 'Tap Roll to sneak to the dragon scale!';
 }
 
 export function Tiptoe({ rules, luck, losses, onWin, onLose }: Props) {

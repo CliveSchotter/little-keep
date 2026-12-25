@@ -18,7 +18,7 @@ import type { BuildingId, HeroId } from '../data/types';
 import { HALL_ART } from '../data/buildingArt';
 import { HERO_ART } from '../data/heroArt';
 import { canPay, nextAction, type Action } from '../game/action';
-import { CAMP_SITES, buildPlan, findText, nextBuild, onMap, type BuildSite, campMineFound, outpostIndex, outpostRank } from '../game/build';
+import { CAMP_SITES, buildPlan, findText, onMap, type BuildSite, campMineFound, outpostIndex, outpostRank } from '../game/build';
 import { collectYield } from '../game/economy';
 import {
   BASH_MS,
@@ -37,6 +37,7 @@ import { inRing, inWalls, openYards, townOf } from '../game/town';
 import { pace, towerExtra, woodHeals } from '../game/perks';
 import { errandOf, heldBlock } from '../game/quests';
 import { QUILL_ART } from '../data/questArt';
+import { TEACH, nextForGoals, nowOf } from '../game/guide';
 import { edgeDist, makeFoe, monsterOf, namesOf, raidParty, type MonsterKind } from '../game/monsters';
 import { nextRaidDelay, raidsOut, spreadOut, trollMarks } from '../game/raids';
 import { helpersFor, hurtParts, opensGate, stepHelpers, type Helper } from '../game/helpers';
@@ -318,7 +319,6 @@ export function KeepField() {
     outposts,
     towerHp,
   };
-  const goal = nextBuild(buildSnap);
   const done = campaignComplete({ levelsSeen });
   const chapter = currentLevel({ levelsSeen });
   const plans = ALL_SITES.filter((site) => onMap(site, chapter.n))
@@ -359,6 +359,8 @@ export function KeepField() {
   const sceneSeenAt = useKidsStore((s) => s.sceneSeenAt);
   const playAs = useKidsStore((s) => s.playAs);
   const [walking, setWalking] = useState(false);
+  /** The hero has walked since the field opened. */
+  const [walked, setWalked] = useState(false);
   const [face, setFace] = useState(1);
   const [struckAt, setStruckAt] = useState(0);
   const [chopped, setChopped] = useState<Record<string, boolean>>(() =>
@@ -721,6 +723,9 @@ export function KeepField() {
         if (!walkingRef.current) {
           walkingRef.current = true;
           setWalking(true);
+          setWalked(true);
+          // Rolled down, the goals lie over the hero and the arrow.
+          if (!useKidsStore.getState().goalsRolledUp) useKidsStore.getState().rollGoals(true);
         }
       } else if (walkingRef.current && !busy) {
         walkingRef.current = false;
@@ -1244,7 +1249,7 @@ export function KeepField() {
       const tree = pineById(act.id, woods);
       if (tree) startChop(tree);
     } else if (act.kind === 'full') say(`${fullText(useKidsStore.getState()) ?? ''} Empty it at the Storage Hall.`.trim());
-    else say('Walk up to a pine, a friend or the Storage Hall, and this button lights up.');
+    else say('Nothing to do here. Walk to a tree or the gold arrow first.');
   };
 
   const handleTap = (locX: number, locY: number) => {
@@ -1413,6 +1418,7 @@ export function KeepField() {
   // Blink has to join before the gold can be looked for.
   const mineOpen = Boolean(chapter.winMine && recruited.includes('blink') && !farGoldFound({ revealedMines }));
   const goalsLeft = done ? [] : levelGoals(chapter, progress).filter((g) => !g.done && (g.id !== 'mine' || mineOpen));
+  const goal = nextForGoals(buildSnap, done ? [] : levelGoals(chapter, progress).filter((g) => !g.done), town, hero);
   const errand = errandOf({ resources, carryingWood, carryingCoins, recruited, heroXp, questsDone, levelsSeen, buildingLevels }, goalsLeft);
   const seekSpot = Boolean(chapter.winSpot && spot && spotStage < 2 && !errand?.first);
   const seekMine = mineOpen && !errand?.first;
@@ -1465,14 +1471,42 @@ export function KeepField() {
   else if (done) hint = 'The keep is yours.';
   else hint = 'Look at the goal above.';
 
+  const down = town.slots.find((slot) => towers[slot.i] > 0 && (towerHp[slot.i] ?? 1) <= 0);
+  const wallDown = ringLevel >= 1 && wallSides(town).some((side) => (wallHp[side] ?? 1) <= 0);
+  const minesOpen = woods.mines.filter((m) => canMine(m, chopped, revealedMines)).sort((a, b) => distPct(hero.x, hero.y, a.x, a.y) - distPct(hero.x, hero.y, b.x, b.y));
+  const guide = nowOf({
+    act,
+    teach: !walked && levelsSeen === 0 && !choppedTrees.length && towers.every((n) => !n),
+    raid: raiders.length ? { ...namesOf(inCamp.length ? inCamp : raiders), inCamp: inCamp.length > 0 } : null,
+    broken: down ? { what: 'tower', at: down } : wallDown ? { what: 'wall', at: wallPoint(town, hero) } : null,
+    under: under ? { plan: under, canPay: canPay(under), spent: spentPad.current === under.site } : null,
+    spot: seekSpot && spot ? { def: spot, stage: spotStage, cost: spotLines } : null,
+    hiddenGold: seekMine ? woods.mines[0] : null,
+    errand,
+    plan: goal,
+    town,
+    raidsLeft: goalsLeft.some((g) => g.id === 'raids'),
+    carrying: { wood: carryingWood, coins: carryingCoins },
+    unloading: carryTotal > 0 && onPad(hero, HALL_PAD),
+    room: carryRoom({ carryingWood, carryingCoins }),
+    wood: carryingWood + resources.wood,
+    farm: farmLv > 0,
+    pine: nearestTree(hero.x, hero.y, Infinity, chopped, woods),
+    mine: minesOpen[0],
+  });
+
   // Points the way when there is somewhere to go: down onto it, or from the edge when it is out of view.
-  const spotAt = !seekSpot || !spot ? null : spotStage === 0 ? spot : !spot.cost ? HOME : spotReady(spotLines) ? spot.pad! : null;
-  const pointAt =
-    spotAt ??
-    (seekMine ? woods.mines[0] : errand?.at && !full ? errand.at : !errand && goal?.status === 'ready' && !seekSpot ? padFor(goal.site, goal.level, town) : full ? HALL_PAD : null);
-  const arrived = pointAt ? distPct(hero.x, hero.y, pointAt.x, pointAt.y) < 3 : false;
+  const pointAt = guide.at;
+  // It stays until the hero is really there: on the square itself, or in reach of a pine or a mine, which is ringed then.
+  const arrived = !pointAt
+    ? false
+    : 'size' in pointAt
+      ? onPad(hero, pointAt)
+      : pointAt === spot?.pad
+        ? onSpotPad(hero, spot)
+        : distPct(hero.x, hero.y, pointAt.x, pointAt.y) < (act.kind === 'chop' || act.kind === 'mine' ? CHOP_REACH + 2 : 3);
   let pointer: { x: number; y: number; deg: number } | null = null;
-  if (pointAt && world.w > 0 && !selected && !arrived && !(under && under.site === goal?.site)) {
+  if (pointAt && world.w > 0 && !selected && !arrived) {
     const tx = ((pointAt.x / 100) * world.w + camXY.x) * scale;
     const ty = ((pointAt.y / 100) * world.h + camXY.y) * scale;
     const x = Math.max(30, Math.min(box.width - 30, tx));
@@ -1480,7 +1514,8 @@ export function KeepField() {
     const away = Math.hypot(tx - x, ty - y) > 24;
     pointer = away
       ? { x, y, deg: (Math.atan2(ty - y, tx - x) * 180) / Math.PI }
-      : { x: tx, y: ty - 70 + (now % 700 < 350 ? 0 : 6), deg: 90 };
+      // Close above a square, so it can't be taken for the building behind it.
+      : { x: tx, y: ty - ('size' in pointAt ? (pointAt.size / 200) * inView.w + 26 : 70) + (now % 700 < 350 ? 0 : 6), deg: 90 };
   }
   const usableW = 'at' in act ? (act.at === PLOTS.store ? hallSize : act.kind === 'meet' || act.kind === 'quest' ? 64 : drawnPx(7)) : 0;
   /** How far the archers shoot: clear for the tower you stand at or have open, faint for all of them while a raid is on. */
@@ -1999,6 +2034,7 @@ export function KeepField() {
       <GuideStrip
         plan={seekSpot || seekMine || errand ? null : goal}
         quest={seekSpot && spot ? { title: spot.goal.short, art: spot.id === 'kitten' ? KITTEN_ART : SPOT_ART[spot.id][spot.id === 'far-tower' ? 1 : 0], cost: spotLines } : errand && !seekMine ? { title: errand.title, art: errand.hero ? HERO_ART[errand.hero] : errand.first ? QUILL_ART : undefined, cost: errand.cost } : undefined}
+        say={guide.say}
         hint={hint}
         wall={nextWall(buildSnap)}
         onPlan={() => goal && setSelected(goal.site)}
@@ -2050,6 +2086,7 @@ export function KeepField() {
 
       <View style={styles.joyWrap}>
         <Joystick
+          teach={guide.say === TEACH}
           onVector={(x, y) => {
             stickRef.current = { x, y };
           }}

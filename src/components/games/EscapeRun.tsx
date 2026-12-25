@@ -38,6 +38,8 @@ const LUNGE = 0.08;
 const TREE_EVERY = 0.5;
 const WON_SECONDS = 1.5;
 const LOST_SECONDS = 1.2;
+/** How long the buttons are explained at the start. */
+const TIP_SECONDS = 5;
 
 type Props = { rules: RunRules; active: boolean; onWin: () => void; onLose: () => void };
 
@@ -149,6 +151,11 @@ export function EscapeRun({ rules, active, onWin, onLose }: Props) {
       </View>
       <View style={styles.field} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} {...swipe}>
         {box.h > 0 ? <Scene {...shown} w={box.w} h={box.h} /> : null}
+        {run.seconds < TIP_SECONDS && run.status === 'running' ? (
+          <View style={styles.tip}>
+            <Text style={styles.tipText}>Steer with ◀ and ▶. Jump over low things!</Text>
+          </View>
+        ) : null}
       </View>
       <View style={styles.buttons}>
         <Button label="Go left" glyph="◀" onPress={left} />
@@ -450,6 +457,8 @@ function Bump({ since, x, y, lane, h }: { since: number; x: number; y: number; l
 }
 
 const styles = StyleSheet.create({
+  tip: { position: 'absolute', left: 12, right: 12, top: 10, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.cream, borderWidth: 3, borderColor: colors.gold, pointerEvents: 'none' },
+  tipText: { fontFamily: fonts.displaySemi, fontSize: 16, lineHeight: 21, textAlign: 'center', color: colors.ink },
   wrap: { flex: 1, backgroundColor: '#4B6F8C' },
   hud: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 14, height: 42 },
   logs: { flexDirection: 'row', gap: 4 },
