@@ -66,7 +66,7 @@ export interface KidsState {
   levelsSeen: number;
   /** The story card that opens the game has been read. */
   introSeen: boolean;
-  /** The goals and what to build next are rolled up into one line on Home. */
+  /** The goals and what to build next are rolled up into the strip on Home. What to do now always shows. */
   goalsRolledUp: boolean;
   /** Whole raids shooed on this map. */
   raidsShooed: number;
@@ -234,7 +234,7 @@ const initial = (): Omit<
   wallHp: fullWallHp(0),
   levelsSeen: 0,
   introSeen: false,
-  goalsRolledUp: false,
+  goalsRolledUp: true,
   heroXp: { pip: 0 },
   avatar: 'pip',
   levelUps: [],
@@ -874,8 +874,7 @@ export const useKidsStore = create<KidsState>()(
           resources,
           buildingLevels,
           levelsSeen,
-          // A new game starts with the goals open. Players who know the game get the map instead.
-          goalsRolledUp: p.goalsRolledUp ?? Boolean(p.started),
+          goalsRolledUp: p.goalsRolledUp ?? true,
           introSeen: !old && (p.introSeen ?? false),
           revealedCells: p.revealedCells ?? current.revealedCells,
           towerCharge: p.towerCharge?.length === 4 ? p.towerCharge : current.towerCharge,

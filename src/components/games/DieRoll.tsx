@@ -9,10 +9,10 @@ import { RollingDie } from './Dice';
 const ROLL_MS = 1100;
 const TITLE: Record<Luck, string> = { twist: 'A twist!', help: 'A good roll!', great: 'A great roll!' };
 
-type Props = { roll: number; says: string; luck: Luck; onStart: () => void };
+type Props = { roll: number; says: string; luck: Luck; /** On the button. */ next: string; onStart: () => void };
 
 /** Old Quill's die tumbles, stops on the roll, and says what that does. */
-export function DieRoll({ roll, says, luck, onStart }: Props) {
+export function DieRoll({ roll, says, luck, next, onStart }: Props) {
   const [done, setDone] = useState(false);
 
   return (
@@ -22,7 +22,7 @@ export function DieRoll({ roll, says, luck, onStart }: Props) {
       </View>
       <Text style={styles.title}>{done ? TITLE[luck] : 'The die rolls...'}</Text>
       <Text style={styles.says}>{done ? says : ' '}</Text>
-      <BigButton label="Start" tone="green" disabled={!done} onPress={onStart} />
+      <BigButton label={next} tone="green" disabled={!done} onPress={onStart} />
     </View>
   );
 }

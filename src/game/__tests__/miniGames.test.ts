@@ -44,7 +44,7 @@ it('does not count a path that misses a load', () => {
   expect(roadDone(road)).toBe(false);
 });
 
-describe.each(of('run').map((g) => [g.how, g.rules] as const))('the escape: %s', (_, rules) => {
+describe.each(of('run').map((g) => [g.aim, g.rules] as const))('the escape: %s', (_, rules) => {
   const play = (seed: number, think: (run: Run) => Run) => {
     let run = startRun(makeCourse(rules, seeded(seed)));
     while (run.status === 'running') run = stepRun(think(run), 1 / 60);

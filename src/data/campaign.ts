@@ -24,6 +24,8 @@ export interface SpotDef extends Point {
   goal: { text: string; short: string };
   /** What to do at stage 0 and at stage 1. */
   hints: [string, string];
+  /** The same in a few words, for the line that is always on the screen. */
+  now: [string, string];
   /** Shown when stage 1 and stage 2 are reached. */
   news: [string, string];
   /** Pays this quest's reward when it is done. */
@@ -149,6 +151,7 @@ export const LEVELS: LevelDef[] = [
           'Trolls are in the vegetable patch! Follow the gold arrow and shoo them.',
           'The trolls are gone. Stand on the square to build a fence.',
         ],
+        now: ['Trolls are in the patch! Go and shoo!', 'Go to the square to build a fence.'],
         news: ['The garden trolls ran home, straw and all! Now build a fence.', 'The vegetable patch is safe!'],
         quest: 'garden',
       },
@@ -215,6 +218,7 @@ export const LEVELS: LevelDef[] = [
           'Follow the gold arrow into the deep woods to find Whiskers.',
           'You have Whiskers! Carry the kitten back to camp.',
         ],
+        now: ['Follow the arrow to find Whiskers.', 'Carry Whiskers back to camp.'],
         news: ['You found Whiskers, asleep on a warm dragon scale! Carry the kitten home.', 'Whiskers is home!'],
         quest: 'kitten',
       },
@@ -269,6 +273,7 @@ export const LEVELS: LevelDef[] = [
           'Follow the gold arrow and chop the pines with a gold ring.',
           'Stand on the square to build the watch tower.',
         ],
+        now: ['Chop the trees with a gold ring.', 'Go to the square to build the tower.'],
         news: ['The deeper woods are clear. Now build the watch tower!', 'The watch tower stands! You can see the mountain.'],
       },
     },
@@ -324,6 +329,7 @@ export const LEVELS: LevelDef[] = [
           'Follow the gold arrow to the sleeping ogre.',
           'Stand on the square to cook breakfast for Bumble.',
         ],
+        now: ['Follow the arrow to the sleeping ogre.', 'Go to the square to cook breakfast.'],
         news: ['', 'Bumble is awake, full and friendly!'],
         quest: 'woods',
       },

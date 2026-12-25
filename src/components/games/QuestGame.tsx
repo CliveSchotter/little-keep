@@ -17,6 +17,7 @@ import { QuillFace } from '../Quill';
 import { BossFight } from './BossFight';
 import { DieRoll } from './DieRoll';
 import { EscapeRun } from './EscapeRun';
+import { HowTo } from './HowTo';
 import { JewelMatch } from './JewelMatch';
 import { RoadPuzzle } from './RoadPuzzle';
 import { RockSlide } from './RockSlide';
@@ -65,7 +66,7 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
   const [forFun] = useState(() => trying || useKidsStore.getState().questsDone.includes(quest.id));
   const sound = useKidsStore((s) => s.sound);
   const toggleSound = useKidsStore((s) => s.toggleSound);
-  const [phase, setPhase] = useState<'story' | 'roll' | 'play' | 'won' | 'lost'>('story');
+  const [phase, setPhase] = useState<'story' | 'roll' | 'how' | 'play' | 'help' | 'won' | 'lost'>('story');
   const [losses, setLosses] = useState(0);
   const [round, setRound] = useState(0);
   const [roll, setRoll] = useState(rollDie);
@@ -79,6 +80,8 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
     toggleSound();
   };
 
+  /** After the die, the first time round. Where there is no die, the story card tells it. */
+  const afterRoll = () => (round ? play() : (stopClip(), setPhase('how')));
   const play = () => {
     stopClip();
     setRound((n) => n + 1);
@@ -110,7 +113,7 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
   return (
     <View style={[styles.cover, { paddingTop: insets.top, paddingBottom: insets.bottom }]} accessibilityViewIsModal>
       <View style={styles.bar}>
-        <Text style={styles.name} numberOfLines={1}>{`${quest.emoji} ${quest.name}`}</Text>
+        <Text style={styles.name} numberOfLines={2}>{`${quest.emoji} ${quest.name}`}</Text>
         {game.die ? (
           <Pressable
             onPress={switchSound}
@@ -122,12 +125,17 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
             <Text style={styles.leaveText}>{sound ? '🔊' : '🔇'}</Text>
           </Pressable>
         ) : null}
+        {phase === 'play' ? (
+          <Pressable onPress={() => setPhase('help')} style={styles.leave} accessibilityRole="button" accessibilityLabel="How to play">
+            <Text style={styles.leaveText}>?</Text>
+          </Pressable>
+        ) : null}
         <Pressable onPress={leave} style={styles.leave} accessibilityRole="button" accessibilityLabel="Leave the quest">
           <Text style={styles.leaveText}>Leave</Text>
         </Pressable>
       </View>
       <View style={styles.stage}>
-        {phase === 'story' || phase === 'roll' ? null : game.kind === 'road' ? (
+        {phase === 'story' || phase === 'roll' || phase === 'how' ? null : game.kind === 'road' ? (
           <RoadPuzzle key={round} game={game} onWin={win} />
         ) : game.kind === 'jewels' ? (
           <JewelMatch key={round} rules={game.rules} luck={luck} losses={losses} onWin={win} onLose={lose} />
@@ -152,13 +160,19 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
                     <Text style={styles.title}>{quest.name}</Text>
                     {game.die ? <Text style={styles.says}>Old Quill opens the big book and says:</Text> : null}
                     <Text style={styles.text}>{game.story}</Text>
-                    <Text style={styles.text}>{game.how}</Text>
+                    {game.die ? null : <HowTo game={game} />}
                     <Text style={styles.note}>
                       {trying ? 'You are trying this one out. It is just for fun and changes nothing in your game.' : forFun ? 'You finished this one, so it is just for fun and costs nothing.' : [`Win: ${reward}`, quest.prize, cost && `You give ${cost}, and only if you win.`].filter(Boolean).join('\n')}
                     </Text>
                   </>
                 ) : phase === 'roll' && game.die ? (
-                  <DieRoll roll={roll} says={game.die[luck]} luck={luck} onStart={play} />
+                  <DieRoll roll={roll} says={game.die[luck]} luck={luck} next={round ? 'Start' : 'Next'} onStart={afterRoll} />
+                ) : phase === 'how' || phase === 'help' ? (
+                  <>
+                    <Text style={styles.title}>How to play</Text>
+                    <HowTo game={game} />
+                    <BigButton label={phase === 'how' ? 'Start' : 'Back to the game'} tone="green" onPress={phase === 'how' ? play : () => setPhase('play')} />
+                  </>
                 ) : phase === 'won' ? (
                   <>
                     <Text style={styles.title}>You did it!</Text>
@@ -193,7 +207,7 @@ const styles = StyleSheet.create({
   // Above the tabs, below the story cards.
   cover: { ...StyleSheet.absoluteFill, zIndex: 50, backgroundColor: '#5C9E54' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 6, backgroundColor: colors.cream },
-  name: { flex: 1, fontFamily: fonts.display, fontSize: 20, color: colors.ink },
+  name: { flex: 1, fontFamily: fonts.display, fontSize: 18, lineHeight: 21, color: colors.ink },
   leave: {
     minHeight: 44,
     paddingHorizontal: 16,

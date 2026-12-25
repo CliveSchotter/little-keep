@@ -10,16 +10,16 @@ import { CostIcon } from './CostRow';
 import { GoalLine } from './GoalLine';
 
 /** The height of the strip while it is rolled up, with its gap above. */
-export const STRIP_PX = 44;
+export const STRIP_PX = 66;
 
 type Quest = { title: string; art?: ImageSourcePropType; cost: CostLine[] };
-type Props = { plan: BuildPlan | null; quest?: Quest; wall: WallStep | null; hint: string; onPlan: () => void };
+type Props = { plan: BuildPlan | null; quest?: Quest; wall: WallStep | null; /** What to do now, in a few words. */ say: string; hint: string; onPlan: () => void };
 
 /**
- * The strip along the top of the map. Rolled up it is one line: how many level goals are done and what to build next.
- * A tap rolls it down over the map, with every goal and what to do now.
+ * The strip along the top of the map. It always says what to do now. Below that, rolled up, it shows how many level goals are done
+ * and what is being saved for. A tap rolls it down over the map, with every goal and more about what to do.
  */
-export function GuideStrip({ plan, quest, wall, hint, onPlan }: Props) {
+export function GuideStrip({ plan, quest, wall, say, hint, onPlan }: Props) {
   const up = useKidsStore((s) => s.goalsRolledUp);
   const roll = useKidsStore((s) => s.rollGoals);
   const snap = useProgress();
@@ -47,16 +47,19 @@ export function GuideStrip({ plan, quest, wall, hint, onPlan }: Props) {
         accessibilityState={{ expanded: !up }}
         onPress={() => roll(!up)}
       >
-        {goals.length ? <Text style={styles.goals}>{up ? `Goals ${done}/${goals.length}` : `To finish level ${level.n}`}</Text> : null}
-        <View style={styles.next}>
-          {up ? (
-            <>
-              <Text style={styles.nextText} numberOfLines={1}>
-                {forWall ? `Tower for ${wall.name}` : plan ? plan.short : (title ?? hint)}
-              </Text>
-              {costs}
-            </>
-          ) : null}
+        <View style={styles.lines}>
+          <Text style={styles.say} numberOfLines={1} accessibilityLiveRegion="polite">{say}</Text>
+          <View style={styles.next}>
+            {goals.length ? <Text style={styles.goals}>{up ? `Goals ${done}/${goals.length}` : `To finish level ${level.n}`}</Text> : null}
+            {up ? (
+              <>
+                <Text style={styles.nextText} numberOfLines={1}>
+                  {forWall ? `Tower for ${wall.name}` : plan ? plan.short : (title ?? hint)}
+                </Text>
+                {costs}
+              </>
+            ) : null}
+          </View>
         </View>
         <View style={[styles.arrow, up ? styles.arrowDown : styles.arrowUp]} />
       </Pressable>
@@ -86,7 +89,7 @@ export function GuideStrip({ plan, quest, wall, hint, onPlan }: Props) {
               <Text style={styles.hint}>{hint}</Text>
             </View>
           </Pressable>
-          {wall ? (
+          {wall && goals.some((g) => !g.done && (g.id === 'wall' || g.id === 'towers')) ? (
             <View style={[styles.wall, styles.line]}>
               <Text style={styles.wallName}>{`Next wall: ${wall.name}`}</Text>
               <Text style={styles.hint}>{wall.text}</Text>
@@ -112,10 +115,12 @@ const styles = StyleSheet.create({
     zIndex: 14,
   },
   ready: { borderColor: colors.gold },
-  strip: { height: 32, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  goals: { fontFamily: fonts.displaySemi, fontSize: 14, color: colors.goldInk },
-  next: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
-  nextText: { flexShrink: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  strip: { height: 54, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  goals: { fontFamily: fonts.displaySemi, fontSize: 13, color: colors.goldInk },
+  lines: { flex: 1, gap: 1 },
+  say: { fontFamily: fonts.display, fontSize: 17, lineHeight: 23, color: colors.ink },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nextText: { flex: 1, textAlign: 'right', fontFamily: fonts.bodyBold, fontSize: 13, color: colors.inkSoft },
   // A corner of a square, turned to point up or down.
   arrow: { width: 10, height: 10, borderColor: colors.goldDeep, borderRightWidth: 3, borderBottomWidth: 3, marginHorizontal: 4 },
   arrowUp: { marginTop: 5, transform: [{ rotate: '-135deg' }] },

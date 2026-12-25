@@ -379,7 +379,9 @@ Home becomes the field. Do not invent a second economy.
 
 ## Home screen space
 
-The map gets the room. The header is one row, and the level goals and what to build next share one strip that rolls up (`GuideStrip`, saved as `goalsRolledUp`). Only recruited heroes have a portrait on the map, and the Camp button shows only away from the camp. Labels, squares and controls should not overlap on a phone 390 px wide or more.
+**The player can always tell what to do.** Daniel asked for this on 2026-12-25. The strip on Home always shows one short line that says what to do now, and the gold arrow points to it (`nowOf` in `src/game/guide.ts`). In order: raiders, how to walk (a hand drags the joystick until the first step), a fallen tower or wall, the side quest, the map's place, the last quest or friend, then the next building. When something is missing, it leads to where that comes from: a tree, the gold mine, the farm, or the Store when the pack is full. Lines are at most 40 characters. What a map's goals ask for is suggested before anything else (`nextForGoals`). In a game, a "How to play" card with an aim and three or four pictures comes just before the start (`aim` and `steps` in `src/data/miniGames.ts`), and the ? button opens it again and pauses the games that run against time.
+
+The map gets the room. The header is one row, and what to do now, the level goals and what to build next share one strip. It starts rolled up, and rolls up again when the hero walks (`GuideStrip`, saved as `goalsRolledUp`). Only recruited heroes have a portrait on the map, and the Camp button shows only away from the camp. Labels, squares and controls should not overlap on a phone 390 px wide or more.
 
 ## Raids and monsters
 
