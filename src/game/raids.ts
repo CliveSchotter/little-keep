@@ -16,9 +16,9 @@ export function nextRaidDelay(sent: number, cap: number, living: number): number
   return living > 0 ? null : PATROL_MS;
 }
 
-/** The raids that still have a troll about, by name. Trolls guarding a place are not a raid. */
+/** The raids that still have a troll about, by name. Trolls guarding a place are not a raid, nor is one that a falling pine woke. */
 export function raidsOut(foes: Foe[]): Set<string> {
-  return new Set(foes.filter((f) => f.hp > 0 && !f.still).map((f) => f.id.replace(/-[^-]+$/, '')));
+  return new Set(foes.filter((f) => f.hp > 0 && !f.still && !f.wild).map((f) => f.id.replace(/-[^-]+$/, '')));
 }
 
 const ELBOW_ROOM = 3;

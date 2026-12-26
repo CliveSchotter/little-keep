@@ -30,6 +30,7 @@ import {
   maxWallEdgeHp,
   type Foe,
 } from '../game/combat';
+import { CHOP_RULES, CREATURE_WAITS_MS, jumpsOutAt, chopRoll, creatureOf, findOf, pineRolls, pineSurprises, treasureCoins } from '../game/chopLuck';
 import { forestOf, goalTree, nearestTree, pineById, treeOnWalk, type ForestPine } from '../game/forest';
 import { wallRank } from '../game/keep';
 import { ALL_SITES, HALL_PAD, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../game/pads';
@@ -97,6 +98,7 @@ import { FieldSheet, type FieldTarget } from './FieldSheet';
 import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTapped } from './Forest';
 import { Ground } from './Ground';
 import { GuideStrip, STRIP_PX } from './GuideStrip';
+import { CHOP_ROLL_MS, CHOP_SHOW_MS, ChopDie, type ChopRoll } from './ChopDie';
 import { CampHelper } from './CampHelper';
 import { Gate } from './Gate';
 import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
@@ -369,6 +371,7 @@ export function KeepField() {
   const [chopId, setChopId] = useState<string | null>(null);
   const [helpers, setHelpers] = useState<Helper[]>([]);
   const [felled, setFelled] = useState<{ id: string; away: 1 | -1 } | null>(null);
+  const [chopRolls, setChopRolls] = useState<ChopRoll[]>([]);
   const [mineId, setMineId] = useState<string | null>(null);
   const [mineCool, setMineCool] = useState<Record<string, number>>({});
   const [foes, setFoes] = useState<Foe[]>([]);
@@ -447,6 +450,9 @@ export function KeepField() {
   const playedRef = useRef<HeroId | null>(null);
   const chopUntil = useRef(0);
   const chopTarget = useRef<string | null>(null);
+  /** The dice over the stumps, thrown and lying still. */
+  const chopRollsRef = useRef<ChopRoll[]>([]);
+  const rulesSaid = useRef(false);
   const mineUntil = useRef(0);
   const mineTarget = useRef<string | null>(null);
   const mineCoolRef = useRef<Record<string, number>>({});
@@ -740,12 +746,32 @@ export function KeepField() {
         if (tree && !choppedRef.current[id]) {
           choppedRef.current = { ...choppedRef.current, [id]: true };
           setChopped((s) => ({ ...s, [id]: true }));
+          const firstRoll = bagNow.levelsSeen === 0 && !bagNow.choppedTrees.some((t) => pineById(t, woods)?.main);
           chopTreeRef.current(id);
+          if (pineRolls(tree, woods) && pineSurprises(firstRoll)) {
+            chopRollsRef.current = [...chopRollsRef.current, { id, x: tree.x, y: tree.y, roll: chopRoll(firstRoll), lands: nowTick + CHOP_ROLL_MS, paid: false }];
+            setChopRolls(chopRollsRef.current);
+            if (!rulesSaid.current) {
+              rulesSaid.current = true;
+              useKidsStore.getState().say(CHOP_RULES);
+            }
+          }
           if (tree.main) useKidsStore.getState().earnXp(XP.bigPine, who);
           setFelled({ id, away: tree.x >= posRef.current.x ? 1 : -1 });
           minesOpenRef.current = useKidsStore.getState().revealedMines;
           dropsRef.current = dropsRef.current.concat(burstDrops(tree.x, tree.y, tree.wood, 'wood', `${id}-w`));
         }
+      }
+
+      if (chopRollsRef.current.some((c) => (c.paid ? nowTick >= c.lands + CHOP_SHOW_MS : nowTick >= c.lands))) {
+        for (const c of chopRollsRef.current) {
+          if (c.paid || nowTick < c.lands) continue;
+          const coins = treasureCoins(c.roll);
+          if (coins) dropsRef.current = dropsRef.current.concat(burstDrops(c.x, c.y, coins, 'coin', `${c.id}-t`));
+          if (findOf(c.roll) === 'creature') foesRef.current = [...foesRef.current, { ...makeFoe(creatureOf(chapter.n), chapter.n, `wild-${c.id}`, jumpsOutAt(c, posRef.current)), wild: true, setsOff: nowTick + CREATURE_WAITS_MS }];
+        }
+        chopRollsRef.current = chopRollsRef.current.filter((c) => nowTick < c.lands + CHOP_SHOW_MS).map((c) => (nowTick >= c.lands ? { ...c, paid: true } : c));
+        setChopRolls(chopRollsRef.current);
       }
 
       if (mineTarget.current && nowTick >= mineUntil.current) {
@@ -826,7 +852,7 @@ export function KeepField() {
       const bashers: { id: string; side: number }[] = [];
       const pricked: Foe[] = [];
       foesRef.current = foesRef.current.map((f) => {
-        if (f.hp <= 0 || f.still || nowTick < (f.dazedUntil ?? 0)) return f;
+        if (f.hp <= 0 || f.still || nowTick < (f.dazedUntil ?? 0) || nowTick < (f.setsOff ?? 0)) return f;
         const dCamp = distPct(f.x, f.y, CAMP.x, CAMP.y);
         const { pace: quick, bulk, bash } = monsterOf(f);
         const step = HORDE_SPEED * quick * dt;
@@ -1967,6 +1993,10 @@ export function KeepField() {
           {felled && felledPine ? (
             <FallingPine key={felled.id} pine={felledPine} season={map.season} worldW={inView.w} away={felled.away} />
           ) : null}
+
+          {chopRolls.map((c) => (
+            <ChopDie key={`die-${c.id}`} roll={c} map={chapter.n} />
+          ))}
 
           {towerShot ? <TowerArrow key={towerShot.at} shot={towerShot} world={world} /> : null}
           {shot ? (

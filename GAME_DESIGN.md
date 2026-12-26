@@ -35,7 +35,7 @@ You are the young ruler of **Dragonhold**. Grow the castle, gather food and wood
 A **3×3** overworld (9 tiles). Center tile is **camp**. The eight around it are tall **pine forest**. Feel is Command & Conquer / Dune for mixed-age: start tiny, harvest, expand, hold the line.
 
 1. **Camp** — a small hut and a big Storage Hall, and four **squares** at the corners.  
-2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Wood stays **on you**. Two **gold mines** lie hidden under pines that sparkle: one just south of the camp and one far out. See "The gold mine by the camp".  
+2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Some big pines also roll the die, see "The roll in the woods". Wood stays **on you**. Two **gold mines** lie hidden under pines that sparkle: one just south of the camp and one far out. See "The gold mine by the camp".  
 3. **Horde** — shoo trolls and they **turn into coins on the grass**. Walk over them. Wood and coins go into the **backpack** on your hero's back (`Backpack.tsx`): logs stand in it, coins heap up in its mouth, and both grow with the load, up to 20 each (`CARRY_MAX`). A pack full of wood doesn't stop you picking up coins, or the other way round. Two full piles slow the hero as much as one full back used to.  
 4. **Store and build** — the **Storage Hall** in the middle of the camp holds your wood and coins. Stand on the square in front of it and your back empties. Every plot and every building that can grow has its own **square showing what it still needs**. Stand on it and it fills, from your back first and then from the hall. Leave early and what went in stays in. When it is full the building goes up. One stop pays for one level: step off and on again for the next. Walking across a square takes nothing.  
 5. **Keep rank** — find and plant **all four towers**, then the wood wall comes up, then the hut can grow. After the hut grows, the towers can be upgraded again. After hut 2 the workshop pad opens; after hut 3 a mill pad opens **inside the west wall**. Camp buildings sit inside the ring so hordes must break a wall first.  
@@ -109,6 +109,15 @@ Asked for by Daniel on 2026-12-23: one mini game per level, some of them jewel g
 - **Free the Dragon Stone** (map 4, `src/game/rockSlide.ts`): slide rocks along their long side. Piles take 8 to 12 slides, or 13 to 17 after a low roll. It can't be lost, and there is a hint every 8 seconds.
 - Older saves: a map that is already won stays won, its side quest is offered as an extra, and a save with Mira in the party counts her as freed.
 - Pictures: Old Quill in `scripts/build-quill.py`; `die`, the jewels and the rest in `scripts/build-art.py`, kept in `assets/game/quests`.
+
+### The roll in the woods
+
+Daniel asked on 2026-12-26 for a dice roll when chopping trees: "treasure or creature to fight or nothing". Minutes later: "Maybe not each random randomised", so only some trees roll. The numbers are first choices (`src/game/chopLuck.ts`).
+
+- About one in three of the **big** pines the player fells, picked by chance, rolls Old Quill's twenty-sided die over its stump. The game never stops for it. Small pines don't roll, nor do pines on gold or on the map's place, nor what helpers chop.
+- **1 to 5**: a creature jumps out, a troll on map 1 and a goblin after that. It stands by the hero for two seconds, then goes for the camp unless it is shooed, and drops its usual coins. It is no raid (`wild`), so it never counts for a goal.
+- **6 to 12**: just leaves. **13 to 19**: 5 coins. **20**: 15 coins. The wood falls whatever the roll.
+- The first big pine of a new game always rolls, and always finds treasure. The rules are said at the first roll after the field opens.
 
 ### The boss fight, the dice and the spells
 
