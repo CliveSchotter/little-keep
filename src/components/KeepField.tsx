@@ -95,6 +95,7 @@ import { SPOT_RISE, canPaySpot, onSpotPad, spotBase, spotCost, spotOf, spotReady
 import { Backpack } from './Backpack';
 import { FieldSheet, type FieldTarget } from './FieldSheet';
 import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTapped } from './Forest';
+import { FlyingPiece, type Fly } from './FlyingPiece';
 import { Ground } from './Ground';
 import { GuideStrip, STRIP_PX } from './GuideStrip';
 import { CampHelper } from './CampHelper';
@@ -172,7 +173,6 @@ const GATE = { x: 50, y: 63.5 };
 const HIT_MS: Record<HeroId, number> = { pip: 400, mira: 520, blink: 460, nana: 600 };
 
 type Drop = { id: string; x: number; y: number; kind: 'coin' | 'wood'; n: number };
-type Fly = { id: string; kind: 'coin' | 'wood'; x0: number; y0: number; x1: number; y1: number; t0: number };
 
 function canMine(mine: MineDef, chopped: Record<string, boolean>, revealed: string[]) {
   return revealed.includes(mine.id) || mineIsOpen(mine, chopped);
@@ -1114,8 +1114,8 @@ export function KeepField() {
         if (!piece.wood && !piece.coins) storing.current = false;
         launch(
           [
-            ...(piece.wood ? [{ kind: 'wood' as const, from: { x: p.x - 1.2, y: p.y - 1.4 } }] : []),
-            ...(piece.coins ? [{ kind: 'coin' as const, from: { x: p.x + 1.2, y: p.y - 1.4 } }] : []),
+            ...(piece.wood ? [{ kind: 'wood' as const, from: { x: p.x, y: p.y - 0.6 } }] : []),
+            ...(piece.coins ? [{ kind: 'coin' as const, from: { x: p.x, y: p.y - 2 } }] : []),
           ],
           PLOTS.store
         );
@@ -1990,27 +1990,9 @@ export function KeepField() {
               <Arrow />
             </View>
           ) : null}
-          {flies.map((f) => {
-            const u = Math.min(1, (now - f.t0) / FLY_MS);
-            const ease = 1 - (1 - u) * (1 - u);
-            const x = f.x0 + (f.x1 - f.x0) * ease;
-            const y = f.y0 + (f.y1 - f.y0) * ease - Math.sin(u * Math.PI) * 4;
-            return (
-              <View
-                key={f.id}
-                style={{
-                  position: 'absolute',
-                  left: `${x}%`,
-                  top: `${y}%`,
-                  marginLeft: f.kind === 'wood' ? -10 : -8,
-                  marginTop: f.kind === 'wood' ? -4 : -8,
-                  zIndex: 8,
-                }}
-              >
-                {f.kind === 'wood' ? <View style={styles.log} /> : <View style={styles.coinBit} />}
-              </View>
-            );
-          })}
+          {flies.map((f) => (
+            <FlyingPiece key={f.id} fly={f} world={world} />
+          ))}
           {loot ? (
             <Text style={[styles.float, { left: `${loot.x}%`, top: `${loot.y}%` }]}>{`+${loot.n} 🪙`}</Text>
           ) : null}
@@ -2242,24 +2224,6 @@ const styles = StyleSheet.create({
   },
   heroWrap: { position: 'absolute', left: 0, top: 0, width: HERO_SIZE, height: HERO_SIZE, overflow: 'visible' },
   heroArt: { width: HERO_SIZE, height: HERO_SIZE, zIndex: 2 },
-  log: {
-    position: 'absolute',
-    width: 20,
-    height: 8,
-    borderRadius: 3,
-    backgroundColor: '#8B5A2B',
-    borderWidth: 1.5,
-    borderColor: '#4A2E16',
-  },
-  coinBit: {
-    position: 'absolute',
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#F2C14E',
-    borderWidth: 1.5,
-    borderColor: '#C4922A',
-  },
   groundCoin: {
     width: 18,
     height: 18,

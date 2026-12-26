@@ -255,6 +255,18 @@ export const PAY_MS = 90;
 /** How long the hero must stand still before a square starts taking anything. */
 export const STAND_MS = 260;
 export const FLY_MS = 420;
+/** How high a thrown piece rises on its way, in % of the world. */
+const FLY_ARC = 4;
+/** The parts of the way that a thrown piece's path is drawn through. */
+export const FLY_STEPS = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
+
+/** Where a thrown piece is at each of `FLY_STEPS`: it leaves `from`, rises and comes down at `to`. */
+export function flyPath(from: { x: number; y: number }, to: { x: number; y: number }) {
+  return FLY_STEPS.map((t) => ({
+    x: from.x + (to.x - from.x) * t,
+    y: from.y + (to.y - from.y) * t - 4 * FLY_ARC * t * (1 - t),
+  }));
+}
 
 export function distPct(ax: number, ay: number, bx: number, by: number) {
   return Math.hypot(ax - bx, ay - by);
