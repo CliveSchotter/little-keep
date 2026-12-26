@@ -105,7 +105,7 @@ function gainText(state: BuildSnap, site: BuildSite, level: number): string {
   if (towerIndex(site) >= 0) {
     return level === 0
       ? 'Its archer shoos anyone who steps inside the ring around it.'
-      : `${level + 1 === 3 ? 'An' : 'A'} ${FORT_NAMES[level + 1]} tower is tougher, hits harder and shoots a bit farther.`;
+      : `${level + 1 === 3 ? 'An' : 'A'} ${FORT_NAMES[level + 1]} tower is tougher and hits harder. Its archer shoots farther, so the ring grows.`;
   }
   if (site === 'castle') {
     const opens = BUILDINGS.find((b) => b.unlockCastle === level + 1);

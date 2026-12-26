@@ -9,7 +9,7 @@ import { levelGoals, type ProgressSnap } from '../progress';
 import { errandOf, type QuestSnap } from '../quests';
 import { inRing, ringArea, townOf } from '../town';
 import { towerTarget } from '../towers';
-import { COURT_PADS, FLAG, PLOTS } from '../world';
+import { COURT_PADS, FLAG, OUTPOST_SLOTS, PLOTS } from '../world';
 
 const snap = (over: Partial<BuildSnap> = {}): BuildSnap => ({
   buildingLevels: { ...NOTHING_BUILT, castle: 1 },
@@ -76,7 +76,8 @@ describe('the growing town', () => {
     const { ring, slots } = townOf(4);
     const troll = (x: number, y: number) => ({ id: 'a', x, y, hp: 3, max: 3, coins: 8, nextBash: 0 });
     const best = towerExtra({ ...NOTHING_BUILT, archery: 3 });
-    expect(slots.some((s) => towerTarget(s, 4, 46, [troll((ring.l + ring.r) / 2, ring.t)], best))).toBe(false);
+    const middles = [troll((ring.l + ring.r) / 2, ring.t), troll((ring.l + ring.r) / 2, ring.b), troll(ring.l, (ring.t + ring.b) / 2), troll(ring.r, (ring.t + ring.b) / 2)];
+    for (const foe of middles) expect([...slots, ...OUTPOST_SLOTS].some((s) => towerTarget(s, 4, 46, [foe], best))).toBe(false);
     expect(towerTarget(slots[0], 1, 46, [troll(ring.l + 5, ring.t - 5)])).not.toBeNull();
   });
 

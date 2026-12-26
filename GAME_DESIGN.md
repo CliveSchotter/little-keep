@@ -396,7 +396,7 @@ The map gets the room. The header is one row, and what to do now, the level goal
 
 Daniel asked on 2026-12-23 for archers with a certain range, tougher trolls, and bigger and different monsters. Which monsters, numbers and maps are first choices, all in `src/game/monsters.ts` and `src/game/towers.ts`.
 
-- **Archers** reach 8% of the world plus 0.75 per tower level, plus 0.75 per archery range level (`towerRange`). That covers a corner, not the walls between, so heroes have to defend the middle. A blue ring shows the range: clearly beside a tower or with its sheet open, faintly for every tower during a raid. Better towers also hit harder (`arrowHit`).
+- **Archers** reach 8.75% of the world from a level 1 tower and 2% more with every tower level (10.75, 12.75, 14.75), plus 0.75 per archery range level (`towerRange`). Daniel asked on 2026-12-26 for the range to grow as archers upgrade; the numbers are a first choice. Even at its best, from map 4 on, that leaves the middle of each wall uncovered, so heroes still have to defend it. A blue ring shows the range: clearly beside a tower or with its sheet open, faintly for every tower during a raid. Better towers also hit harder (`arrowHit`).
 - **Trolls** have 3 health on map 1 and 10 on map 10 (`trollHp`). At the usual hero level that is 3 hits early on and 5 later. Thump has 40.
 
 | monster | from map | health | pace | bash | what it does |

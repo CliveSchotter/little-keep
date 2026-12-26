@@ -6,16 +6,17 @@ export type TowerSlot = { i: number; x: number; y: number };
 /** An arrow on its way: which tower sent it and from where, where it is going, and when it gets there. */
 export type TowerShot = { tower: number; from: { x: number; y: number }; level: number; foe: string; x: number; y: number; at: number; lands: number };
 
-/** How far any archer shoots, in % of the world, before what the tower and the town add. */
-export const TOWER_RANGE = 8;
-const RANGE_PER_LEVEL = 0.75;
+/** How far the archer of a level 1 tower shoots, in % of the world, before what the town adds. */
+export const TOWER_RANGE = 8.75;
+/** What every tower level after that adds: enough to see the ring grow, and still short of the middle of a grown camp's walls. */
+const RANGE_PER_LEVEL = 2;
 /** The towers share one beat, and each time one of them shoots. */
 export const TOWER_SHOT_MS = 480;
 export const ARROW_MS = 230;
 
 /** How far a tower's archer shoots, from the tower's slot. It covers a corner, not the walls between. */
 export function towerRange(level: number, extra = 0): number {
-  return TOWER_RANGE + RANGE_PER_LEVEL * level + extra;
+  return TOWER_RANGE + RANGE_PER_LEVEL * (Math.max(1, level) - 1) + extra;
 }
 
 /** What an arrow takes off a troll. Trolls get tougher from map to map, so better towers hit harder. */
