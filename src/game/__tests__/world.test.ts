@@ -5,6 +5,7 @@ import {
   buildingPhase,
   cellKey,
   distPct,
+  flyPath,
   localToWorld,
   mineIsOpen,
   spawnEdge,
@@ -52,5 +53,16 @@ describe('world grid', () => {
 
   it('measures percent-space distance with hypot', () => {
     expect(distPct(0, 0, 3, 4)).toBe(5);
+  });
+});
+
+describe('thrown pieces', () => {
+  it('leave the hero and only ever get nearer the store', () => {
+    const hero = { x: 55.2, y: 58 };
+    const store = { x: 49.2, y: 57 };
+    const path = flyPath(hero, store);
+    expect(path[0]).toEqual(hero);
+    expect(path[path.length - 1]).toEqual(store);
+    for (let i = 1; i < path.length; i++) expect(path[i].x).toBeLessThan(path[i - 1].x);
   });
 });
