@@ -96,7 +96,7 @@ import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTa
 import { FlyingPiece, type Fly } from './FlyingPiece';
 import { Ground } from './Ground';
 import { GuideStrip, STRIP_PX } from './GuideStrip';
-import { TreeFind } from './TreeFind';
+import { TreeFind, useCardVoice } from './TreeFind';
 import { CampHelper } from './CampHelper';
 import { Gate } from './Gate';
 import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
@@ -1254,6 +1254,8 @@ export function KeepField() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
     setFloats({ key: Date.now(), ...amounts });
   };
+
+  useCardVoice();
 
   /** The die has been seen: what was hiding comes out by the stump, and the field goes on. */
   const letOut = () => {

@@ -46,16 +46,13 @@ export function creatureOf(map: number): MonsterKind {
   return map >= MONSTERS.goblin.from ? 'goblin' : 'troll';
 }
 
-/** What was found, what that means now, and the button that goes on with it. */
-export function findSays(find: Find, map: number): { title: string; text: string; go: string } {
-  switch (find) {
-    case 'creature':
-      return { title: `${MONSTERS[creatureOf(map)].one} was hiding!`, text: 'Shoo it before it runs to your camp.', go: 'Fight!' };
-    case 'nothing':
-      return { title: 'Only leaves!', text: 'Nothing was hiding in this tree.', go: 'Keep going' };
-    case 'coins':
-      return { title: `You found ${FIND_COINS.coins} coins!`, text: 'They are on the grass by the stump.', go: 'Get them!' };
-    case 'treasure':
-      return { title: 'Treasure!', text: `You found ${FIND_COINS.treasure} coins, by the stump.`, go: 'Get them!' };
-  }
+/** The picture on a card. */
+export type FindCard = 'troll' | 'goblin' | 'coins' | 'treasure' | 'leaves';
+
+export function cardOf(find: Find, map: number): FindCard {
+  if (find === 'creature') return creatureOf(map) === 'goblin' ? 'goblin' : 'troll';
+  return find === 'nothing' ? 'leaves' : find;
 }
+
+/** The one word on each card. Old Quill says the rest, so nobody has to read. */
+export const CARD_NAME: Record<FindCard, string> = { troll: 'Troll', goblin: 'Goblin', coins: 'Coins', treasure: 'Treasure', leaves: 'Leaves' };
