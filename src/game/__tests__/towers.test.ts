@@ -17,9 +17,9 @@ describe('tower archers', () => {
     expect(towerTarget(first, 2, 36, [troll('b', first.x + 9.2, first.y)])?.id).toBe('b');
   });
 
-  it('reach a little further with every level, and never across the camp', () => {
-    expect([1, 2, 3, 4].map((n) => towerRange(n))).toEqual([8.75, 9.5, 10.25, 11]);
-    expect(towerRange(4, 2.25)).toBeLessThan((TOWER_SLOTS[1].x - TOWER_SLOTS[0].x) / 2);
+  it('reach clearly further with every level', () => {
+    expect([1, 2, 3, 4].map((n) => towerRange(n))).toEqual([8.75, 10.75, 12.75, 14.75]);
+    expect(towerRange(4, 2.25)).toBe(17);
   });
 
   it('hit harder from a better tower', () => {

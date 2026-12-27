@@ -30,6 +30,7 @@ import {
   maxWallEdgeHp,
   type Foe,
 } from '../game/combat';
+import { CREATURE_WAITS_MS, FIND_COINS, WOOD_DIE, chopRoll, creatureOf, jumpsOutAt, pineRolls, pineSurprises } from '../game/chopLuck';
 import { forestOf, goalTree, nearestTree, pineById, treeOnWalk, type ForestPine } from '../game/forest';
 import { wallRank } from '../game/keep';
 import { ALL_SITES, HALL_PAD, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../game/pads';
@@ -95,8 +96,10 @@ import { SPOT_RISE, canPaySpot, onSpotPad, spotBase, spotCost, spotOf, spotReady
 import { Backpack } from './Backpack';
 import { FieldSheet, type FieldTarget } from './FieldSheet';
 import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTapped } from './Forest';
+import { FlyingPiece, type Fly } from './FlyingPiece';
 import { Ground } from './Ground';
 import { GuideStrip, STRIP_PX } from './GuideStrip';
+import { TreeFind, useCardVoice } from './TreeFind';
 import { CampHelper } from './CampHelper';
 import { Gate } from './Gate';
 import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
@@ -171,8 +174,8 @@ const STEP_MS = 440;
 const GATE = { x: 50, y: 63.5 };
 const HIT_MS: Record<HeroId, number> = { pip: 400, mira: 520, blink: 460, nana: 600 };
 
+type Hiding = { id: string; x: number; y: number; side: number };
 type Drop = { id: string; x: number; y: number; kind: 'coin' | 'wood'; n: number };
-type Fly = { id: string; kind: 'coin' | 'wood'; x0: number; y0: number; x1: number; y1: number; t0: number };
 
 function canMine(mine: MineDef, chopped: Record<string, boolean>, revealed: string[]) {
   return revealed.includes(mine.id) || mineIsOpen(mine, chopped);
@@ -369,6 +372,8 @@ export function KeepField() {
   const [chopId, setChopId] = useState<string | null>(null);
   const [helpers, setHelpers] = useState<Helper[]>([]);
   const [felled, setFelled] = useState<{ id: string; away: 1 | -1 } | null>(null);
+  /** The fallen pine that hides something, and the side its die will land on. The field waits until the player has seen it. */
+  const [hiding, setHiding] = useState<Hiding | null>(null);
   const [mineId, setMineId] = useState<string | null>(null);
   const [mineCool, setMineCool] = useState<Record<string, number>>({});
   const [foes, setFoes] = useState<Foe[]>([]);
@@ -447,6 +452,7 @@ export function KeepField() {
   const playedRef = useRef<HeroId | null>(null);
   const chopUntil = useRef(0);
   const chopTarget = useRef<string | null>(null);
+  const hidingRef = useRef<Hiding | null>(null);
   const mineUntil = useRef(0);
   const mineTarget = useRef<string | null>(null);
   const mineCoolRef = useRef<Record<string, number>>({});
@@ -664,6 +670,8 @@ export function KeepField() {
       last = nowTick;
       // Hold everything still behind a story card.
       if (storyWaits(useKidsStore.getState())) return;
+      // And while a fallen tree shows what it hides.
+      if (hidingRef.current) return;
       const who = avatarRef.current;
       const level = heroLevel(who);
       const reachNow = heroReach(who, level);
@@ -740,7 +748,13 @@ export function KeepField() {
         if (tree && !choppedRef.current[id]) {
           choppedRef.current = { ...choppedRef.current, [id]: true };
           setChopped((s) => ({ ...s, [id]: true }));
+          const firstRoll = bagNow.levelsSeen === 0 && !bagNow.choppedTrees.some((t) => pineById(t, woods)?.main);
           chopTreeRef.current(id);
+          const raid = foesRef.current.some((f) => f.hp > 0 && !f.still);
+          if (pineRolls(tree, woods) && pineSurprises(firstRoll, raid)) {
+            hidingRef.current = { id, x: tree.x, y: tree.y, side: chopRoll(firstRoll) };
+            setHiding(hidingRef.current);
+          }
           if (tree.main) useKidsStore.getState().earnXp(XP.bigPine, who);
           setFelled({ id, away: tree.x >= posRef.current.x ? 1 : -1 });
           minesOpenRef.current = useKidsStore.getState().revealedMines;
@@ -826,7 +840,7 @@ export function KeepField() {
       const bashers: { id: string; side: number }[] = [];
       const pricked: Foe[] = [];
       foesRef.current = foesRef.current.map((f) => {
-        if (f.hp <= 0 || f.still || nowTick < (f.dazedUntil ?? 0)) return f;
+        if (f.hp <= 0 || f.still || nowTick < (f.dazedUntil ?? 0) || nowTick < (f.setsOff ?? 0)) return f;
         const dCamp = distPct(f.x, f.y, CAMP.x, CAMP.y);
         const { pace: quick, bulk, bash } = monsterOf(f);
         const step = HORDE_SPEED * quick * dt;
@@ -1114,8 +1128,8 @@ export function KeepField() {
         if (!piece.wood && !piece.coins) storing.current = false;
         launch(
           [
-            ...(piece.wood ? [{ kind: 'wood' as const, from: { x: p.x - 1.2, y: p.y - 1.4 } }] : []),
-            ...(piece.coins ? [{ kind: 'coin' as const, from: { x: p.x + 1.2, y: p.y - 1.4 } }] : []),
+            ...(piece.wood ? [{ kind: 'wood' as const, from: { x: p.x, y: p.y - 0.6 } }] : []),
+            ...(piece.coins ? [{ kind: 'coin' as const, from: { x: p.x, y: p.y - 2 } }] : []),
           ],
           PLOTS.store
         );
@@ -1191,6 +1205,24 @@ export function KeepField() {
     setFloats({ key: Date.now(), ...amounts });
   };
 
+  useCardVoice();
+
+  /** The die has been seen: what was hiding comes out by the stump, and the field goes on. */
+  const letOut = () => {
+    const h = hidingRef.current;
+    if (!h) return;
+    const find = WOOD_DIE[h.side];
+    if (FIND_COINS[find]) dropsRef.current = dropsRef.current.concat(burstDrops(h.x, h.y, FIND_COINS[find], 'coin', `${h.id}-t`));
+    if (find === 'creature') {
+      const foe = makeFoe(creatureOf(chapter.n), chapter.n, `wild-${h.id}`, jumpsOutAt(h, posRef.current));
+      foesRef.current = [...foesRef.current, { ...foe, wild: true, setsOff: Date.now() + CREATURE_WAITS_MS }];
+      // Closing the card renders before the next flush, which would take the creature away again.
+      setFoes(foesRef.current);
+    }
+    hidingRef.current = null;
+    setHiding(null);
+  };
+
   const startChop = (tree: ForestPine) => {
     chopUntil.current = Date.now() + chopMs(tree);
     chopTarget.current = tree.id;
@@ -1229,7 +1261,7 @@ export function KeepField() {
   };
 
   const doAction = () => {
-    if (chopTarget.current || mineTarget.current) return;
+    if (hidingRef.current || chopTarget.current || mineTarget.current) return;
     const act = actionNow();
     const { say, repair } = useKidsStore.getState();
     if (act.kind === 'fight') lastHit.current -= hitMs(HIT_MS[avatarRef.current], heroLevel(avatarRef.current)) / 2;
@@ -1990,27 +2022,9 @@ export function KeepField() {
               <Arrow />
             </View>
           ) : null}
-          {flies.map((f) => {
-            const u = Math.min(1, (now - f.t0) / FLY_MS);
-            const ease = 1 - (1 - u) * (1 - u);
-            const x = f.x0 + (f.x1 - f.x0) * ease;
-            const y = f.y0 + (f.y1 - f.y0) * ease - Math.sin(u * Math.PI) * 4;
-            return (
-              <View
-                key={f.id}
-                style={{
-                  position: 'absolute',
-                  left: `${x}%`,
-                  top: `${y}%`,
-                  marginLeft: f.kind === 'wood' ? -10 : -8,
-                  marginTop: f.kind === 'wood' ? -4 : -8,
-                  zIndex: 8,
-                }}
-              >
-                {f.kind === 'wood' ? <View style={styles.log} /> : <View style={styles.coinBit} />}
-              </View>
-            );
-          })}
+          {flies.map((f) => (
+            <FlyingPiece key={f.id} fly={f} world={world} />
+          ))}
           {loot ? (
             <Text style={[styles.float, { left: `${loot.x}%`, top: `${loot.y}%` }]}>{`+${loot.n} 🪙`}</Text>
           ) : null}
@@ -2097,6 +2111,8 @@ export function KeepField() {
 
         </>
       )}
+
+      {hiding && !inScene ? <TreeFind key={hiding.id} side={hiding.side} map={chapter.n} onDone={letOut} /> : null}
 
       {selected && !inScene ? <FieldSheet target={selected} onClose={() => setSelected(null)} /> : null}
     </View>
@@ -2242,24 +2258,6 @@ const styles = StyleSheet.create({
   },
   heroWrap: { position: 'absolute', left: 0, top: 0, width: HERO_SIZE, height: HERO_SIZE, overflow: 'visible' },
   heroArt: { width: HERO_SIZE, height: HERO_SIZE, zIndex: 2 },
-  log: {
-    position: 'absolute',
-    width: 20,
-    height: 8,
-    borderRadius: 3,
-    backgroundColor: '#8B5A2B',
-    borderWidth: 1.5,
-    borderColor: '#4A2E16',
-  },
-  coinBit: {
-    position: 'absolute',
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#F2C14E',
-    borderWidth: 1.5,
-    borderColor: '#C4922A',
-  },
   groundCoin: {
     width: 18,
     height: 18,

@@ -1,0 +1,58 @@
+import { rollSix, type Rand } from './dice';
+import type { Forest, ForestPine } from './forest';
+import { MONSTERS, type MonsterKind } from './monsters';
+
+/** What can be hiding in a big pine that falls. */
+export type Find = 'creature' | 'nothing' | 'coins' | 'treasure';
+
+/** The six sides of the wood die. They are pictures, all shown before the roll. */
+export const WOOD_DIE: readonly Find[] = ['creature', 'nothing', 'nothing', 'coins', 'coins', 'treasure'];
+export const FIND_COINS: Record<Find, number> = { creature: 0, nothing: 0, coins: 5, treasure: 15 };
+
+/** Big pines can roll. Those on gold or on the map's place already hide something. */
+export function pineRolls(pine: ForestPine, woods: Forest): boolean {
+  return pine.main && !woods.cover.includes(pine.id) && !woods.mines.some((m) => m.cover.includes(pine.id));
+}
+
+/** The part of the big pines that roll. Which ones is chance, so each fall can be a surprise. */
+export const ROLL_CHANCE = 1 / 5;
+
+/** The game waits for the die, so a tree hides nothing while raiders are about. The first pine of a new game always does. */
+export function pineSurprises(first: boolean, raid: boolean, rand: Rand = Math.random): boolean {
+  return first || (!raid && rand() < ROLL_CHANCE);
+}
+
+/** The side that lands up, 0 to 5. The very first roll finds coins, so a player meets the good side of the die first. */
+export function chopRoll(first: boolean, rand: Rand = Math.random): number {
+  return first ? WOOD_DIE.indexOf('coins') : rollSix(rand) - 1;
+}
+
+/** How long a woken creature stands by the hero before it goes for the camp. */
+export const CREATURE_WAITS_MS = 2000;
+const CLOSE = 2.6;
+const NEARBY = 9;
+
+/** A creature jumps out right by a hero who is still near the stump, so the fight starts at once. */
+export function jumpsOutAt(stump: { x: number; y: number }, hero: { x: number; y: number }) {
+  const dx = stump.x - hero.x;
+  const dy = stump.y - hero.y;
+  const d = Math.hypot(dx, dy);
+  if (d <= CLOSE || d > NEARBY) return { x: stump.x, y: stump.y };
+  return { x: hero.x + (dx / d) * CLOSE, y: hero.y + (dy / d) * CLOSE };
+}
+
+/** Goblins hide in the woods from the first map they come on, and trolls before that. */
+export function creatureOf(map: number): MonsterKind {
+  return map >= MONSTERS.goblin.from ? 'goblin' : 'troll';
+}
+
+/** The picture on a card. */
+export type FindCard = 'troll' | 'goblin' | 'coins' | 'treasure' | 'leaves';
+
+export function cardOf(find: Find, map: number): FindCard {
+  if (find === 'creature') return creatureOf(map) === 'goblin' ? 'goblin' : 'troll';
+  return find === 'nothing' ? 'leaves' : find;
+}
+
+/** The one word on each card. Old Quill says the rest, so nobody has to read. */
+export const CARD_NAME: Record<FindCard, string> = { troll: 'Troll', goblin: 'Goblin', coins: 'Coins', treasure: 'Treasure', leaves: 'Leaves' };

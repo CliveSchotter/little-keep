@@ -1,3 +1,4 @@
+import type { FindCard } from '../game/chopLuck';
 import type { Luck } from '../game/luck';
 import type { QuestId } from './types';
 
@@ -46,3 +47,13 @@ export const STONE_VOICE: number[] = [
 ];
 /** Seconds of lute before he speaks in a scene clip (LEAD_SCENE in scripts/build-quill-voice.py). */
 export const SCENE_LEAD = 0.5;
+
+/** About the cards in fallen trees, from findLines.json. He names a card once the die lies still. */
+export const FIND_VOICE: Record<FindCard | 'ask', number> = {
+  ask: require('../../assets/game/voice/find.mp3'),
+  troll: require('../../assets/game/voice/find-troll.mp3'),
+  goblin: require('../../assets/game/voice/find-goblin.mp3'),
+  coins: require('../../assets/game/voice/find-coins.mp3'),
+  treasure: require('../../assets/game/voice/find-treasure.mp3'),
+  leaves: require('../../assets/game/voice/find-leaves.mp3'),
+};

@@ -35,7 +35,7 @@ You are the young ruler of **Dragonhold**. Grow the castle, gather food and wood
 A **3×3** overworld (9 tiles). Center tile is **camp**. The eight around it are tall **pine forest**. Feel is Command & Conquer / Dune for mixed-age: start tiny, harvest, expand, hold the line.
 
 1. **Camp** — a small hut and a big Storage Hall, and four **squares** at the corners.  
-2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Wood stays **on you**. Two **gold mines** lie hidden under pines that sparkle: one just south of the camp and one far out. See "The gold mine by the camp".  
+2. **Gather** — every pine can be chopped, and one chop fells one tree. A gold ring marks the tree you will hit. Big bright pines give 3–4 wood, small ones 1. Some big pines hide something, and a die decides what, see "The roll in the woods". Wood stays **on you**. Two **gold mines** lie hidden under pines that sparkle: one just south of the camp and one far out. See "The gold mine by the camp".  
 3. **Horde** — shoo trolls and they **turn into coins on the grass**. Walk over them. Wood and coins go into the **backpack** on your hero's back (`Backpack.tsx`): logs stand in it, coins heap up in its mouth, and both grow with the load, up to 20 each (`CARRY_MAX`). A pack full of wood doesn't stop you picking up coins, or the other way round. Two full piles slow the hero as much as one full back used to.  
 4. **Store and build** — the **Storage Hall** in the middle of the camp holds your wood and coins. Stand on the square in front of it and your back empties. Every plot and every building that can grow has its own **square showing what it still needs**. Stand on it and it fills, from your back first and then from the hall. Leave early and what went in stays in. When it is full the building goes up. One stop pays for one level: step off and on again for the next. Walking across a square takes nothing.  
 5. **Keep rank** — find and plant **all four towers**, then the wood wall comes up, then the hut can grow. After the hut grows, the towers can be upgraded again. After hut 2 the workshop pad opens; after hut 3 a mill pad opens **inside the west wall**. Camp buildings sit inside the ring so hordes must break a wall first.  
@@ -109,6 +109,16 @@ Asked for by Daniel on 2026-12-23: one mini game per level, some of them jewel g
 - **Free the Dragon Stone** (map 4, `src/game/rockSlide.ts`): slide rocks along their long side. Piles take 8 to 12 slides, or 13 to 17 after a low roll. It can't be lost, and there is a hint every 8 seconds.
 - Older saves: a map that is already won stays won, its side quest is offered as an extra, and a save with Mira in the party counts her as freed.
 - Pictures: Old Quill in `scripts/build-quill.py`; `die`, the jewels and the rest in `scripts/build-art.py`, kept in `assets/game/quests`.
+
+### The roll in the woods
+
+Daniel asked on 2026-12-26 for a dice roll when chopping trees: "treasure or creature to fight or nothing". Minutes later: "Maybe not each random randomised", so only some trees roll. The numbers are first choices (`src/game/chopLuck.ts`).
+
+- Daniel on 2026-12-27, after playing the first version with a twenty-sided die over the stump: "very not clear just seems to roll and then a result. Could it be clearer what is happening? Does it always have to be a D20?" So it is now a six-sided die with pictures on its sides, on a card (`TreeFind.tsx`). In D&D a d20 decides whether something happens or a check succeeds, and small dice such as a d6 how much is found. The d20 stays for the side quests and the boss.
+- Daniel later on 2026-12-27, on that card: "Can't we make a bit more graphical these cards, maybe like a DnD card and maybe less reading for under 6 year olds". So a card now lies face down under six small pictures of what it can be. A tap on the card or the die rolls, the side that landed lights up, and the card turns over: a painted picture, one word, and hearts for a creature's strength or the number of coins. Old Quill says it aloud (`findLines.json`). The round button has crossed swords for a fight and a tick for anything else. Cards: `scripts/build-find-cards.mjs`.
+- About one in five of the **big** pines the player fells, picked by chance, hides something. The field waits while the card is up: it shows all six sides first, and the player rolls.
+- **One side** is a creature, a troll on map 1 and a goblin after that. It stands by the hero for two seconds, then goes for the camp unless it is shooed, and drops its usual coins. It is no raid (`wild`), so it never counts for a goal. **Two sides** are leaves, **two** are 5 coins and **one** is 15 coins. The wood falls whatever the roll.
+- Small pines never roll, nor do pines on gold or on the map's place, nor what helpers chop, nor any pine while raiders are about. The first big pine of a new game always rolls, and finds 5 coins.
 
 ### The boss fight, the dice and the spells
 
@@ -387,7 +397,7 @@ The map gets the room. The header is one row, and what to do now, the level goal
 
 Daniel asked on 2026-12-23 for archers with a certain range, tougher trolls, and bigger and different monsters. Which monsters, numbers and maps are first choices, all in `src/game/monsters.ts` and `src/game/towers.ts`.
 
-- **Archers** reach 8% of the world plus 0.75 per tower level, plus 0.75 per archery range level (`towerRange`). That covers a corner, not the walls between, so heroes have to defend the middle. A blue ring shows the range: clearly beside a tower or with its sheet open, faintly for every tower during a raid. Better towers also hit harder (`arrowHit`).
+- **Archers** reach 8.75% of the world from a level 1 tower and 2% more with every tower level (10.75, 12.75, 14.75), plus 0.75 per archery range level (`towerRange`). Daniel asked on 2026-12-26 for the range to grow as archers upgrade; the numbers are a first choice. Even at its best, from map 4 on, that leaves the middle of each wall uncovered, so heroes still have to defend it. A blue ring shows the range: clearly beside a tower or with its sheet open, faintly for every tower during a raid. Better towers also hit harder (`arrowHit`).
 - **Trolls** have 3 health on map 1 and 10 on map 10 (`trollHp`). At the usual hero level that is 3 hits early on and 5 later. Thump has 40.
 
 | monster | from map | health | pace | bash | what it does |
