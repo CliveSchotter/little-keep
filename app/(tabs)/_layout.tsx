@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, Tabs } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 import { Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { GameSounds } from '../../src/components/GameSounds';
 import { LevelComplete } from '../../src/components/LevelComplete';
 import { StoneSceneCover } from '../../src/components/StoneScene';
 import { LevelUpBanner } from '../../src/components/LevelUpBanner';
@@ -82,6 +83,7 @@ export default function TabsLayout() {
           }}
         />
       </Tabs>
+      <GameSounds />
       <QuestGame />
       <StoneSceneCover />
       <LevelComplete />
