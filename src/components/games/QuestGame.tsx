@@ -120,7 +120,7 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
             style={styles.leave}
             accessibilityRole="switch"
             accessibilityState={{ checked: sound }}
-            accessibilityLabel="Old Quill's voice"
+            accessibilityLabel="Sound"
           >
             <Text style={styles.leaveText}>{sound ? '🔊' : '🔇'}</Text>
           </Pressable>

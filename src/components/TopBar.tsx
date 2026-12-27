@@ -3,6 +3,7 @@ import { campaignComplete, currentLevel } from '../game/progress';
 import { useKidsStore } from '../store/kidsStore';
 import { TALL_PX, colors, fonts } from '../theme/theme';
 import { CostIcon } from './CostRow';
+import { SoundButton } from './GameSounds';
 
 /** `slim` leaves out the greeting, so everything fits one row and the map gets the space. */
 export function TopBar({ slim }: { slim?: boolean }) {
@@ -44,9 +45,12 @@ export function TopBar({ slim }: { slim?: boolean }) {
         <Text style={pill}>⭐ {Math.floor(resources.stars)}</Text>
         {slim ? (
           <Text style={styles.levelSlim} numberOfLines={1}>
-            {done ? 'All won' : `Level ${level.n}`}
+            {done ? 'All won' : `Lv ${level.n}`}
           </Text>
-        ) : null}
+        ) : (
+          <View style={styles.space} />
+        )}
+        <SoundButton />
       </View>
     </View>
   );
@@ -87,6 +91,7 @@ const styles = StyleSheet.create({
   rowSlim: { gap: 5, flexWrap: 'nowrap', alignItems: 'center' },
   pillSlim: { paddingHorizontal: 8, paddingVertical: 4 },
   levelSlim: { flex: 1, textAlign: 'right', fontFamily: fonts.displaySemi, fontSize: 15, color: colors.ink },
+  space: { flex: 1 },
   iconPill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   pillText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
 });
