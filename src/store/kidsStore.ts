@@ -11,8 +11,8 @@ import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type BashHit, type Foe } from
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
 import { openYards } from '../game/town';
 import { WALL_NAMES, WALL_POWERS, fullWallHp, savedWallHp } from '../game/walls';
-import { CAMP_MINE, CAMP_MINE_ID, CARRY_MAX, carryRoom, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
-import { buildPlan, campMineFound, outpostIndex, shortText, towerIndex, type BuildSite } from '../game/build';
+import { CAMP_MINE_ID, CARRY_MAX, carryRoom, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
+import { buildPlan, outpostIndex, shortText, towerIndex, type BuildSite } from '../game/build';
 import { campaignComplete, currentLevel, levelsCleared, mapReached, mapsWonByOldSave, type ProgressSnap } from '../game/progress';
 import { emptySpotFund, firstStage, spotCost, spotOf, type SpotFund } from '../game/spots';
 import { forestOf } from '../game/forest';
@@ -58,7 +58,7 @@ export interface KidsState {
   hordeLevelN: number;
   choppedTrees: string[];
   revealedMines: string[];
-  /** Which watch towers stand at the camp's gold mine. They stay from map to map. */
+  /** Which watch towers stand at the camp's gold mine. */
   outposts: boolean[];
   /** Trolls on the field, saved so a reload doesn't clear a battle. */
   foes: Foe[];
@@ -123,7 +123,7 @@ export interface KidsState {
   repair: (target: RepairTarget) => { ok: boolean; done: boolean; message: string };
   say: (message: string) => void;
   saveFoes: (foes: Foe[]) => void;
-  /** Closes a story card. After a won map, the camp moves on to the next one. */
+  /** Closes a story card. After a won map, the party moves on to the next land. */
   seeLevels: () => void;
   rollGoals: (up: boolean) => void;
   countRaids: (n: number) => void;
@@ -148,8 +148,8 @@ export interface KidsState {
   reset: () => void;
 }
 
-/** What starts over when the camp moves to another map. The camp itself, the party and the stores stay. */
-function freshMap(n: number) {
+/** The woods and the raids of a map, before anybody has set foot in it. */
+function freshWoods(n: number) {
   return {
     choppedTrees: [] as string[],
     revealedMines: [] as string[],
@@ -163,11 +163,30 @@ function freshMap(n: number) {
   };
 }
 
-/** The gold mine at the camp stays found when the camp moves on, with its trees gone and its ground in view. */
-function keepMine(state: KidsState) {
-  return campMineFound(state)
-    ? { revealedMines: [CAMP_MINE_ID], choppedTrees: [...CAMP_MINE.cover], revealedCells: [...startRevealed(), CAMP_MINE.tile] }
-    : {};
+/** Empty land with the hut on it. */
+function freshTown() {
+  return {
+    carryingWood: 0,
+    carryingCoins: 0,
+    lastCollectAt: 0,
+    buildingLevels: { ...NOTHING_BUILT, castle: 1 },
+    buildingFund: {} as Record<string, Fund>,
+    towerLevels: [0, 0, 0, 0],
+    fortLevel: 0,
+    outposts: [false, false],
+    towerCharge: [0, 0, 0, 0],
+    buildingHp: { ...NOTHING_BUILT, castle: maxBuildingHp('castle', 1) },
+    towerHp: [0, 0, 0, 0],
+    wallHp: fullWallHp(0),
+  };
+}
+
+/** What starts over on every map: the woods, the raids, and the whole town. The party, its levels, stars and quests are kept. */
+const freshMap = (n: number) => ({ ...freshWoods(n), ...freshTown() });
+
+/** What the party unpacks on a new land. Later maps ask for more, so they bring more. */
+function supplies(n: number, stars: number): Resources {
+  return { food: 22, wood: n > 1 ? 8 + n : 4, stars, coins: n > 1 ? 4 + n : 0 };
 }
 
 const initial = (): Omit<
@@ -215,23 +234,11 @@ const initial = (): Omit<
 > => ({
   playerName: '',
   started: false,
-  resources: { food: 22, wood: 4, stars: 0, coins: 0 },
-  buildingLevels: { ...NOTHING_BUILT, castle: 1 },
+  resources: supplies(1, 0),
   recruited: ['pip'],
   questsDone: [],
   lastMessage: null,
   messageAt: 0,
-  lastCollectAt: 0,
-  carryingWood: 0,
-  carryingCoins: 0,
-  buildingFund: {},
-  towerLevels: [0, 0, 0, 0],
-  fortLevel: 0,
-  outposts: [false, false],
-  towerCharge: [0, 0, 0, 0],
-  buildingHp: { ...NOTHING_BUILT, castle: maxBuildingHp('castle', 1) },
-  towerHp: [0, 0, 0, 0],
-  wallHp: fullWallHp(0),
   levelsSeen: 0,
   introSeen: false,
   goalsRolledUp: true,
@@ -676,7 +683,7 @@ export const useKidsStore = create<KidsState>()(
         const won = levelsCleared(state);
         if (won <= state.levelsSeen) set({ introSeen: true });
         // The last map stays as it is, to play on in.
-        else set({ introSeen: true, levelsSeen: won, ...gainXp(state, XP.map * (won - state.levelsSeen)), ...(campaignComplete({ levelsSeen: won }) ? {} : { ...freshMap(won + 1), ...keepMine(state) }) });
+        else set({ introSeen: true, levelsSeen: won, ...gainXp(state, XP.map * (won - state.levelsSeen)), ...(campaignComplete({ levelsSeen: won }) ? {} : { ...freshMap(won + 1), resources: supplies(won + 1, state.resources.stars) }) });
       },
 
       rollGoals: (up) => set({ goalsRolledUp: up }),
@@ -857,7 +864,8 @@ export const useKidsStore = create<KidsState>()(
         for (const q of QUESTS) if (q.frees && recruited.includes(q.frees) && !questsDone.includes(q.id)) questsDone.push(q.id);
         // Saves from before heroes had levels get them for the maps they have won.
         const heroXp = p.heroXp ?? Object.fromEntries(recruited.map((id) => [id, levelsSeen * OLD_SAVE_MAP_XP]));
-        const moved = old && levelsSeen > 0 ? freshMap(Math.min(LEVELS.length, levelsSeen + 1)) : {};
+        // They keep the town they have built until this map is won, like any save that is part way through a map.
+        const moved = old && levelsSeen > 0 ? freshWoods(Math.min(LEVELS.length, levelsSeen + 1)) : {};
         return {
           ...current,
           ...p,

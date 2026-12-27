@@ -1,5 +1,6 @@
 import { hurt } from './heroes';
 import type { Foe } from './combat';
+import { shielded } from './tricks';
 import { distPct } from './world';
 
 export type TowerSlot = { i: number; x: number; y: number };
@@ -19,15 +20,19 @@ export function towerRange(level: number, extra = 0): number {
   return TOWER_RANGE + RANGE_PER_LEVEL * (Math.max(1, level) - 1) + extra;
 }
 
-/** What an arrow takes off a troll. Trolls get tougher from map to map, so better towers hit harder. */
-export function arrowHit(level: number): number {
-  return 1 + 0.25 * (Math.max(1, level) - 1);
+/**
+ * What an arrow takes off a troll. Trolls get tougher from map to map, and every town starts with new towers,
+ * so the archers of later maps are better shots from the start.
+ */
+export function arrowHit(level: number, map = 1): number {
+  return (1 + 0.25 * (Math.max(1, level) - 1)) * (1 + 0.1 * (Math.max(1, map) - 1));
 }
 
-/** The troll a tower aims at: the first one within its range. `extra` is what the town adds to it, see `towerExtra`. */
+/** The troll a tower aims at: the first one within its range, and one with a shield only when there is no other. `extra` is what the town adds to it, see `towerExtra`. */
 export function towerTarget(slot: TowerSlot, level: number, hp: number, foes: Foe[], extra = 0): Foe | null {
   if (level < 1 || hp <= 0) return null;
-  return foes.find((f) => f.hp > 0 && distPct(slot.x, slot.y, f.x, f.y) <= towerRange(level, extra)) ?? null;
+  const near = foes.filter((f) => f.hp > 0 && distPct(slot.x, slot.y, f.x, f.y) <= towerRange(level, extra));
+  return near.find((f) => !shielded(f)) ?? near[0] ?? null;
 }
 
 /**
@@ -46,11 +51,12 @@ export function nextTowerShot(slots: TowerSlot[], last: number, levels: number[]
 }
 
 /** Trolls after an arrow lands. `shooed` is the one it sent running, if it did. */
-export function landArrow(foes: Foe[], shot: TowerShot): { foes: Foe[]; shooed: Foe | null } {
+export function landArrow(foes: Foe[], shot: TowerShot, map = 1): { foes: Foe[]; shooed: Foe | null } {
   let shooed: Foe | null = null;
   const next = foes.map((f) => {
     if (f.id !== shot.foe || f.hp <= 0) return f;
-    const after = { ...f, hp: hurt(f, arrowHit(shot.level)).hp };
+    if (shielded(f)) return { ...f, blockedAt: shot.lands };
+    const after = { ...f, hp: hurt(f, arrowHit(shot.level, map)).hp };
     if (after.hp <= 0) shooed = after;
     return after;
   });

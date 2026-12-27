@@ -33,27 +33,24 @@ import {
 import { CREATURE_WAITS_MS, FIND_COINS, WOOD_DIE, chopRoll, creatureOf, jumpsOutAt, pineRolls, pineSurprises } from '../game/chopLuck';
 import { forestOf, goalTree, nearestTree, pineById, treeOnWalk, type ForestPine } from '../game/forest';
 import { wallRank } from '../game/keep';
-import { ALL_SITES, HALL_PAD, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../game/pads';
-import { inRing, inWalls, openYards, townOf } from '../game/town';
+import { ALL_SITES, hallPad, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../game/pads';
+import { inRing, inWalls, openYards, townOf, type PlotId } from '../game/town';
+import { blocksOf, stepRound } from '../game/terrain';
+import { FREEZE_MS, castFrost, comeUp, digging, flies as isFlying, hidden, lookFor, splitUp, startDig } from '../game/tricks';
 import { pace, towerExtra, woodHeals } from '../game/perks';
 import { errandOf, heldBlock } from '../game/quests';
 import { QUILL_ART } from '../data/questArt';
 import { TEACH, nextForGoals, nowOf } from '../game/guide';
-import { edgeDist, makeFoe, monsterOf, namesOf, raidParty, type MonsterKind } from '../game/monsters';
+import { edgeDist, makeFoe, monsterOf, namesOf, newsOf, raidParty, type MonsterKind } from '../game/monsters';
 import { nextRaidDelay, raidsOut, spreadOut, trollMarks } from '../game/raids';
 import { helpersFor, hurtParts, opensGate, stepHelpers, type Helper } from '../game/helpers';
 import { campaignComplete, currentLevel, levelGoals, mapReached, storyWaits, farGoldFound } from '../game/progress';
 import { repairParts, repairWood, type RepairTarget } from '../game/repair';
 import { XP, dazeMs, hitList, hitMs, hitPower, hurt, levelOf, mendHp, reachExtra, sweepExtra } from '../game/heroes';
 import {
-  COURT_PADS,
-  PLOTS,
   PLOT_SIZE,
-  CAMP,
   CHOP_REACH,
   CORNER_SIZE,
-  FLAG,
-  HOME,
   HORDE_SPEED,
   MAP,
   CARRY_MAX,
@@ -65,7 +62,6 @@ import {
   MAGNET_REACH,
   mineIsOpen,
   digCoins,
-  OUTPOST_SLOTS,
   MINE_COOL_MS,
   MINE_MS,
   MINE_REACH,
@@ -82,7 +78,7 @@ import {
   type MineDef,
 } from '../game/world';
 import { TOWER_GAP, TOWER_SHOT_MS, landArrow, nextTowerShot, roundTower, towerRange, towerTarget, type TowerShot } from '../game/towers';
-import { CAMP_VIEW, STONE, STONE_STAND, sceneDue, stoneStands } from '../game/scenes';
+import { STONE, sceneDue, stoneStands } from '../game/scenes';
 import { RUNE_DAZE_MS, gateOpen, gateways, nextWall, runesFlash, thornPrick, wallBash, wallLook, wallPoint, wallRuns, wallSides } from '../game/walls';
 import { useKidsStore, useProgress, type KidsState } from '../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../theme/theme';
@@ -170,8 +166,6 @@ const DOES: Record<Exclude<Action['kind'], 'build' | 'spot' | 'fight' | 'idle'>,
 const STRIKE_MS = 360;
 /** One step cycle with an empty back. A load slows the feet as well as the pace. */
 const STEP_MS = 440;
-/** Where the stone scene ends: the south gate, in % of the world. */
-const GATE = { x: 50, y: 63.5 };
 const HIT_MS: Record<HeroId, number> = { pip: 400, mira: 520, blink: 460, nana: 600 };
 
 type Hiding = { id: string; x: number; y: number; side: number };
@@ -185,7 +179,8 @@ function canMine(mine: MineDef, chopped: Record<string, boolean>, revealed: stri
 function damagedParts(s: KidsState): RepairTarget[] {
   if (s.carryingWood + s.resources.wood < 1) return [];
   // Trolls leave the towers at the mine alone.
-  const parts = ALL_SITES.filter((site): site is Exclude<BuildSite, `outpost-${number}`> => outpostIndex(site) < 0);
+  const { n } = currentLevel(s);
+  const parts = ALL_SITES.filter((site) => onMap(site, n)).filter((site): site is Exclude<BuildSite, `outpost-${number}`> => outpostIndex(site) < 0);
   return ['wall' as const, ...parts].filter((t) => repairWood(repairParts(s, t), woodHeals(s.buildingLevels)) > 0);
 }
 
@@ -225,9 +220,9 @@ const heroAt = (viewH: number) => (viewH > 600 ? 0.47 : 0.44);
 
 /** Near the middle of the camp the view leans to the camp's own middle, so both sides of it stay on screen. */
 const LEAN = 9;
-function lookAtX(x: number) {
-  const d = x - CAMP.x;
-  return Math.abs(d) < LEAN ? CAMP.x + (d * Math.abs(d)) / LEAN : x;
+function lookAtX(x: number, middle: number) {
+  const d = x - middle;
+  return Math.abs(d) < LEAN ? middle + (d * Math.abs(d)) / LEAN : x;
 }
 
 function worldSize(viewW: number, viewH: number) {
@@ -337,14 +332,14 @@ export function KeepField() {
   const [runes, setRunes] = useState({ side: -1, at: 0 });
   const townRef = useRef(town);
   townRef.current = town;
-  const postRanks = OUTPOST_SLOTS.map((_, i) => outpostRank({ outposts }, i, ringLevel));
+  const postRanks = town.posts.map((_, i) => outpostRank({ outposts }, i, ringLevel));
   const inTown = (p: { x: number; y: number }) => inRing(town.ring, p);
   const spot = map.spot;
   const woods = forestOf(chapter.n, campMineFound({ revealedMines }), yards);
   const woodsRef = useRef(woods);
   woodsRef.current = woods;
   const spotLines = spotCost({ levelsSeen, spotStage, spotFund, resources, carryingWood, carryingCoins });
-  const friendsHere = COURT_PADS.filter((pad) => {
+  const friendsHere = town.court.filter((pad) => {
     const friend = HEROES.find((h) => h.id === pad.id);
     if (!friend || recruited.includes(pad.id) || heldBlock(friend, questsDone)) return false;
     return mapReached({ levelsSeen }) >= friend.fromMap;
@@ -389,6 +384,9 @@ export function KeepField() {
   /** Mira's arrow while somebody else is played. */
   const [helpShot, setHelpShot] = useState<{ x0: number; y0: number; x1: number; y1: number; key: number } | null>(null);
   const [towerShot, setTowerShot] = useState<TowerShot | null>(null);
+  /** Until when each tower is frozen, by its `i`. */
+  const frozenRef = useRef<Record<number, number>>({});
+  const [frozen, setFrozen] = useState<Record<number, number>>({});
   const [loot, setLoot] = useState<{ x: number; y: number; n: number; key: number } | null>(null);
   const [drops, setDrops] = useState<Drop[]>([]);
   const [flies, setFlies] = useState<Fly[]>([]);
@@ -414,7 +412,7 @@ export function KeepField() {
   const camNow = useRef({ x: 0, y: 0 });
   const dragged = useRef(false);
   const partyAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  const posRef = useRef({ ...HOME });
+  const posRef = useRef({ ...town.home });
   const stickRef = useRef({ x: 0, y: 0 });
   const fieldStickRef = useRef({ x: 0, y: 0 });
   const keysRef = useRef({ x: 0, y: 0 });
@@ -511,7 +509,7 @@ export function KeepField() {
     const px = (posRef.current.x / 100) * w.w;
     const py = (posRef.current.y / 100) * w.h;
     partyAnim.setValue({ x: px, y: py });
-    const follow = clampCam(b.width / 2 - (lookAtX(posRef.current.x) / 100) * w.w, b.height * heroAt(b.height * townRef.current.scale) - py, b.width, b.height, w.w, w.h);
+    const follow = clampCam(b.width / 2 - (lookAtX(posRef.current.x, townRef.current.centre.x) / 100) * w.w, b.height * heroAt(b.height * townRef.current.scale) - py, b.width, b.height, w.w, w.h);
     if (Math.abs(follow.x - camNow.current.x) > 0.5 || Math.abs(follow.y - camNow.current.y) > 0.5) {
       camNow.current = follow;
       setCamXY(follow);
@@ -549,8 +547,8 @@ export function KeepField() {
       [
         ...(paid.back.wood ? [{ kind: 'wood' as const, from: back }] : []),
         ...(paid.back.coins ? [{ kind: 'coin' as const, from: back }] : []),
-        ...(paid.hall.wood ? [{ kind: 'wood' as const, from: PLOTS.store }] : []),
-        ...(paid.hall.coins ? [{ kind: 'coin' as const, from: PLOTS.store }] : []),
+        ...(paid.hall.wood ? [{ kind: 'wood' as const, from: townRef.current.plots.store }] : []),
+        ...(paid.hall.coins ? [{ kind: 'coin' as const, from: townRef.current.plots.store }] : []),
       ],
       pad
     );
@@ -636,7 +634,7 @@ export function KeepField() {
   // The stone scene is watched with the hero beside the stone and looking at it.
   useEffect(() => {
     if (scene !== 'stone') return;
-    posRef.current = { ...STONE_STAND };
+    posRef.current = { ...townRef.current.stand };
     stickRef.current = { x: 0, y: 0 };
     setSelected(null);
     setFace(-1);
@@ -658,6 +656,7 @@ export function KeepField() {
   }, []);
 
   useEffect(() => {
+    const blocks = blocksOf(chapter.n);
     let raf = 0;
     let last = Date.now();
     const tick = () => {
@@ -695,10 +694,10 @@ export function KeepField() {
         my /= mag;
         if (mx > 0.2) setFace(1);
         else if (mx < -0.2) setFace(-1);
-        const next = {
+        const next = stepRound(blocks, posRef.current, {
           x: Math.max(4, Math.min(96, posRef.current.x + mx * speed * dt)),
           y: Math.max(4, Math.min(96, posRef.current.y + my * speed * dt)),
-        };
+        });
         const readyMine =
           room.coins > 0
             ? woods.mines.find(
@@ -803,7 +802,7 @@ export function KeepField() {
       }
       // Armed by walking, so trolls don't keep raiding while nobody is playing.
       if (mag > 0.15 && lastWave.current === 0) {
-        const wait = nextRaidDelay(waveRef.current, hordeCap, foesRef.current.filter((f) => f.hp > 0 && !f.still).length);
+        const wait = nextRaidDelay(waveRef.current, hordeCap, foesRef.current.filter((f) => f.hp > 0 && !f.still).length, chapter.n);
         if (wait !== null) lastWave.current = nowTick + wait;
       }
       if (lastWave.current && nowTick >= lastWave.current) {
@@ -813,7 +812,7 @@ export function KeepField() {
         const spawned = party.map((kind, i) => makeFoe(kind, chapter.n, `w${chapter.n}-${waveRef.current}-${i}`, spawnEdge(waveRef.current + i)));
         const fresh = party.filter((kind) => !metRef.current.has(kind));
         party.forEach((kind) => metRef.current.add(kind));
-        const news = fresh.includes('giant') ? monsterOf({ kind: 'giant' }).news : monsterOf({ kind: fresh[0] }).news;
+        const news = newsOf(fresh, chapter.n);
         if (news) useKidsStore.getState().say(news);
         if (chapter.boss && waveRef.current === hordeCap) {
           const edge = spawnEdge(waveRef.current);
@@ -840,16 +839,22 @@ export function KeepField() {
       const bashers: { id: string; side: number }[] = [];
       const pricked: Foe[] = [];
       foesRef.current = foesRef.current.map((f) => {
-        if (f.hp <= 0 || f.still || nowTick < (f.dazedUntil ?? 0) || nowTick < (f.setsOff ?? 0)) return f;
-        const dCamp = distPct(f.x, f.y, CAMP.x, CAMP.y);
+        if (f.hp <= 0 || f.still || nowTick < (f.dazedUntil ?? 0) || nowTick < (f.setsOff ?? 0) || nowTick < (f.castsUntil ?? 0)) return f;
+        if (f.digsUntil) {
+          if (digging(f, nowTick)) return f;
+          trollsMoved = true;
+          return comeUp(f, town.ring, nowTick);
+        }
+        const flying = isFlying(f);
+        const dCamp = distPct(f.x, f.y, town.centre.x, town.centre.y);
         const { pace: quick, bulk, bash } = monsterOf(f);
         const step = HORDE_SPEED * quick * dt;
         const d = Math.max(0.2, dCamp);
-        const nx = f.x + ((CAMP.x - f.x) / d) * step;
-        const ny = f.y + ((CAMP.y - f.y) / d) * step;
+        const ahead = { x: f.x + ((town.centre.x - f.x) / d) * step, y: f.y + ((town.centre.y - f.y) / d) * step };
+        const { x: nx, y: ny } = flying ? ahead : stepRound(blocks, f, ahead);
 
         let hit = null as ReturnType<typeof clampToWalls>['hit'];
-        for (const slot of town.slots) {
+        for (const slot of flying ? [] : town.slots) {
           if ((towersHpNow[slot.i] ?? 0) > 0 && distPct(nx, ny, slot.x, slot.y) < TOWER_GAP + bulk) {
             const round = roundTower(f, slot, step);
             if (round) {
@@ -860,8 +865,13 @@ export function KeepField() {
             break;
           }
         }
-        const blocked = hit ? { x: f.x, y: f.y, hit } : clampToWalls(f.x, f.y, nx, ny, wallsNow, fortNow, town.ring, town.yards);
+        const blocked = hit ? { x: f.x, y: f.y, hit } : clampToWalls(f.x, f.y, nx, ny, wallsNow, flying ? 0 : fortNow, town.ring, town.yards);
         if (blocked.hit) {
+          const digs = blocked.hit.kind === 'wall' ? startDig({ ...f, x: blocked.x, y: blocked.y }, blocked.hit.i, nowTick) : null;
+          if (digs) {
+            trollsMoved = true;
+            return digs;
+          }
           trollsMoved = true;
           let hp = f.hp;
           if (blocked.hit.kind === 'wall') bashers.push({ id: f.id, side: blocked.hit.i });
@@ -875,7 +885,7 @@ export function KeepField() {
           return { ...f, hp, x: blocked.x, y: blocked.y, nextBash: nowTick >= (f.nextBash ?? 0) ? nowTick + BASH_MS : f.nextBash };
         }
 
-        const spots = CAMP_SITES.filter((site) => onMap(site, chapter.n)).map((site) => ({ id: site as BuildingId, ...PLOTS[site as keyof typeof PLOTS] }));
+        const spots = CAMP_SITES.filter((site) => onMap(site, chapter.n)).map((site) => ({ id: site as BuildingId, ...(town.plots[site as PlotId] ?? town.plots.castle) }));
         let near: { id: BuildingId; x: number; y: number; dist: number } | null = null;
         for (const s of spots) {
           const lv = s.id === 'castle' ? snap.buildingLevels.castle ?? 1 : snap.buildingLevels[s.id] ?? 0;
@@ -907,7 +917,15 @@ export function KeepField() {
         trollsMoved = true;
         return { ...f, x: blocked.x, y: blocked.y };
       });
-      foesRef.current = spreadOut(foesRef.current, HORDE_SPEED * dt, town.ring, town.yards);
+      foesRef.current = lookFor(spreadOut(foesRef.current, HORDE_SPEED * dt, town.ring, town.yards), p);
+
+      const standingTowers = [...town.slots.filter((slot) => (towerLvRef.current[slot.i] ?? 0) > 0 && (towersHpNow[slot.i] ?? 0) > 0), ...town.posts.filter((slot, k) => postRanksRef.current[k] > 0)];
+      const frost = castFrost(foesRef.current, standingTowers, frozenRef.current, nowTick);
+      if (frost.froze.length) {
+        foesRef.current = frost.foes;
+        frozenRef.current = { ...frozenRef.current, ...Object.fromEntries(frost.froze.map((i) => [i, nowTick + FREEZE_MS])) };
+        setFrozen(frozenRef.current);
+      }
 
       // Shooed by a tower or the thorns of the wall: the coins drop, and the party learns half as much as from its own work.
       const ranOff = (f: Foe) => {
@@ -927,7 +945,7 @@ export function KeepField() {
       const arrow = towerShotRef.current;
       if (arrow && nowTick >= arrow.lands) {
         towerShotRef.current = null;
-        const { foes: after, shooed: ran } = landArrow(foesRef.current, arrow);
+        const { foes: after, shooed: ran } = landArrow(foesRef.current, arrow, chapter.n);
         foesRef.current = after;
         // Or a render before the next flush would bring back the trolls from before the hit.
         trollsMoved = true;
@@ -938,8 +956,9 @@ export function KeepField() {
       if (nowTick - lastTower.current > TOWER_SHOT_MS) {
         lastTower.current = nowTick;
         // Trolls that stay at a place in the woods are the player's to shoo, not the archers'.
-        const raiders = foesRef.current.filter((f) => !f.still);
-        const next = nextTowerShot([...town.slots, ...OUTPOST_SLOTS], lastArcher.current, [...towerLvRef.current, ...postRanksRef.current], [...towersHpNow, 1, 1], raiders, nowTick, towerExtra(snap.buildingLevels));
+        const raiders = foesRef.current.filter((f) => !f.still && !hidden(f));
+        const thawed = (i: number, hp: number) => ((frozenRef.current[i] ?? 0) > nowTick ? 0 : hp);
+        const next = nextTowerShot([...town.slots, ...town.posts], lastArcher.current, [...towerLvRef.current, ...postRanksRef.current], [...towersHpNow, 1, 1].map((hp, i) => thawed(i, hp)), raiders, nowTick, towerExtra(snap.buildingLevels));
         if (next) {
           lastArcher.current = next.tower;
           towerShotRef.current = next;
@@ -956,7 +975,7 @@ export function KeepField() {
           {
             town,
             wall: fortNow,
-            foes: foesRef.current,
+            foes: foesRef.current.filter((f) => !hidden(f)),
             hurt: hurtParts(useKidsStore.getState(), town),
             woods,
             chopped: choppedRef.current,
@@ -992,7 +1011,7 @@ export function KeepField() {
             chopTreeRef.current(deed.tree);
           } else if (deed.kind === 'store') {
             useKidsStore.getState().storeWood(deed.wood);
-            throwIn(Array.from({ length: deed.wood }, () => ({ kind: 'wood' as const, from: deed.from })), PLOTS.store);
+            throwIn(Array.from({ length: deed.wood }, () => ({ kind: 'wood' as const, from: deed.from })), town.plots.store);
           } else useKidsStore.getState().mendPart(deed.part, deed.hp);
         }
       } else if (helpersRef.current.length) {
@@ -1003,7 +1022,7 @@ export function KeepField() {
       let nearest: Foe | null = null;
       let nearestD = 999;
       for (const f of foesRef.current) {
-        if (f.hp <= 0) continue;
+        if (f.hp <= 0 || hidden(f)) continue;
         const d = edgeDist(p, f);
         if (d < nearestD) {
           nearestD = d;
@@ -1034,6 +1053,10 @@ export function KeepField() {
         // The knight's sword does its own reaching; the others send something across.
         if (who !== 'pip') setShot({ x0: p.x, y0: p.y, x1: inRange.x, y1: inRange.y, key: nowTick, arrow: who === 'mira' });
       }
+
+      const whole = foesRef.current;
+      foesRef.current = splitUp(whole, chapter.n);
+      if (foesRef.current !== whole) trollsMoved = true;
 
       const tid = inRange && inRange.hp > 0 ? inRange.id : nearest !== null && nearest.hp > 0 ? nearest.id : null;
       setTargetId((cur) => (cur === tid ? cur : tid));
@@ -1114,24 +1137,24 @@ export function KeepField() {
       if (snap.started && nowTick - lastPay.current >= PAY_MS) {
         lastPay.current = nowTick;
         const live = useKidsStore.getState();
-        const under = planUnder(p, ALL_SITES.map((site) => buildPlan(live, site)), town);
+        const under = planUnder(p, ALL_SITES.filter((site) => onMap(site, chapter.n)).map((site) => buildPlan(live, site)), town);
         if (under?.site !== spentPad.current) spentPad.current = null;
         if (standing && under && under.site !== spentPad.current && canPay(under)) {
           payInto(under.site, padFor(under.site, under.level, town), false);
         }
         if (standing && onSpotPad(p, spot) && canPaySpot(spotCost(live))) paySpot(false);
       }
-      if (standing && onPad(p, HALL_PAD)) storing.current = true;
+      if (standing && onPad(p, hallPad(town))) storing.current = true;
       if (storing.current && nowTick - lastDestack.current >= DESTACK_MS) {
         lastDestack.current = nowTick;
-        const piece = nearHall(p) ? useKidsStore.getState().storePiece() : { wood: 0, coins: 0 };
+        const piece = nearHall(p, town) ? useKidsStore.getState().storePiece() : { wood: 0, coins: 0 };
         if (!piece.wood && !piece.coins) storing.current = false;
         launch(
           [
             ...(piece.wood ? [{ kind: 'wood' as const, from: { x: p.x, y: p.y - 0.6 } }] : []),
             ...(piece.coins ? [{ kind: 'coin' as const, from: { x: p.x, y: p.y - 2 } }] : []),
           ],
-          PLOTS.store
+          town.plots.store
         );
       }
 
@@ -1188,7 +1211,7 @@ export function KeepField() {
   const reach = heroReach(avatar);
   const alive = foes.filter((f) => f.hp > 0);
   const reachPx = world.w > 0 ? (reach / 100) * world.w : 90;
-  const hallSize = drawnPx(PLOTS.store.w);
+  const hallSize = drawnPx(town.plots.store.w);
   const spotPx = spot ? plotPx(world.w, spot.w) : 0;
   const spotDone = spotStage >= (spot?.cost ? 2 : 1);
   const carryTotal = carryingWood + carryingCoins;
@@ -1295,8 +1318,8 @@ export function KeepField() {
         return;
       }
     }
-    if (hitPct(px, py, PLOTS.store.x, PLOTS.store.y, hallSize, world.w, world.h)) {
-      if (carryTotal > 0 && nearHall(posRef.current)) storing.current = true;
+    if (hitPct(px, py, town.plots.store.x, town.plots.store.y, hallSize, world.w, world.h)) {
+      if (carryTotal > 0 && nearHall(posRef.current, town)) storing.current = true;
       else setSelected('store');
       return;
     }
@@ -1314,19 +1337,20 @@ export function KeepField() {
       return;
     }
     // Tapping the dragon stone tells how it came up again.
-    if (stoneUp && hitPct(px, py, STONE.x, STONE.y - (STONE.h * scale) / 2, stonePx, world.w, world.h)) {
+    if (stoneUp && hitPct(px, py, town.stone.x, town.stone.y - (STONE.h * scale) / 2, stonePx, world.w, world.h)) {
       wakeClips();
       playScene('stone');
       return;
     }
     // The flag stands close to the hut, so it gets the tap before the buildings.
-    if (hitPct(px, py, FLAG.x, FLAG.y, 40, world.w, world.h)) {
+    if (hitPct(px, py, town.flag.x, town.flag.y, 40, world.w, world.h)) {
       setSelected('flag');
       return;
     }
     for (const { site } of plans) {
       if (site.startsWith('tower-') || outpostIndex(site) >= 0) continue;
-      const at = PLOTS[site as keyof typeof PLOTS];
+      const at = town.plots[site as PlotId];
+      if (!at) continue;
       if (!hitPct(px, py, at.x, at.y, drawnPx(at.w), world.w, world.h)) continue;
       if (site === 'farm' && farmLv > 0 && collectReady) onSparkleCollect();
       else setSelected(site as FieldTarget);
@@ -1354,7 +1378,7 @@ export function KeepField() {
       const post = outpostIndex(plan.site);
       if (post < 0) continue;
       const lift = ((plan.level > 0 ? TOWER_LIFT : 0) / world.h) * 100;
-      if (hitPct(px, py, OUTPOST_SLOTS[post].x, OUTPOST_SLOTS[post].y - lift, plan.level > 0 ? TOWER_TAP : 60, world.w, world.h)) {
+      if (hitPct(px, py, town.posts[post].x, town.posts[post].y - lift, plan.level > 0 ? TOWER_TAP : 60, world.w, world.h)) {
         setSelected(plan.site);
         return;
       }
@@ -1427,22 +1451,24 @@ export function KeepField() {
   const feetY = hero.y + (world.h > 0 ? (HERO_FEET / world.h) * 100 : 0);
   const inScene = scene === 'stone';
   // The scene's camera: the whole world is moved and made bigger about its own middle.
+  const { stone: stoneAt, gate: gateX, ring: { b: southY }, plots: { castle: hutAt }, flag: quillAt } = town;
+  const [stoneX, stoneY, wideX, wideY] = [stoneAt.x, stoneAt.y, (hutAt.x + quillAt.x) / 2, (hutAt.y + quillAt.y) / 2];
   const sceneShot = useMemo(
     () =>
       inScene && world.w > 0
         ? stoneShot(
-            { x: camXY.x + (world.w * STONE.x) / 100, y: camXY.y + (world.h * (STONE.y - (STONE.h * scale) / 2)) / 100 },
-            { x: camXY.x + (world.w * GATE.x) / 100, y: camXY.y + (world.h * GATE.y) / 100 },
-            { x: camXY.x + (world.w * CAMP_VIEW.x) / 100, y: camXY.y + (world.h * CAMP_VIEW.y) / 100 },
+            { x: camXY.x + (world.w * stoneX) / 100, y: camXY.y + (world.h * (stoneY - (STONE.h * scale) / 2)) / 100 },
+            { x: camXY.x + (world.w * gateX) / 100, y: camXY.y + (world.h * southY) / 100 },
+            { x: camXY.x + (world.w * wideX) / 100, y: camXY.y + (world.h * wideY) / 100 },
             stonePx,
             view,
             { x: camXY.x + world.w / 2, y: camXY.y + world.h / 2 },
             scale
           )
         : null,
-    [inScene, world.w, world.h, camXY.x, camXY.y, stonePx, view, scale]
+    [inScene, world.w, world.h, camXY.x, camXY.y, stonePx, view, scale, stoneX, stoneY, gateX, southY, wideX, wideY]
   );
-  const stone = inScene || stoneUp ? <DragonStone worldW={world.w} worldH={world.h} scale={scale} rising={inScene} /> : null;
+  const stone = inScene || stoneUp ? <DragonStone at={town.stone} worldW={world.w} worldH={world.h} scale={scale} rising={inScene} /> : null;
   const pinesShown = world.w > 0 ? woods.pines.filter((p) => pineInView(p, camXY, view, world, inView.w)) : [];
 
   // Blink has to join before the gold can be looked for.
@@ -1450,7 +1476,9 @@ export function KeepField() {
   const goalsLeft = done ? [] : levelGoals(chapter, progress).filter((g) => !g.done && (g.id !== 'mine' || mineOpen));
   const goal = nextForGoals(buildSnap, done ? [] : levelGoals(chapter, progress).filter((g) => !g.done), town, hero);
   const errand = errandOf({ resources, carryingWood, carryingCoins, recruited, heroXp, questsDone, levelsSeen, buildingLevels }, goalsLeft);
-  const seekSpot = Boolean(chapter.winSpot && spot && spotStage < 2 && !errand?.first);
+  // A new land needs its towers first. Someone who has begun at the place goes on there.
+  const townFirst = spotStage === 0 && goalsLeft.some((g) => g.id === 'towers');
+  const seekSpot = Boolean(chapter.winSpot && spot && spotStage < 2 && !errand?.first && !townFirst);
   const seekMine = mineOpen && !errand?.first;
   /** Trees the goal asks for, ringed in gold. */
   const ringed = seekSpot && spotStage === 0 ? woods.cover : seekMine ? woods.mines[0].cover : [];
@@ -1517,7 +1545,7 @@ export function KeepField() {
     town,
     raidsLeft: goalsLeft.some((g) => g.id === 'raids'),
     carrying: { wood: carryingWood, coins: carryingCoins },
-    unloading: carryTotal > 0 && onPad(hero, HALL_PAD),
+    unloading: carryTotal > 0 && onPad(hero, hallPad(town)),
     room: carryRoom({ carryingWood, carryingCoins }),
     wood: carryingWood + resources.wood,
     farm: farmLv > 0,
@@ -1547,9 +1575,9 @@ export function KeepField() {
       // Close above a square, so it can't be taken for the building behind it.
       : { x: tx, y: ty - ('size' in pointAt ? (pointAt.size / 200) * inView.w + 26 : 70) + (now % 700 < 350 ? 0 : 6), deg: 90 };
   }
-  const usableW = 'at' in act ? (act.at === PLOTS.store ? hallSize : act.kind === 'meet' || act.kind === 'quest' ? 64 : drawnPx(7)) : 0;
+  const usableW = 'at' in act ? (act.at === town.plots.store ? hallSize : act.kind === 'meet' || act.kind === 'quest' ? 64 : drawnPx(7)) : 0;
   /** How far the archers shoot: clear for the tower you stand at or have open, faint for all of them while a raid is on. */
-  const ranges = [...town.slots.map((s) => ({ ...s, level: (towerHp[s.i] ?? 1) > 0 ? towers[s.i] : 0 })), ...OUTPOST_SLOTS.map((s, k) => ({ ...s, level: postRanks[k] }))]
+  const ranges = [...town.slots.map((s) => ({ ...s, level: (towerHp[s.i] ?? 1) > 0 ? towers[s.i] : 0 })), ...town.posts.map((s, k) => ({ ...s, level: postRanks[k] }))]
     .filter((s) => s.level > 0)
     .map((s) => ({
       ...s,
@@ -1570,7 +1598,7 @@ export function KeepField() {
       <Pine
         key={p.id}
         pine={p}
-        season={map.season}
+        map={chapter.n}
         worldW={inView.w}
         chopped={!!chopped[p.id]}
         faded={faded}
@@ -1653,7 +1681,7 @@ export function KeepField() {
         <FieldScale.Provider value={scale}>
         <View style={[styles.scaled, view, { transform: [{ scale }] }]}>
         <Animated.View style={[styles.world, { width: world.w, height: world.h, left: camXY.x, top: camXY.y }, sceneShot]}>
-          <Ground worldW={world.w} revealed={revealedSet} map={map} yards={town.yards} />
+          <Ground worldW={world.w} n={chapter.n} revealed={revealedSet} map={map} yards={town.yards} />
 
           {spot?.id === 'bumble' && spotStage < 2 ? (
             <Text style={[styles.snore, { left: `${spot.x - 5}%`, top: `${spot.y - 7 - (now % 2000) / 1200}%`, opacity: 1 - (now % 2000) / 2200 }]}>
@@ -1709,7 +1737,7 @@ export function KeepField() {
                 // In the middle of a side, on the gate on the south, and at the far end of a mine yard.
                 const at =
                   side === 3
-                    ? { x: CAMP.x, y: last.y }
+                    ? { x: town.gate, y: last.y }
                     : { x: last.x + (last.flat ? last.length / 2 : 0), y: last.y + (last.flat ? 0 : last.length / 2) };
                 return (
                   <View key={`whp-${side}`} style={{ position: 'absolute', left: `${at.x}%`, top: `${at.y}%`, marginLeft: -20, marginTop: side === 3 ? -7 : 6, zIndex: 5 }}>
@@ -1762,16 +1790,17 @@ export function KeepField() {
               );
             })}
           <HallPad
-            x={HALL_PAD.x}
-            y={HALL_PAD.y}
-            size={drawnPx(HALL_PAD.size)}
-            active={onPad(hero, HALL_PAD)}
+            x={town.pads.store.x}
+            y={town.pads.store.y}
+            size={drawnPx(hallPad(town).size)}
+            active={onPad(hero, hallPad(town))}
             carrying={carryTotal > 0}
           />
 
           {plans.filter((plan) => !plan.site.startsWith('tower-') && outpostIndex(plan.site) < 0).map((plan) => {
             const { site } = plan;
-            const at = PLOTS[site as keyof typeof PLOTS];
+            const at = town.plots[site as PlotId];
+            if (!at) return null;
             const id = site as BuildingId;
             const size = plotPx(world.w, plan.level > 0 ? at.w * scale : padFor(site, 0, town).size);
             return (
@@ -1790,8 +1819,8 @@ export function KeepField() {
             style={[
               styles.store,
               {
-                left: `${PLOTS.store.x}%`,
-                top: `${PLOTS.store.y}%`,
+                left: `${town.plots.store.x}%`,
+                top: `${town.plots.store.y}%`,
                 width: hallSize,
                 height: hallSize,
                 marginLeft: -hallSize / 2,
@@ -1830,6 +1859,7 @@ export function KeepField() {
                       level={lv}
                       index={slot.i}
                       manned={hp > 0}
+                      frozen={(frozen[slot.i] ?? 0) > now}
                       aim={aimFrom(slot, towerTarget(slot, lv, hp, foes, towerExtra(buildingLevels)), world)}
                       shotAt={towerShot?.tower === slot.i ? towerShot.at : 0}
                     />
@@ -1844,7 +1874,7 @@ export function KeepField() {
           {plans.map((plan) => {
             const post = outpostIndex(plan.site);
             if (post < 0) return null;
-            const slot = OUTPOST_SLOTS[post];
+            const slot = town.posts[post];
             const rank = postRanks[post];
             return (
               <View
@@ -1863,6 +1893,7 @@ export function KeepField() {
                       level={rank}
                       index={slot.i}
                       manned
+                      frozen={(frozen[slot.i] ?? 0) > now}
                       aim={aimFrom(slot, towerTarget(slot, rank, 1, foes, towerExtra(buildingLevels)), world)}
                       shotAt={towerShot?.tower === slot.i ? towerShot.at : 0}
                     />
@@ -1899,8 +1930,8 @@ export function KeepField() {
             );
           })}
 
-          <QuillCamp worldW={inView.w} telling={inScene || (!!errand && errand.at === FLAG)} />
-          {feetY >= STONE.y ? stone : null}
+          <QuillCamp worldW={inView.w} flag={town.flag} telling={inScene || (!!errand && errand.at === town.flag)} />
+          {feetY >= town.stone.y ? stone : null}
 
           {standing.filter((s) => s.y <= feetY).map((s) => s.node)}
 
@@ -1924,7 +1955,7 @@ export function KeepField() {
           ))}
 
           {foes.map((e) => (
-            <Troll key={e.id} foe={e} size={TROLL_SIZE} targeted={targetId === e.id} />
+            <Troll key={e.id} foe={e} size={TROLL_SIZE} targeted={targetId === e.id} middle={town.centre.x} />
           ))}
 
           {helpers.map((h) => (
@@ -1984,7 +2015,7 @@ export function KeepField() {
             ) : null}
           </Animated.View>
 
-          {feetY < STONE.y ? stone : null}
+          {feetY < town.stone.y ? stone : null}
           {standing.filter((s) => s.y > feetY).map((s) => s.node)}
           {glints.map((p, i) => (
             <Text
@@ -1995,7 +2026,7 @@ export function KeepField() {
             </Text>
           ))}
           {felled && felledPine ? (
-            <FallingPine key={felled.id} pine={felledPine} season={map.season} worldW={inView.w} away={felled.away} />
+            <FallingPine key={felled.id} pine={felledPine} map={chapter.n} worldW={inView.w} away={felled.away} />
           ) : null}
 
           {towerShot ? <TowerArrow key={towerShot.at} shot={towerShot} world={world} /> : null}
@@ -2027,11 +2058,11 @@ export function KeepField() {
             <Text style={[styles.float, { left: `${loot.x}%`, top: `${loot.y}%` }]}>{`+${loot.n} 🪙`}</Text>
           ) : null}
           {floats ? (
-            <Text style={[styles.float, { left: `${PLOTS.farm.x}%`, top: `${PLOTS.farm.y}%` }]}>
+            <Text style={[styles.float, { left: `${town.plots.farm.x}%`, top: `${town.plots.farm.y}%` }]}>
               {`+${floats.food} 🍎${floats.coins ? ` +${floats.coins} 🪙` : ''}`}
             </Text>
           ) : null}
-          {inScene ? <StoneSceneField worldW={world.w} worldH={world.h} scale={scale} gate={GATE} /> : null}
+          {inScene ? <StoneSceneField at={town.stone} worldW={world.w} worldH={world.h} scale={scale} gate={{ x: town.gate, y: town.ring.b }} /> : null}
         </Animated.View>
         </View>
         </FieldScale.Provider>
@@ -2088,7 +2119,7 @@ export function KeepField() {
           accessibilityRole="button"
           accessibilityLabel="Back to camp"
           onPress={() => {
-            posRef.current = { ...HOME };
+            posRef.current = { ...town.home };
             syncAvatar();
           }}
         >

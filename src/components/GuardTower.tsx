@@ -35,6 +35,8 @@ type Props = {
   index: number;
   /** False once trolls have broken it: the archer has left and the flag is down. */
   manned: boolean;
+  /** Under a shaman's ice: the archer can't move. */
+  frozen: boolean;
   /** The direction of the troll in range, from `aimDir`. */
   aim: number | null;
   /** When this tower last shot. */
@@ -42,14 +44,14 @@ type Props = {
 };
 
 /** A guard tower with its archer, who keeps watch, aims at trolls and shoots. */
-export const GuardTower = memo(function GuardTower({ level, index, manned, aim, shotAt }: Props) {
+export const GuardTower = memo(function GuardTower({ level, index, manned, frozen, aim, shotAt }: Props) {
   const art = towerArt(level);
   const [cells, setCells] = useState({ guard: 0, flag: 0 });
   const live = useRef({ aim, shotAt });
   live.current = { aim, shotAt };
 
   useEffect(() => {
-    if (!manned) return;
+    if (!manned || frozen) return;
     const t0 = Date.now() - index * 1370;
     let seenAt = 0;
     let lastAt = 0;
@@ -67,7 +69,7 @@ export const GuardTower = memo(function GuardTower({ level, index, manned, aim, 
       setCells((c) => (c.guard === guard && c.flag === flag ? c : { guard, flag }));
     }, FRAME_MS);
     return () => clearInterval(timer);
-  }, [index, manned]);
+  }, [index, manned, frozen]);
 
   const { aspect, guard, flag } = art.boxes;
   const h = Math.min(TOWER_H, TOWER_W / aspect);
@@ -90,6 +92,13 @@ export const GuardTower = memo(function GuardTower({ level, index, manned, aim, 
             h={guard.h * h}
           />
         </>
+      ) : null}
+      {frozen ? (
+        <View style={styles.ice}>
+          {[0.08, 0.36, 0.64].map((x, i) => (
+            <View key={x} style={[styles.icicle, { left: `${x * 100}%`, height: 16 + (i % 2) * 10 }]} />
+          ))}
+        </View>
       ) : null}
     </View>
   );
@@ -209,6 +218,8 @@ export function TowerArrow({ shot, world }: { shot: TowerShot; world: Size }) {
 }
 
 const styles = StyleSheet.create({
+  ice: { position: 'absolute', left: -3, right: -3, top: 0, bottom: 0, borderRadius: 16, borderWidth: 3, borderColor: '#E9FCFF', backgroundColor: 'rgba(126, 214, 255, 0.5)' },
+  icicle: { position: 'absolute', top: -3, width: 14, borderBottomLeftRadius: 9, borderBottomRightRadius: 9, backgroundColor: '#E9FCFF' },
   sky: { position: 'absolute', left: 0, top: 0, width: 0, height: 0, zIndex: 7 },
   arrow: { position: 'absolute', left: -20, top: -10, width: 40, height: 20, alignItems: 'center', justifyContent: 'center' },
   puff: { position: 'absolute', width: 26, height: 26, borderRadius: 13, borderWidth: 4 },

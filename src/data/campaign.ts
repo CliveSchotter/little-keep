@@ -32,17 +32,9 @@ export interface SpotDef extends Point {
   quest?: QuestId;
 }
 
-export type Season = 'gold' | 'autumn' | 'frost' | 'snow';
-
 export interface MapDef {
   mine: Point;
-  /** A cleared path through the pines, from the camp outwards. */
-  trail: Point[];
   spot?: SpotDef;
-  /** The ground and the pines. The valley gets colder from map to map. */
-  season?: Season;
-  /** Mirrors the painted ground, so neighbouring maps don't look the same. */
-  flip?: boolean;
   /** Laid over the whole field. */
   tint?: string;
   /** Snowflakes in the air. */
@@ -85,7 +77,7 @@ export const HUT_FROM: Record<number, number> = { 2: 4, 3: 9, 4: 11, 5: 11 };
 
 /**
  * Act 1, "The cold comes down": the Pinewood. Must stay in play order.
- * The camp, the party and the stores go along from map to map; the woods around them are new each time.
+ * Every map is a new land with a town of its own to build, see lands.json. The party, its levels and its stars come along.
  */
 export const LEVELS: LevelDef[] = [
   {
@@ -99,7 +91,7 @@ export const LEVELS: LevelDef[] = [
     winQuests: ['baker'],
     winLookout: 4,
     flagQuest: 'baker',
-    map: { mine: { x: 50, y: 14.67 }, trail: [] },
+    map: { mine: { x: 50, y: 14.67 } },
   },
   {
     n: 2,
@@ -111,12 +103,11 @@ export const LEVELS: LevelDef[] = [
     hordes: 2,
     winQuests: ['gate'],
     flagQuest: 'gate',
+    winLookout: 2,
+    winBuildings: { bakery: 1 },
     winRaids: 2,
     map: {
       mine: { x: 14, y: 52 },
-      trail: [{ x: 50, y: 34 }, { x: 53, y: 26 }, { x: 47, y: 17 }, { x: 52, y: 8 }, { x: 50, y: 0 }],
-      season: 'gold',
-      flip: true,
     },
   },
   {
@@ -129,12 +120,11 @@ export const LEVELS: LevelDef[] = [
     hordes: 3,
     winQuests: ['scarecrow'],
     flagQuest: 'scarecrow',
+    winLookout: 3,
+    winBuildings: { cottage: 1 },
     winSpot: true,
     map: {
       mine: { x: 20, y: 18 },
-      trail: [{ x: 73, y: 47.5 }, { x: 77, y: 50.5 }, { x: 81, y: 51 }, { x: 87, y: 52 }],
-      season: 'gold',
-      tint: 'rgba(255, 140, 60, 0.12)',
       spot: {
         id: 'patch',
         name: 'Vegetable patch',
@@ -169,9 +159,6 @@ export const LEVELS: LevelDef[] = [
     winBuildings: { castle: 2, wall: 2 },
     map: {
       mine: { x: 84, y: 82 },
-      trail: [{ x: 50, y: 66 }, { x: 47, y: 74 }, { x: 50.4, y: 83 }, { x: 49, y: 92 }, { x: 50, y: 100 }],
-      season: 'autumn',
-      flip: true,
     },
   },
   {
@@ -183,12 +170,10 @@ export const LEVELS: LevelDef[] = [
     hordes: 3,
     winQuests: [],
     flagQuest: 'golem',
+    winLookout: 4,
     winBuildings: { workshop: 1 },
     map: {
       mine: { x: 84, y: 16 },
-      trail: [{ x: 28, y: 50.5 }, { x: 24, y: 48 }, { x: 17, y: 52 }, { x: 8, y: 49 }, { x: 0, y: 50 }],
-      season: 'autumn',
-      tint: 'rgba(255, 150, 80, 0.12)',
     },
   },
   {
@@ -199,12 +184,11 @@ export const LEVELS: LevelDef[] = [
     ending: 'Whiskers was asleep on the one warm thing for miles: a dragon scale, as big as a table.',
     hordes: 4,
     winQuests: [],
+    winLookout: 4,
+    winBuildings: { stable: 1 },
     winSpot: true,
     map: {
       mine: { x: 86, y: 40 },
-      trail: [{ x: 34, y: 66 }, { x: 28, y: 71 }, { x: 25, y: 79 }],
-      season: 'autumn',
-      flip: true,
       spot: {
         id: 'kitten',
         name: 'Whiskers',
@@ -235,12 +219,11 @@ export const LEVELS: LevelDef[] = [
     winQuests: [],
     flagQuest: 'tiptoe',
     winRecruited: ['blink'],
+    winLookout: 4,
+    winBuildings: { fountain: 1 },
     winMine: true,
     map: {
       mine: { x: 85, y: 80 },
-      trail: [{ x: 68, y: 65 }, { x: 72, y: 70 }, { x: 77, y: 74 }],
-      season: 'frost',
-      tint: 'rgba(150, 120, 220, 0.12)',
     },
   },
   {
@@ -251,12 +234,11 @@ export const LEVELS: LevelDef[] = [
     ending: 'There is the mountain! The old songs say its top is golden. It is white, with no fire and no smoke.',
     hordes: 4,
     winQuests: [],
+    winLookout: 4,
+    winBuildings: { archery: 1 },
     winSpot: true,
     map: {
       mine: { x: 17, y: 82 },
-      trail: [{ x: 72.5, y: 27.5 }, { x: 76, y: 25.5 }, { x: 80, y: 24.5 }],
-      season: 'frost',
-      flip: true,
       spot: {
         id: 'far-tower',
         name: 'Watch tower',
@@ -290,9 +272,7 @@ export const LEVELS: LevelDef[] = [
     winRaids: 5,
     winBuildings: { castle: 3 },
     map: {
-      mine: { x: 50, y: 86 },
-      trail: [{ x: 50, y: 24 }, { x: 47, y: 18 }, { x: 52, y: 10 }, { x: 49, y: 0 }],
-      season: 'snow',
+      mine: { x: 80, y: 84 },
       snow: 12,
     },
   },
@@ -306,21 +286,19 @@ export const LEVELS: LevelDef[] = [
       '"My cave froze," yawns Bumble. "Everything up there froze." The ogre shuffles aside, and the Berry Path is open.',
     hordes: 5,
     winQuests: [],
+    winLookout: 4,
+    winBuildings: { inn: 1 },
     winSpot: true,
     map: {
       mine: { x: 16, y: 20 },
-      trail: [{ x: 50, y: 66 }, { x: 48, y: 74 }, { x: 47, y: 82 }, { x: 48, y: 91 }, { x: 50, y: 100 }],
-      season: 'snow',
-      tint: 'rgba(120, 150, 210, 0.16)',
-      flip: true,
       snow: 26,
       spot: {
         id: 'bumble',
         name: 'Bumble the ogre',
-        x: 46.5,
-        y: 86,
+        x: 43.5,
+        y: 93.5,
         w: 14,
-        pad: { x: 46.5, y: 79.6 },
+        pad: { x: 43.5, y: 87.1 },
         cost: { food: 40, wood: 10 },
         verb: 'Cook',
         glyph: '🍳',

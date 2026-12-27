@@ -8,19 +8,8 @@ export type SceneId = 'stone';
 /** The map whose ending each scene is. */
 export const SCENE_AFTER: Partial<Record<number, SceneId>> = { 4: 'stone' };
 
-/**
- * The dragon stone of map 4: the middle of its foot, and the size of its whole picture, in % of the world.
- * It stands in the north west of the yard that map 4 opens, on grass above the inn's plot and left of the mason's.
- * The camp's middle has no gap this big: every square, plot and dirt track there is in use. The tests keep the whole
- * picture off all of them on every map.
- */
-export const STONE = { x: 34.5, y: 37.4, w: 4, h: 5.86 };
-
-/** Where the hero watches the scene from: beside the stone, between the inn's plot and the mill's, on neither. */
-export const STONE_STAND = { x: 36.65, y: 39 };
-
-/** What the scene shows when the view comes back: the hut and Old Quill, in % of the world. */
-export const CAMP_VIEW = { x: 50, y: 47 };
+/** The size of the dragon stone's whole picture, in % of the world. Where it stands is part of the map's `Land`. */
+export const STONE = { w: 4, h: 5.86 };
 
 /** Seconds into the stone scene. Old Quill's lines are in src/data/sceneLines.json. */
 export const STONE_SCENE = {
@@ -52,7 +41,7 @@ export function sceneDue(s: SceneState): SceneId | undefined {
   return SCENE_AFTER[LEVELS[s.levelsSeen]?.n ?? 0];
 }
 
-/** The dragon stone is out of the ground: map 4 is won. While its scene is still to come or playing, the scene draws it. */
+/** The dragon stone is out of the ground: map 4 is won, and its town not left yet. */
 export function stoneStands(s: ProgressSnap): boolean {
-  return levelsCleared(s) >= 4;
+  return s.levelsSeen === 3 && levelsCleared(s) >= 4;
 }

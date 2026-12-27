@@ -1,4 +1,4 @@
-import { CAMP_ROW, CAMP_COL, COURT_PADS, PLOTS, TOWER_SLOTS, cellKey, distPct, tileOf } from './world';
+import { CAMP_ROW, CAMP_COL, cellKey, distPct, tileOf } from './world';
 import type { BuildingId, HeroId } from '../data/types';
 import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type BashHit, type Foe } from './combat';
 import type { Forest, ForestPine } from './forest';
@@ -6,8 +6,8 @@ import { hitList, hitPower, reachExtra, sweepExtra } from './heroes';
 import { towerRanks, wallRank } from './keep';
 import { edgeDist } from './monsters';
 import type { RepairSnap } from './repair';
-import { inWalls, type Town } from './town';
-import { GATE, sidesToMend } from './walls';
+import { inWalls, type PlotId, type Town } from './town';
+import { GATE_W, sidesToMend } from './walls';
 
 /**
  * The heroes nobody is playing. Each has a job in the camp and does it without being asked:
@@ -101,9 +101,9 @@ export function jobText(id: HeroId, level: number): string {
 /** Where a hero waits when there is nothing to do. */
 export function helperPost(id: HeroId, town: Town): { x: number; y: number } {
   const { ring } = town;
-  if (id === 'pip') return { x: GATE[0] - 1.6, y: ring.b + 2.4 };
+  if (id === 'pip') return { x: town.gate - GATE_W / 2 - 1.6, y: ring.b + 2.4 };
   if (id === 'mira') return { x: (ring.l + ring.r) / 2 + 4.5, y: ring.t + 2.4 };
-  const pad = COURT_PADS.find((p) => p.id === id)!;
+  const pad = town.court.find((p) => p.id === id)!;
   return { x: pad.x, y: pad.y };
 }
 
@@ -127,7 +127,7 @@ export function hurtParts(s: RepairSnap, town: Town): Hurt[] {
   const { ring } = town;
   const cx = (ring.l + ring.r) / 2;
   const cy = (ring.t + ring.b) / 2;
-  const sides = [{ x: cx, y: ring.t + 2 }, { x: ring.l + 2, y: cy }, { x: ring.r - 2, y: cy }, { x: GATE[0] - 3, y: ring.b - 1.5 }];
+  const sides = [{ x: cx, y: ring.t + 2 }, { x: ring.l + 2, y: cy }, { x: ring.r - 2, y: cy }, { x: town.gate - GATE_W / 2 - 3, y: ring.b - 1.5 }];
   const rank = wallRank(s);
   for (const i of sidesToMend(s.outposts, rank)) {
     const yard = town.yards.find((y) => y.side === i);
@@ -135,12 +135,12 @@ export function hurtParts(s: RepairSnap, town: Town): Hurt[] {
     if (at) add(at, { kind: 'wall', i }, s.wallHp[i] ?? maxWallEdgeHp(rank), maxWallEdgeHp(rank));
   }
   towerRanks(s).forEach((level, i) => {
-    const slot = town.slots[i] ?? TOWER_SLOTS[i];
+    const slot = town.slots[i];
     const max = maxTowerHp(level > 0, level);
     add({ x: slot.x + (slot.x < cx ? 2.4 : -2.4), y: slot.y + (slot.y < cy ? 2 : -1) }, { kind: 'tower', i }, s.towerHp[i] ?? max, max);
   });
   for (const id of Object.keys(s.buildingLevels) as BuildingId[]) {
-    const plot = PLOTS[id as keyof typeof PLOTS];
+    const plot = town.plots[id as PlotId];
     const max = maxBuildingHp(id, s.buildingLevels[id] ?? 0);
     if (plot) add({ x: plot.x, y: plot.y + 2.6 }, { kind: 'building', id }, s.buildingHp[id] ?? max, max);
   }
@@ -169,7 +169,7 @@ function walk(h: Helper, to: { x: number; y: number }, scene: Scene, dt: number)
   if (scene.wall > 0 && h.id !== 'blink') {
     const inside = inWalls(ring, yards, h);
     if (inside !== inWalls(ring, yards, to)) {
-      const x = (GATE[0] + GATE[1]) / 2;
+      const x = scene.town.gate;
       const door = { x, y: ring.b + (inside ? -1 : 1) };
       // Line up with the opening, then go straight through it.
       aim = Math.abs(h.x - x) > 1.2 ? door : { x, y: ring.b + (inside ? 1.5 : -1.5) };
@@ -253,7 +253,7 @@ function stepBlink(h: Helper, scene: Scene, now: number, dt: number, deeds: Help
     full || h.home ? undefined : old && mayFetch(old, scene) ? old : closest(scene.woods.pines.filter((p) => mayFetch(p, scene)), (p) => far(p, h));
   if (!pine) {
     if (!h.wood) return goPost({ ...h, home: false, tree: undefined }, scene, dt);
-    const door = { x: PLOTS.store.x + 3.4, y: PLOTS.store.y + 3 };
+    const door = { x: scene.town.plots.store.x + 3.4, y: scene.town.plots.store.y + 3 };
     const went = walk({ ...h, home: true, tree: undefined }, door, scene, dt);
     if (!went.there) return went.h;
     deeds.push({ kind: 'store', wood: h.wood, from: { x: h.x, y: h.y } });

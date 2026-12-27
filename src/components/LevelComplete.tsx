@@ -3,12 +3,16 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LAND_END, LEVELS } from '../data/campaign';
+import { NOTHING_BUILT } from '../data/catalog';
 import { STORY_ART } from '../data/storyArt';
 import { siteArt } from '../data/buildingArt';
 import { newOnMap } from '../game/build';
 import { XP } from '../game/heroes';
 import { withBonus } from '../game/perks';
-import { ringArea } from '../game/town';
+import { landData } from '../game/town';
+import { newFoeOn } from '../game/tricks';
+import { MONSTER_FACE } from '../data/actorArt';
+import { monsterOf } from '../game/monsters';
 import { currentLevel, levelGoals, levelsCleared } from '../game/progress';
 import { sceneDue } from '../game/scenes';
 import { useKidsStore, useProgress } from '../store/kidsStore';
@@ -57,9 +61,9 @@ export function LevelComplete() {
   const played = currentLevel(snap);
   const next = won ? LEVELS[snap.levelsSeen + 1] : snap.levelsSeen < LEVELS.length ? played : undefined;
   const opens = next && newOnMap(next.n);
-  const grows = next && next.n > 1 && ringArea(next.n) > ringArea(next.n - 1);
-  // The next map starts with nothing counted yet.
-  const fresh = won ? { ...snap, raidsShooed: 0, spotStage: 0, revealedMines: [] } : snap;
+  const foe = next && newFoeOn(next.n);
+  // The next map starts on empty land, with nothing counted yet.
+  const fresh = won ? { ...snap, raidsShooed: 0, spotStage: 0, revealedMines: [], buildingLevels: { ...NOTHING_BUILT, castle: 1 } } : snap;
 
   return (
     <View style={styles.cover} accessibilityViewIsModal>
@@ -81,6 +85,9 @@ export function LevelComplete() {
               <Text style={styles.up}>{won ? `Next: Level ${next.n}` : `Level ${next.n}`}</Text>
               <Text style={styles.name}>{next.name}</Text>
               <Text style={styles.story}>{next.story}</Text>
+              {won ? (
+                <Text style={styles.opensText}>{`A new land: ${landData(next.n).name}. You build a new town here. Your heroes, their levels and their skills come along.`}</Text>
+              ) : null}
               {levelGoals(next, fresh).map((goal) => (
                 <GoalLine key={goal.id} goal={goal} />
               ))}
@@ -89,7 +96,16 @@ export function LevelComplete() {
                   <Image source={siteArt(opens.id, 1)} style={styles.opensArt} resizeMode="contain" />
                   <View style={styles.opensCopy}>
                     <Text style={styles.up}>{`New to build: ${opens.name}`}</Text>
-                    <Text style={styles.opensText}>{`${grows ? 'Your walls move out to make room. ' : ''}${opens.blurb}`}</Text>
+                    <Text style={styles.opensText}>{opens.blurb}</Text>
+                  </View>
+                </View>
+              ) : null}
+              {foe ? (
+                <View style={styles.opens}>
+                  <Image source={MONSTER_FACE[foe]} style={styles.foeArt} resizeMode="contain" />
+                  <View style={styles.opensCopy}>
+                    <Text style={styles.up}>{`New enemy: ${monsterOf({ kind: foe }).many.toLowerCase()}`}</Text>
+                    <Text style={styles.opensText}>{monsterOf({ kind: foe }).news}</Text>
                   </View>
                 </View>
               ) : null}
@@ -116,6 +132,7 @@ export function LevelComplete() {
 const styles = StyleSheet.create({
   opens: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   opensArt: { width: 84, height: 84 },
+  foeArt: { width: 64, height: 64, marginHorizontal: 10 },
   opensCopy: { flex: 1, gap: 2 },
   opensText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: colors.ink },
   cover: {

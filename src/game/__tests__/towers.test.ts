@@ -1,7 +1,8 @@
 import type { Foe } from '../combat';
 import { ARROW_MS, TOWER_SHOT_MS, arrowHit, towerRange, landArrow, nextTowerShot, roundTower, towerTarget } from '../towers';
-import { TOWER_SLOTS } from '../world';
+import { townOf } from '../town';
 
+const TOWER_SLOTS = townOf(1).slots;
 const troll = (id: string, x: number, y: number, hp = 3): Foe => ({ id, x, y, hp, max: 3, coins: 8, nextBash: 0 });
 const [first] = TOWER_SLOTS;
 const near = troll('a', first.x + 5, first.y);

@@ -68,6 +68,7 @@ describe('side quests that finish a level', () => {
   it('are how Mira joins, for free, and there is no way round', () => {
     expect(game().recruit('mira')).toMatchObject({ ok: false, message: expect.stringContaining('Free Mira') });
     game().countRaids(2);
+    useKidsStore.setState((s) => ({ buildingLevels: { ...s.buildingLevels, bakery: 1, lookout: 2 } }));
     expect(levelsCleared(game())).toBe(1);
     const { food, wood } = game().resources;
     expect(game().doQuest('gate').message).toContain('Mira joined');

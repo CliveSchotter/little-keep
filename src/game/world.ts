@@ -33,79 +33,10 @@ export type TreeDef = { id: string; x: number; y: number; wood: number; tile: st
 export type EnemyDef = { id: string; x: number; y: number; coins: number };
 export type MineDef = { id: string; x: number; y: number; coins: number; tile: string; cover: string[] };
 
-export const CAMP = { x: 50, y: 50 };
-
-/** Where the hero starts, and where the Camp button brings them: between the hut and the hall, off every square. */
-export const HOME = { x: 46.2, y: 50.4 };
-
-/**
- * Camp plots inside the tower ring.
- * `w` is the footprint as % of the whole 3×3 world — sprites must not exceed this.
- * The square that pays for each upgrade is in `PADS`, on the ground just below its building.
- */
-export const PLOTS = {
-  mill: { x: 40.9, y: 41.6, w: 6.4 },
-  workshop: { x: 59.1, y: 41.6, w: 6.4 },
-  farm: { x: 40.9, y: 53.2, w: 6.4 },
-  castle: { x: 50, y: 43.4, w: 9.2 },
-  hut: { x: 59.1, y: 53.2, w: 6.4 },
-  // A little west of the middle, so its square fits beside it.
-  store: { x: 49.2, y: 57, w: 9.4 },
-  // The yards that open as the town grows, see `townOf`. Far enough out that they never crowd the first camp.
-  bakery: { x: 32.4, y: 53.2, w: 6.4 },
-  cottage: { x: 67.6, y: 53.2, w: 6.4 },
-  mason: { x: 40.9, y: 29.5, w: 6.4 },
-  stable: { x: 67.6, y: 41.6, w: 6.4 },
-  fountain: { x: 50, y: 29.5, w: 6.4 },
-  archery: { x: 59.1, y: 29.5, w: 6.4 },
-  inn: { x: 32.4, y: 41.6, w: 6.4 },
-} as const;
-
-/**
- * Old Quill, by the campfire under the quest flag: on the village square in front of the hut, across from where the hero starts.
- * It is the only gap in the first camp that is big enough, so `w` and `h` are all the ground Quill's picture covers, in % of the
- * world, and `FLAG` is its middle. The tests keep it off every square, building and gate on every map.
- */
-export const FLAG = { x: 53.87, y: 49.75, w: 4.8, h: 5.7 };
-
-/** The corners of the first camp. Later maps have theirs further out, see `townOf`. */
-export const TOWER_SLOTS = [
-  { i: 0, x: 36.5, y: 36.5 },
-  { i: 1, x: 63.5, y: 36.5 },
-  { i: 2, x: 36.5, y: 63.5 },
-  { i: 3, x: 63.5, y: 63.5 },
-];
-
 /** Side of an empty plot, of a corner without a tower, and of the square in front of a building, in % of the world. */
 export const PLOT_SIZE = 5.6;
 export const CORNER_SIZE = 4.4;
 export const PAD_SIZE = 3.8;
-
-/** The squares in front of buildings, not of towers: those are in `padFor`. The hall's takes what is on your back, the rest pay for the next level. */
-export const PADS = {
-  mill: { x: 40.9, y: 47.3 },
-  workshop: { x: 59.1, y: 47.3 },
-  farm: { x: 40.9, y: 59.2 },
-  // A step west of the middle, to leave Old Quill room on the east side of the square.
-  castle: { x: 49.5, y: 50.2 },
-  hut: { x: 59.1, y: 59.2 },
-  // Beside the hall and inside the wall. Right below the hall it would lie under the gate.
-  store: { x: 55.2, y: 58 },
-  bakery: { x: 32.4, y: 59.2 },
-  cottage: { x: 67.6, y: 59.2 },
-  mason: { x: 40.9, y: 35.4 },
-  stable: { x: 67.6, y: 47.3 },
-  fountain: { x: 50, y: 35.4 },
-  archery: { x: 59.1, y: 35.4 },
-  inn: { x: 32.4, y: 47.3 },
-} as const;
-
-/** Courtyard invite pads for unrecruited friends, clear of the hall, every square, Old Quill, and the joystick and action button on short screens. */
-export const COURT_PADS: { id: 'mira' | 'blink' | 'nana'; x: number; y: number }[] = [
-  { id: 'mira', x: 44.9, y: 46.4 },
-  { id: 'blink', x: 45, y: 55.4 },
-  { id: 'nana', x: 55.6, y: 44.4 },
-];
 
 /** Early / mid / late look. Size stays the plot — art changes, it does not grow out of tile. */
 export function buildingPhase(level: number, maxLevel: number): 1 | 2 | 3 {
@@ -155,26 +86,19 @@ export function mineCover(at: { x: number; y: number }, name = 'n'): TreeDef[] {
 
 const FIRST_MINE = localToWorld(1, 0, 0.5, 0.44);
 
-/**
- * The gold mine just outside the south gate. The south wall never moves, so it is in the same place on every map,
- * and once it is found it stays found, like the rest of the camp.
- */
+/** The gold mine just outside the gate of every town, see `Town`. */
 export const CAMP_MINE_ID = 'gold-camp';
-const CAMP_MINE_AT = { x: 60, y: 76.3 };
-const CAMP_MINE_COVER = mineCover(CAMP_MINE_AT, 'c');
-export const CAMP_MINE: MineDef = {
-  id: CAMP_MINE_ID,
-  ...CAMP_MINE_AT,
-  coins: 3,
-  tile: cellKey(1, 2),
-  cover: CAMP_MINE_COVER.map((t) => t.id),
-};
+/** The trees on it have the same names on every map. */
+export const campMineCover = (at: { x: number; y: number }) => mineCover(at, 'c');
 
-/** Where the watch towers at the camp's mine stand: on the south corners of its yard. */
-export const OUTPOST_SLOTS = [
-  { i: 4, x: 54.2, y: 81.6 },
-  { i: 5, x: 65.8, y: 81.6 },
-];
+export function campMineAt(at: { x: number; y: number }): MineDef {
+  const t = tileOf(at.x, at.y);
+  return { id: CAMP_MINE_ID, x: at.x, y: at.y, coins: 3, tile: cellKey(t.c, t.r), cover: campMineCover(at).map((c) => c.id) };
+}
+
+/** Where it is on map 1. */
+const FIRST_CAMP_MINE = { x: 60, y: 76.3 };
+
 export const OUTPOST_COST = { wood: 9, coins: 9 };
 /** What each of those towers adds to every dig at that mine. */
 export const OUTPOST_COINS = 2;
@@ -185,7 +109,7 @@ export function digCoins(mine: MineDef, outposts: boolean[]): number {
 }
 
 /** The big pines. `FOREST` adds the smaller ones around them; every pine there can be chopped. */
-export const TREES: TreeDef[] = [...FOREST_TREES, ...mineCover(FIRST_MINE), ...CAMP_MINE_COVER];
+export const TREES: TreeDef[] = [...FOREST_TREES, ...mineCover(FIRST_MINE), ...campMineCover(FIRST_CAMP_MINE)];
 
 /** The gold vein of map 1, hidden under the north-woods cluster. Other maps have theirs elsewhere, see `forestOf`. */
 export const MINES: MineDef[] = [
@@ -196,7 +120,7 @@ export const MINES: MineDef[] = [
     tile: cellKey(1, 0),
     cover: ['cover-n0', 'cover-n1', 'cover-n2'],
   },
-  CAMP_MINE,
+  campMineAt(FIRST_CAMP_MINE),
 ];
 
 export function mineIsOpen(mine: MineDef, chopped: Record<string, boolean> | string[]) {

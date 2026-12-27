@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { collectYield } from '../../game/economy';
-import { CAMP_MINE, digCoins } from '../../game/world';
+import { landOf } from '../../game/town';
+import { digCoins } from '../../game/world';
 import { useKidsStore } from '../kidsStore';
+
+const CAMP_MINE = landOf(1).mine;
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock')
@@ -212,7 +215,7 @@ describe('playing', () => {
     expect([game().carryingWood, game().carryingCoins]).toEqual([20, 20]);
   });
 
-  it('finds the gold mine by the camp, takes its towers, and keeps both on the next map', () => {
+  it('finds the gold mine by the camp, takes its towers, and starts the next map on empty land', () => {
     const game = () => useKidsStore.getState();
     expect(game().payInto('outpost-0').ok).toBe(false);
     expect(game().chopTree('cover-c0').message).toContain('glitters');
@@ -226,7 +229,8 @@ describe('playing', () => {
 
     useKidsStore.setState((s) => ({ questsDone: ['baker'], buildingLevels: { ...s.buildingLevels, lookout: 4 } }));
     game().seeLevels();
-    expect(game()).toMatchObject({ levelsSeen: 1, revealedMines: ['gold-camp'], outposts: [true, false] });
+    expect(game()).toMatchObject({ levelsSeen: 1, revealedMines: [], outposts: [false, false], towerLevels: [0, 0, 0, 0], questsDone: ['baker'], recruited: ['pip'] });
+    expect(game().buildingLevels).toMatchObject({ castle: 1, farm: 0, lookout: 0 });
   });
 });
 

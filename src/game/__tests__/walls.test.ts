@@ -1,7 +1,7 @@
 import { ALL_SITES, padFor } from '../pads';
 import type { BuildingId } from '../../data/types';
 import { clampToWalls } from '../combat';
-import { MINE_YARDS, OPEN_SCALE, inWalls, openYards, townOf } from '../town';
+import { OPEN_SCALE, inWalls, openYards, townOf } from '../town';
 import {
   WALL_MAX_RANK, WALL_NAMES, fullWallHp, gateOpen, gateways, nextWall, runesFlash, savedWallHp, sidesToMend, thornPrick, wallBash, wallLook, wallPieces, wallPoint, wallRuns, wallSides,
 } from '../walls';
@@ -34,7 +34,7 @@ it('runs from corner to corner on every map, with the gate on the road', () => {
     expect(wallRuns(town, 0)).toEqual([{ flat: true, x: ring.l, y: ring.t, length: ring.r - ring.l }]);
     expect(wallRuns(town, 2)[0]).toMatchObject({ flat: false, x: ring.r, y: ring.t });
     const [west, east] = wallRuns(town, 3);
-    expect((west.x + west.length + east.x) / 2).toBeCloseTo(50);
+    expect((west.x + west.length + east.x) / 2).toBeCloseTo(town.gate);
     expect(east.x + east.length).toBeCloseTo(ring.r);
   }
 });
@@ -54,7 +54,7 @@ describe('the gates', () => {
   });
 
   it('open for the hero, one at a time', () => {
-    expect(gateOpen(camp, b, { x: 46, y: 50 }, [])).toBe(false);
+    expect(gateOpen(camp, b, { x: 46, y: 45 }, [])).toBe(false);
     expect(gateOpen(camp, b, { x: mid(camp), y: b + 4 }, [])).toBe(true);
     expect(gateOpen(mine, b, { x: mid(camp), y: b + 4 }, [])).toBe(false);
     expect(gateOpen(mine, b, { x: mid(mine), y: b - 3 }, [])).toBe(true);
@@ -62,7 +62,7 @@ describe('the gates', () => {
 
   it('stay shut on a raider until the hero is in them', () => {
     const raider = [{ x: mid(camp) + 1, y: b + 0.6 }];
-    expect(gateOpen(camp, b, { x: 46, y: 50 }, raider)).toBe(false);
+    expect(gateOpen(camp, b, { x: 46, y: 45 }, raider)).toBe(false);
     expect(gateOpen(camp, b, { x: mid(camp), y: b - 4 }, raider)).toBe(false);
     expect(gateOpen(camp, b, { x: mid(camp), y: b - 1 }, raider)).toBe(true);
   });
@@ -77,8 +77,6 @@ it('says what the next wall takes', () => {
 });
 
 describe('the yard round the mine', () => {
-  const yard = MINE_YARDS[0].ring;
-
   it('opens once both mine towers and a wall stand', () => {
     expect(openYards([true, true], 0)).toEqual([]);
     expect(openYards([true, false], 2)).toEqual([]);
@@ -86,16 +84,18 @@ describe('the yard round the mine', () => {
     expect(openYards([true, true], 1)).toEqual([0]);
   });
 
-  it.each([1, 2, 3, 4, 10])('hangs under the south wall of map %i, with a door to it', (n) => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])('hangs under the south wall of map %i, with a door to it', (n) => {
     const town = townOf(n, [0]);
     expect(wallSides(town)).toEqual([0, 1, 2, 3, 4]);
     const south = wallRuns(town, 3);
-    for (const x of [50, 57]) expect(south.some((r) => x > r.x && x < r.x + r.length)).toBe(false);
+    const [yard] = town.yards;
+    for (const x of [town.gate, (yard.door[0] + yard.door[1]) / 2]) expect(south.some((r) => x > r.x && x < r.x + r.length)).toBe(false);
     expect(south[south.length - 1].x + south[south.length - 1].length).toBeCloseTo(town.ring.r);
     expect([...south, ...wallRuns(town, 4)].every((r) => r.length > 0)).toBe(true);
-    expect(inWalls(town.ring, town.yards, { x: 60, y: 76.3 })).toBe(true);
+    expect(inWalls(town.ring, town.yards, town.mine)).toBe(true);
     expect(town.tiles).toContain('1,2');
-    expect(wallPoint(town, { x: 60, y: 83 })).toEqual({ x: 60, y: yard.b });
+    const under = { x: town.mine.x, y: yard.b + 1 };
+    expect(wallPoint(town, under)).toEqual({ x: under.x, y: yard.b });
   });
 
   it('stops trolls from every side, and keeps the camp shut when it breaks', () => {
@@ -159,8 +159,9 @@ describe('the camp opened up by a mine', () => {
     const [[was]] = gateways(before);
     const [[from, to], door] = gateways(after);
     expect(from).toBeGreaterThan(was);
-    expect((from + to) / 2).toBeCloseTo(50);
-    expect(door[0]).toBeGreaterThan(after.yards[0].l);
-    expect(to).toBeLessThan(after.yards[0].l);
+    expect((from + to) / 2).toBeCloseTo(after.gate);
+    const [{ l, r }] = after.yards;
+    expect(door[0] > l && door[1] < r).toBe(true);
+    expect(to < l || from > r).toBe(true);
   });
 });

@@ -3,7 +3,7 @@ import { maxWallEdgeHp } from './combat';
 import { towerRanks, wallRank, type KeepSnap } from './keep';
 import type { MonsterKind } from './monsters';
 import { WALL_SIDES, drawScale, openYards, type Town } from './town';
-import { CAMP, FORT_NAMES } from './world';
+import { FORT_NAMES } from './world';
 
 /** What each wall is called, from the first one up. The wall has the rank of the weakest corner tower. */
 export const WALL_NAMES = ['', 'log palisade', "knight's wall", 'ironthorn wall', 'rune wall'] as const;
@@ -50,10 +50,7 @@ export const GATE_W = 5.94;
 /** A straight stretch of wall, in % of the world. It runs right when `flat`, and down when not. */
 export type WallRun = { flat: boolean; x: number; y: number; length: number };
 
-export type Walls = Pick<Town, 'ring' | 'yards'>;
-
-/** The two sides of the gate, which stays on the road. */
-export const GATE = [CAMP.x - GATE_W / 2, CAMP.x + GATE_W / 2];
+export type Walls = Pick<Town, 'ring' | 'yards' | 'gate'>;
 
 /** The sides that stand, by their number: north, west, east and south, then those of its mine yards. */
 export function wallSides({ yards }: Walls): number[] {
@@ -61,7 +58,7 @@ export function wallSides({ yards }: Walls): number[] {
 }
 
 /** One side of the wall. The south side leaves room for its `gateways`. */
-export function wallRuns({ ring, yards }: Walls, side: number): WallRun[] {
+export function wallRuns({ ring, yards, gate }: Walls, side: number): WallRun[] {
   const { l, r, t, b } = ring;
   if (side === 1 || side === 2) return [{ flat: false, x: side === 1 ? l : r, y: t, length: b - t }];
   if (side === 0) return [{ flat: true, x: l, y: t, length: r - l }];
@@ -76,7 +73,7 @@ export function wallRuns({ ring, yards }: Walls, side: number): WallRun[] {
   }
   const runs: WallRun[] = [];
   let x = l;
-  for (const [from, to] of gateways({ ring, yards }).sort((p, q) => p[0] - q[0])) {
+  for (const [from, to] of gateways({ ring, yards, gate }).sort((p, q) => p[0] - q[0])) {
     if (from > x) runs.push({ flat: true, x, y: b, length: from - x });
     x = Math.max(x, to);
   }
@@ -85,9 +82,9 @@ export function wallRuns({ ring, yards }: Walls, side: number): WallRun[] {
 }
 
 /** The ways through the south wall, as [west, east]: the camp's gate, then the door to each mine yard. */
-export function gateways({ yards }: Walls): [number, number][] {
+export function gateways({ yards, gate }: Walls): [number, number][] {
   const half = (GATE_W / 2) * drawScale(yards);
-  return [[CAMP.x - half, CAMP.x + half], ...yards.map((y) => y.door)];
+  return [[gate - half, gate + half], ...yards.map((y) => y.door)];
 }
 
 /** How close the hero comes before a gate opens, how close a raider keeps it shut, and where the hero walks through it. */

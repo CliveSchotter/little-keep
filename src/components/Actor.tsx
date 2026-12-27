@@ -16,7 +16,7 @@ import {
 import { DRUM_ART } from '../data/storyArt';
 import { BASH_MS, type Foe } from '../game/combat';
 import { monsterOf } from '../game/monsters';
-import { CAMP } from '../game/world';
+import { DIG_MS, digging, flies, hidden, shielded } from '../game/tricks';
 import { colors } from '../theme/theme';
 
 type SpriteProps = {
@@ -82,15 +82,22 @@ const TROLL_STEP_MS = 760;
 /** The fist lands on the fifth of six frames, and the damage at the start of each bash. */
 const BASH_PHASE = 4 / 6;
 
-/** A troll, goblin or giant on the field: it stomps in, bashes, flinches when hit, and runs off when shooed. */
-export function Troll({ foe, size: usual, targeted }: { foe: Foe; size: number; targeted: boolean }) {
+/** How far through the ground a digger has sunk: down in the first part, up in the last. */
+function sunk(foe: Foe, now: number) {
+  if (!digging(foe, now)) return 0;
+  const left = ((foe.digsUntil ?? 0) - now) / DIG_MS;
+  return Math.min(1, (1 - left) * 3);
+}
+
+/** A troll or one of its friends on the field. `middle` is the x of the camp's middle: it stomps in, bashes, flinches when hit, and runs off when shooed. */
+export function Troll({ foe, size: usual, targeted, middle }: { foe: Foe; size: number; targeted: boolean; middle: number }) {
   const { size: scale, pace } = monsterOf(foe);
   const size = usual * (foe.boss ? 1.55 : scale);
   // Small feet patter, and a giant takes its time.
   const stepMs = TROLL_STEP_MS * Math.sqrt(scale / pace);
   const [hurt] = useState(() => new Animated.Value(0));
   const [flee] = useState(() => new Animated.Value(0));
-  const [dir, setDir] = useState(foe.x <= CAMP.x ? 1 : -1);
+  const [dir, setDir] = useState(foe.x <= middle ? 1 : -1);
   const [gone, setGone] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const lastX = useRef(foe.x);
@@ -130,10 +137,13 @@ export function Troll({ foe, size: usual, targeted }: { foe: Foe; size: number; 
 
   if (shooed && gone) return null;
   const dazed = !shooed && now < (foe.dazedUntil ?? 0);
-  const bashing = !shooed && !dazed && now < foe.nextBash + 200;
+  const casting = !shooed && !dazed && now < (foe.castsUntil ?? 0);
+  const down = shooed ? 0 : sunk(foe, now);
+  const bounced = !shooed && shielded(foe) && now - (foe.blockedAt ?? 0) < 420;
+  const bashing = !shooed && !dazed && (casting || down > 0 || now < foe.nextBash + 200);
   // One that has taken its wood waits by the hut, unmoving, until it is shooed.
   const waiting = !shooed && !bashing && (foe.raided || foe.still || dazed);
-  const away = foe.x <= CAMP.x ? -1 : 1;
+  const away = foe.x <= middle ? -1 : 1;
   return (
     <View
       style={{
@@ -179,7 +189,9 @@ export function Troll({ foe, size: usual, targeted }: { foe: Foe; size: number; 
           ],
         }}
       >
-        <View style={[styles.shadow, { width: size * 0.7, height: size * 0.2, left: size * 0.15 }]} />
+        <View style={[styles.shadow, { width: size * (flies(foe) ? 0.5 : 0.7), height: size * (flies(foe) ? 0.14 : 0.2), left: size * (flies(foe) ? 0.25 : 0.15) }]} />
+        <View style={down > 0 ? { height: size, overflow: 'hidden' } : null}>
+        <View style={{ opacity: hidden(foe) ? 0.14 : 1, transform: [{ translateY: down * size * 0.72 }] }}>
         <Sprite
           who={foe.kind ?? 'troll'}
           action={bashing ? 'attack' : waiting ? 'idle' : 'walk'}
@@ -189,6 +201,11 @@ export function Troll({ foe, size: usual, targeted }: { foe: Foe; size: number; 
           phase={bashing ? BASH_PHASE : 0}
           take={bashing ? foe.nextBash : 0}
         />
+        </View>
+        </View>
+        {down > 0 ? <View style={[styles.mound, { width: size * 0.8, height: size * 0.26, left: size * 0.1 }]} /> : null}
+        {bounced ? <View style={[styles.bounce, { width: size * 0.6, height: size * 0.6, left: size * 0.12, top: size * 0.3 }]} /> : null}
+        {casting ? <View style={[styles.spell, { width: size * 0.9, height: size * 0.9, left: size * 0.05 }]} /> : null}
         {foe.boss ? (
           <Image
             source={DRUM_ART}
@@ -233,6 +250,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(242, 193, 78, 0.28)',
   },
   dust: { position: 'absolute', bottom: 2, width: 14, height: 14, borderRadius: 7, backgroundColor: '#F1E4C6' },
+  mound: { position: 'absolute', bottom: -2, borderRadius: 999, borderWidth: 2, borderColor: '#5B3A24', backgroundColor: '#8E6239' },
+  bounce: { position: 'absolute', borderRadius: 999, borderWidth: 4, borderColor: '#FFF6DC', backgroundColor: 'rgba(255, 246, 220, 0.3)' },
+  spell: { position: 'absolute', borderRadius: 999, borderWidth: 3, borderColor: '#BFF1FF', backgroundColor: 'rgba(120, 214, 255, 0.28)' },
   stars: { position: 'absolute', top: -14, fontSize: 18 },
   hpTrack: {
     width: 28,

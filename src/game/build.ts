@@ -4,8 +4,8 @@ import type { BuildingId, Fund, Resources, TownBuildingId } from '../data/types'
 import { collectYield, scaleCost } from './economy';
 import { TOWER_MAX_RANK, keepCanGrow, towerCanGrow, towerRanks, type KeepSnap } from './keep';
 import { pace, withBonus, woodHeals } from './perks';
-import { inRing, townOf } from './town';
-import { CAMP_MINE_ID, FORT_NAMES, OUTPOST_COINS, OUTPOST_COST, PLOTS, TOWER_COST } from './world';
+import { landOf, type PlotId } from './town';
+import { CAMP_MINE_ID, FORT_NAMES, OUTPOST_COINS, OUTPOST_COST, TOWER_COST } from './world';
 
 export type BuildSite = 'castle' | 'farm' | 'hut' | 'workshop' | 'mill' | TownBuildingId | `tower-${number}` | `outpost-${number}`;
 
@@ -56,11 +56,9 @@ export function newOnMap(n: number) {
   return BUILDINGS.find((b) => b.fromMap === n);
 }
 
-/** Whether a plot is marked out on this map: it has room inside the walls, and opens now or on the next map. */
+/** Whether the town of this map has a place for it. Every town has its corners and its mine, and its own choice of buildings. */
 export function onMap(site: BuildSite, n: number): boolean {
-  if (!TOWN_SITES.includes(site as TownBuildingId)) return true;
-  const from = BUILDINGS.find((b) => b.id === site)?.fromMap ?? 1;
-  return n + 1 >= from && inRing(townOf(n).ring, PLOTS[site as TownBuildingId]);
+  return !CAMP_SITES.includes(site) || Boolean(landOf(n).plots[site as PlotId]);
 }
 
 export function isBuildSite(target: string): target is BuildSite {
@@ -85,8 +83,12 @@ export function outpostRank(state: Pick<BuildSnap, 'outposts'>, i: number, wall:
   return state.outposts?.[i] ? Math.max(1, wall) : 0;
 }
 
-export function buildDiscount(state: KeepSnap): number {
-  return (state.buildingLevels.workshop ?? 0) * 0.08;
+/** Every town starts from nothing, so on later maps, where there is more to build, everything costs less. */
+const LAND_DISCOUNT = 0.05;
+const LAND_DISCOUNT_MAX = 0.4;
+
+export function buildDiscount(state: KeepSnap & { levelsSeen?: number }): number {
+  return (state.buildingLevels.workshop ?? 0) * 0.08 + Math.min(LAND_DISCOUNT_MAX, LAND_DISCOUNT * (state.levelsSeen ?? 0));
 }
 
 function costLines(state: BuildSnap, cost: Partial<Resources>, fund?: Fund): CostLine[] {
