@@ -30,7 +30,7 @@ import {
   maxWallEdgeHp,
   type Foe,
 } from '../game/combat';
-import { CHOP_RULES, CREATURE_WAITS_MS, jumpsOutAt, chopRoll, creatureOf, findOf, pineRolls, pineSurprises, treasureCoins } from '../game/chopLuck';
+import { CREATURE_WAITS_MS, FIND_COINS, WOOD_DIE, chopRoll, creatureOf, jumpsOutAt, pineRolls, pineSurprises } from '../game/chopLuck';
 import { forestOf, goalTree, nearestTree, pineById, treeOnWalk, type ForestPine } from '../game/forest';
 import { wallRank } from '../game/keep';
 import { ALL_SITES, HALL_PAD, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../game/pads';
@@ -99,7 +99,7 @@ import { FALL_MS, FOREST_FLOOR, FallingPine, Pine, pineHides, pineInView, pineTa
 import { FlyingPiece, type Fly } from './FlyingPiece';
 import { Ground } from './Ground';
 import { GuideStrip, STRIP_PX } from './GuideStrip';
-import { CHOP_ROLL_MS, CHOP_SHOW_MS, ChopDie, type ChopRoll } from './ChopDie';
+import { TreeFind } from './TreeFind';
 import { CampHelper } from './CampHelper';
 import { Gate } from './Gate';
 import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
@@ -174,6 +174,7 @@ const STEP_MS = 440;
 const GATE = { x: 50, y: 63.5 };
 const HIT_MS: Record<HeroId, number> = { pip: 400, mira: 520, blink: 460, nana: 600 };
 
+type Hiding = { id: string; x: number; y: number; side: number };
 type Drop = { id: string; x: number; y: number; kind: 'coin' | 'wood'; n: number };
 
 function canMine(mine: MineDef, chopped: Record<string, boolean>, revealed: string[]) {
@@ -371,7 +372,8 @@ export function KeepField() {
   const [chopId, setChopId] = useState<string | null>(null);
   const [helpers, setHelpers] = useState<Helper[]>([]);
   const [felled, setFelled] = useState<{ id: string; away: 1 | -1 } | null>(null);
-  const [chopRolls, setChopRolls] = useState<ChopRoll[]>([]);
+  /** The fallen pine that hides something, and the side its die will land on. The field waits until the player has seen it. */
+  const [hiding, setHiding] = useState<Hiding | null>(null);
   const [mineId, setMineId] = useState<string | null>(null);
   const [mineCool, setMineCool] = useState<Record<string, number>>({});
   const [foes, setFoes] = useState<Foe[]>([]);
@@ -450,9 +452,7 @@ export function KeepField() {
   const playedRef = useRef<HeroId | null>(null);
   const chopUntil = useRef(0);
   const chopTarget = useRef<string | null>(null);
-  /** The dice over the stumps, thrown and lying still. */
-  const chopRollsRef = useRef<ChopRoll[]>([]);
-  const rulesSaid = useRef(false);
+  const hidingRef = useRef<Hiding | null>(null);
   const mineUntil = useRef(0);
   const mineTarget = useRef<string | null>(null);
   const mineCoolRef = useRef<Record<string, number>>({});
@@ -670,6 +670,8 @@ export function KeepField() {
       last = nowTick;
       // Hold everything still behind a story card.
       if (storyWaits(useKidsStore.getState())) return;
+      // And while a fallen tree shows what it hides.
+      if (hidingRef.current) return;
       const who = avatarRef.current;
       const level = heroLevel(who);
       const reachNow = heroReach(who, level);
@@ -748,30 +750,16 @@ export function KeepField() {
           setChopped((s) => ({ ...s, [id]: true }));
           const firstRoll = bagNow.levelsSeen === 0 && !bagNow.choppedTrees.some((t) => pineById(t, woods)?.main);
           chopTreeRef.current(id);
-          if (pineRolls(tree, woods) && pineSurprises(firstRoll)) {
-            chopRollsRef.current = [...chopRollsRef.current, { id, x: tree.x, y: tree.y, roll: chopRoll(firstRoll), lands: nowTick + CHOP_ROLL_MS, paid: false }];
-            setChopRolls(chopRollsRef.current);
-            if (!rulesSaid.current) {
-              rulesSaid.current = true;
-              useKidsStore.getState().say(CHOP_RULES);
-            }
+          const raid = foesRef.current.some((f) => f.hp > 0 && !f.still);
+          if (pineRolls(tree, woods) && pineSurprises(firstRoll, raid)) {
+            hidingRef.current = { id, x: tree.x, y: tree.y, side: chopRoll(firstRoll) };
+            setHiding(hidingRef.current);
           }
           if (tree.main) useKidsStore.getState().earnXp(XP.bigPine, who);
           setFelled({ id, away: tree.x >= posRef.current.x ? 1 : -1 });
           minesOpenRef.current = useKidsStore.getState().revealedMines;
           dropsRef.current = dropsRef.current.concat(burstDrops(tree.x, tree.y, tree.wood, 'wood', `${id}-w`));
         }
-      }
-
-      if (chopRollsRef.current.some((c) => (c.paid ? nowTick >= c.lands + CHOP_SHOW_MS : nowTick >= c.lands))) {
-        for (const c of chopRollsRef.current) {
-          if (c.paid || nowTick < c.lands) continue;
-          const coins = treasureCoins(c.roll);
-          if (coins) dropsRef.current = dropsRef.current.concat(burstDrops(c.x, c.y, coins, 'coin', `${c.id}-t`));
-          if (findOf(c.roll) === 'creature') foesRef.current = [...foesRef.current, { ...makeFoe(creatureOf(chapter.n), chapter.n, `wild-${c.id}`, jumpsOutAt(c, posRef.current)), wild: true, setsOff: nowTick + CREATURE_WAITS_MS }];
-        }
-        chopRollsRef.current = chopRollsRef.current.filter((c) => nowTick < c.lands + CHOP_SHOW_MS).map((c) => (nowTick >= c.lands ? { ...c, paid: true } : c));
-        setChopRolls(chopRollsRef.current);
       }
 
       if (mineTarget.current && nowTick >= mineUntil.current) {
@@ -1217,6 +1205,22 @@ export function KeepField() {
     setFloats({ key: Date.now(), ...amounts });
   };
 
+  /** The die has been seen: what was hiding comes out by the stump, and the field goes on. */
+  const letOut = () => {
+    const h = hidingRef.current;
+    if (!h) return;
+    const find = WOOD_DIE[h.side];
+    if (FIND_COINS[find]) dropsRef.current = dropsRef.current.concat(burstDrops(h.x, h.y, FIND_COINS[find], 'coin', `${h.id}-t`));
+    if (find === 'creature') {
+      const foe = makeFoe(creatureOf(chapter.n), chapter.n, `wild-${h.id}`, jumpsOutAt(h, posRef.current));
+      foesRef.current = [...foesRef.current, { ...foe, wild: true, setsOff: Date.now() + CREATURE_WAITS_MS }];
+      // Closing the card renders before the next flush, which would take the creature away again.
+      setFoes(foesRef.current);
+    }
+    hidingRef.current = null;
+    setHiding(null);
+  };
+
   const startChop = (tree: ForestPine) => {
     chopUntil.current = Date.now() + chopMs(tree);
     chopTarget.current = tree.id;
@@ -1255,7 +1259,7 @@ export function KeepField() {
   };
 
   const doAction = () => {
-    if (chopTarget.current || mineTarget.current) return;
+    if (hidingRef.current || chopTarget.current || mineTarget.current) return;
     const act = actionNow();
     const { say, repair } = useKidsStore.getState();
     if (act.kind === 'fight') lastHit.current -= hitMs(HIT_MS[avatarRef.current], heroLevel(avatarRef.current)) / 2;
@@ -1994,10 +1998,6 @@ export function KeepField() {
             <FallingPine key={felled.id} pine={felledPine} season={map.season} worldW={inView.w} away={felled.away} />
           ) : null}
 
-          {chopRolls.map((c) => (
-            <ChopDie key={`die-${c.id}`} roll={c} map={chapter.n} />
-          ))}
-
           {towerShot ? <TowerArrow key={towerShot.at} shot={towerShot} world={world} /> : null}
           {shot ? (
             <View
@@ -2109,6 +2109,8 @@ export function KeepField() {
 
         </>
       )}
+
+      {hiding && !inScene ? <TreeFind key={hiding.id} side={hiding.side} map={chapter.n} onDone={letOut} /> : null}
 
       {selected && !inScene ? <FieldSheet target={selected} onClose={() => setSelected(null)} /> : null}
     </View>

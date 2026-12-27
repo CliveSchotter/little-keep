@@ -1,29 +1,13 @@
-import type { Rand } from './dice';
+import { rollSix, type Rand } from './dice';
 import type { Forest, ForestPine } from './forest';
-import { rollDie } from './luck';
 import { MONSTERS, type MonsterKind } from './monsters';
 
-/** What Old Quill's die finds in a big pine that falls. */
-export type Find = 'creature' | 'nothing' | 'treasure';
+/** What can be hiding in a big pine that falls. */
+export type Find = 'creature' | 'nothing' | 'coins' | 'treasure';
 
-/** The highest roll that wakes a creature, and the lowest that finds treasure. Between them are only leaves. */
-export const CREATURE_TO = 5;
-export const TREASURE_FROM = 13;
-
-export const TREASURE_COINS = 5;
-export const BIG_TREASURE_COINS = 15;
-
-/** Said at the first roll after the field opens. */
-export const CHOP_RULES = `Some big trees roll the die! ${TREASURE_FROM} or more: treasure. ${CREATURE_TO} or less: a creature to fight!`;
-
-export function findOf(roll: number): Find {
-  return roll <= CREATURE_TO ? 'creature' : roll >= TREASURE_FROM ? 'treasure' : 'nothing';
-}
-
-export function treasureCoins(roll: number): number {
-  if (findOf(roll) !== 'treasure') return 0;
-  return roll === 20 ? BIG_TREASURE_COINS : TREASURE_COINS;
-}
+/** The six sides of the wood die. They are pictures, all shown before the roll. */
+export const WOOD_DIE: readonly Find[] = ['creature', 'nothing', 'nothing', 'coins', 'coins', 'treasure'];
+export const FIND_COINS: Record<Find, number> = { creature: 0, nothing: 0, coins: 5, treasure: 15 };
 
 /** Big pines can roll. Those on gold or on the map's place already hide something. */
 export function pineRolls(pine: ForestPine, woods: Forest): boolean {
@@ -31,15 +15,16 @@ export function pineRolls(pine: ForestPine, woods: Forest): boolean {
 }
 
 /** The part of the big pines that roll. Which ones is chance, so each fall can be a surprise. */
-export const ROLL_CHANCE = 1 / 3;
+export const ROLL_CHANCE = 1 / 5;
 
-export function pineSurprises(first: boolean, rand: Rand = Math.random): boolean {
-  return first || rand() < ROLL_CHANCE;
+/** The game waits for the die, so a tree hides nothing while raiders are about. The first pine of a new game always does. */
+export function pineSurprises(first: boolean, raid: boolean, rand: Rand = Math.random): boolean {
+  return first || (!raid && rand() < ROLL_CHANCE);
 }
 
-/** The very first roll of a new game always finds treasure, so a player meets the good side of the die first. */
+/** The side that lands up, 0 to 5. The very first roll finds coins, so a player meets the good side of the die first. */
 export function chopRoll(first: boolean, rand: Rand = Math.random): number {
-  return first ? TREASURE_FROM + Math.min(19 - TREASURE_FROM, Math.floor(rand() * (20 - TREASURE_FROM))) : rollDie(rand);
+  return first ? WOOD_DIE.indexOf('coins') : rollSix(rand) - 1;
 }
 
 /** How long a woken creature stands by the hero before it goes for the camp. */
@@ -61,9 +46,16 @@ export function creatureOf(map: number): MonsterKind {
   return map >= MONSTERS.goblin.from ? 'goblin' : 'troll';
 }
 
-export function findSays(roll: number, map: number): string {
-  const find = findOf(roll);
-  if (find === 'creature') return `${MONSTERS[creatureOf(map)].one}! Fight!`;
-  if (find === 'nothing') return 'Just leaves 🍃';
-  return `${roll === 20 ? 'Big treasure' : 'Treasure'}! +${treasureCoins(roll)} 🪙`;
+/** What was found, what that means now, and the button that goes on with it. */
+export function findSays(find: Find, map: number): { title: string; text: string; go: string } {
+  switch (find) {
+    case 'creature':
+      return { title: `${MONSTERS[creatureOf(map)].one} was hiding!`, text: 'Shoo it before it runs to your camp.', go: 'Fight!' };
+    case 'nothing':
+      return { title: 'Only leaves!', text: 'Nothing was hiding in this tree.', go: 'Keep going' };
+    case 'coins':
+      return { title: `You found ${FIND_COINS.coins} coins!`, text: 'They are on the grass by the stump.', go: 'Get them!' };
+    case 'treasure':
+      return { title: 'Treasure!', text: `You found ${FIND_COINS.treasure} coins, by the stump.`, go: 'Get them!' };
+  }
 }

@@ -1,28 +1,25 @@
-import { CHOP_RULES, chopRoll, creatureOf, findOf, findSays, jumpsOutAt, pineRolls, pineSurprises, treasureCoins } from '../chopLuck';
+import { FIND_COINS, WOOD_DIE, chopRoll, creatureOf, findSays, jumpsOutAt, pineRolls, pineSurprises } from '../chopLuck';
 import { forestOf } from '../forest';
 import { makeFoe } from '../monsters';
 import { raidsOut } from '../raids';
 
 describe('the roll when a big pine falls', () => {
-  it('finds a creature, nothing or treasure', () => {
-    const finds = Array.from({ length: 20 }, (_, i) => findOf(i + 1));
-    expect(finds.filter((f) => f === 'creature')).toHaveLength(5);
-    expect(finds.filter((f) => f === 'nothing')).toHaveLength(7);
-    expect(finds.filter((f) => f === 'treasure')).toHaveLength(8);
-    expect([5, 6, 12, 13].map(findOf)).toEqual(['creature', 'nothing', 'nothing', 'treasure']);
-    expect([5, 12, 13, 19, 20].map(treasureCoins)).toEqual([0, 0, 5, 5, 15]);
+  it('has six sides: one creature, two of leaves, two of coins and one treasure', () => {
+    const sides = (f: string) => WOOD_DIE.filter((s) => s === f).length;
+    expect([sides('creature'), sides('nothing'), sides('coins'), sides('treasure')]).toEqual([1, 2, 2, 1]);
+    expect(WOOD_DIE.map((f) => FIND_COINS[f])).toEqual([0, 0, 0, 5, 5, 15]);
   });
 
-  it('starts a new game with treasure, and is a fair die after that', () => {
-    for (const r of [0, 0.5, 0.9999]) expect(findOf(chopRoll(true, () => r))).toBe('treasure');
-    expect(chopRoll(false, () => 0)).toBe(1);
-    expect(chopRoll(false, () => 0.9999)).toBe(20);
+  it('starts a new game with coins, and is a fair die after that', () => {
+    for (const r of [0, 0.5, 0.9999]) expect(WOOD_DIE[chopRoll(true, () => r)]).toBe('coins');
+    expect([0, 0.2, 0.4, 0.6, 0.8, 0.9999].map((r) => chopRoll(false, () => r))).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
-  it('comes for about one big pine in three, and always for the first', () => {
-    const tries = Array.from({ length: 300 }, (_, i) => pineSurprises(false, () => i / 300));
-    expect(tries.filter(Boolean)).toHaveLength(100);
-    expect(pineSurprises(true, () => 0.99)).toBe(true);
+  it('comes for one big pine in five, never in a raid, and always for the first', () => {
+    const tries = Array.from({ length: 300 }, (_, i) => pineSurprises(false, false, () => i / 300));
+    expect(tries.filter(Boolean)).toHaveLength(60);
+    expect(pineSurprises(false, true, () => 0)).toBe(false);
+    expect(pineSurprises(true, true, () => 0.99)).toBe(true);
   });
 
   it('is for big pines that hide nothing else', () => {
@@ -37,11 +34,11 @@ describe('the roll when a big pine falls', () => {
 
   it('says what it found, by the kind that lives on the map', () => {
     expect(creatureOf(1)).toBe('troll');
-    expect(findSays(2, 1)).toBe('A troll! Fight!');
-    expect(findSays(2, 2)).toBe('A goblin! Fight!');
-    expect(findSays(9, 2)).toContain('leaves');
-    expect(findSays(20, 2)).toContain('+15');
-    expect(CHOP_RULES).toContain('13 or more');
+    expect(findSays('creature', 1).title).toBe('A troll was hiding!');
+    expect(findSays('creature', 2).title).toBe('A goblin was hiding!');
+    expect(findSays('nothing', 2).title).toContain('leaves');
+    expect(findSays('coins', 2).title).toContain('5 coins');
+    expect(findSays('treasure', 2).text).toContain('15 coins');
   });
 
   it('puts a creature within reach of a hero who is near, and at the stump otherwise', () => {
