@@ -45,7 +45,7 @@ export const BUILDINGS: BuildingDef[] = [
     blurb: 'Good tools make everything you build a bit cheaper.',
     emoji: '🛠️',
     maxLevel: 3,
-    unlockCastle: 2,
+    unlockCastle: 1,
     fromMap: 5,
     baseCost: { wood: 14, coins: 10 },
   },

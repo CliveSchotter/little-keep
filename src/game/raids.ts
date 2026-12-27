@@ -1,17 +1,20 @@
 import type { Foe } from './combat';
 import { monsterOf, type MonsterKind } from './monsters';
 import { inWalls, type Ring } from './town';
+import { hidden } from './tricks';
 
 /** Wait before the first group of a chapter, counted from the hero's first steps. */
 export const FIRST_RAID_MS = 9000;
+/** On later maps their trolls are tougher and the land is empty, so there is time to put up a tower or two first. */
+export const SETTLE_MS = 40000;
 /** Wait between the groups a chapter sends. */
 export const CHAPTER_RAID_MS = 26000;
 /** Once a chapter has sent its groups, small raids keep coming this long after the last troll is gone. */
 export const PATROL_MS = 45000;
 
 /** How long until the next group sets off, or null while a patrol must wait for the field to clear. */
-export function nextRaidDelay(sent: number, cap: number, living: number): number | null {
-  if (sent <= 0) return FIRST_RAID_MS;
+export function nextRaidDelay(sent: number, cap: number, living: number, map = 1): number | null {
+  if (sent <= 0) return map > 1 ? SETTLE_MS : FIRST_RAID_MS;
   if (sent < cap) return CHAPTER_RAID_MS;
   return living > 0 ? null : PATROL_MS;
 }
@@ -71,7 +74,7 @@ export function trollMarks(
   const marks: TrollMark[] = [];
   if (world.w <= 0 || box.width <= 0) return marks;
   for (const f of foes) {
-    if (f.hp <= 0) continue;
+    if (f.hp <= 0 || hidden(f)) continue;
     const kind = f.kind ?? 'troll';
     const tx = (f.x / 100) * world.w + cam.x;
     const ty = (f.y / 100) * world.h + cam.y;

@@ -1,9 +1,9 @@
-import { COURT_PADS, FLAG } from './world';
 import { HEROES, QUESTS } from '../data/catalog';
 import type { HeroDef, HeroId, QuestDef, QuestId, Resources } from '../data/types';
 import type { CostLine } from './build';
 import { partyPower, type HeroXp } from './heroes';
-import { mapReached, type LevelGoal } from './progress';
+import { currentLevel, mapReached, type LevelGoal } from './progress';
+import { landOf } from './town';
 
 export type QuestSnap = {
   resources: Resources;
@@ -65,10 +65,11 @@ export type Errand = { title: string; hero?: HeroId; cost: CostLine[]; hint: str
  * Without this, Home would go on suggesting buildings while the map waits for a visit to the flag.
  */
 export function errandOf(s: QuestSnap, left: LevelGoal[]): Errand | null {
+  const { flag, court } = landOf(currentLevel(s).n);
   // A side quest that costs nothing can be played straight away, and its prize helps with the rest.
   const side = QUESTS.find((q) => !Object.keys(q.cost).length && left.some((g) => g.id === q.id));
   if (side && !questBlock(s, side)) {
-    return { title: side.name, cost: [], hint: 'Old Quill has a side quest for you! Follow the arrow to the red flag.', at: FLAG, first: true };
+    return { title: side.name, cost: [], hint: 'Old Quill has a side quest for you! Follow the arrow to the red flag.', at: flag, first: true };
   }
   const goal = left[0];
   if (!goal || left.some((g) => g.tab !== 'quests' && g.tab !== 'friends')) return null;
@@ -79,11 +80,11 @@ export function errandOf(s: QuestSnap, left: LevelGoal[]): Errand | null {
       title: quest.name,
       cost: questCost(s, quest),
       hint: block ?? 'You have enough! Follow the arrow to the red flag and start the quest.',
-      at: block ? undefined : FLAG,
+      at: block ? undefined : flag,
     };
   }
   const hero = HEROES.find((h) => h.id === goal.id);
-  const at = COURT_PADS.find((p) => p.id === goal.id);
+  const at = court.find((p) => p.id === goal.id);
   if (!hero || !at) return null;
   // Friends are paid from the hall only, so what is on your back doesn't count yet.
   const cost = questCost({ ...s, carryingWood: 0, carryingCoins: 0 }, { cost: hero.recruitCost });

@@ -2,7 +2,7 @@ import type { HeroId } from '../data/types';
 import type { BuildPlan } from './build';
 import { nearHall, siteAt, type Spot } from './pads';
 import type { RepairTarget } from './repair';
-import { COURT_PADS, FLAG, PLOTS, distPct } from './world';
+import { distPct } from './world';
 import { wallPoint } from './walls';
 import type { Town } from './town';
 
@@ -55,11 +55,12 @@ export function canPay(plan: BuildPlan): boolean {
 }
 
 export function nextAction(a: Around): Action {
+  const { plots, court, flag } = a.town;
   const far = (p: Spot) => distPct(a.hero.x, a.hero.y, p.x, p.y);
   if (a.trollInReach) return { kind: 'fight' };
   if (a.under && canPay(a.under)) return { kind: 'build', plan: a.under };
   if (a.onSpot) return { kind: 'spot' };
-  if (a.carrying > 0 && nearHall(a.hero)) return { kind: 'store', at: PLOTS.store };
+  if (a.carrying > 0 && nearHall(a.hero, a.town)) return { kind: 'store', at: plots.store };
 
   const near: { d: number; act: Action }[] = [];
   const mends = a.damaged
@@ -71,18 +72,18 @@ export function nextAction(a: Around): Action {
     if (target === 'wall' && atTower) continue;
     near.push({ d: far(at), act: { kind: 'repair', target, at } });
   }
-  if (a.farmReady && far(PLOTS.farm) <= SITE_REACH) near.push({ d: far(PLOTS.farm), act: { kind: 'collect', at: PLOTS.farm } });
-  for (const pad of COURT_PADS) {
+  if (a.farmReady && far(plots.farm) <= SITE_REACH) near.push({ d: far(plots.farm), act: { kind: 'collect', at: plots.farm } });
+  for (const pad of court) {
     if (a.waiting.includes(pad.id) && far(pad) <= TALK_REACH) near.push({ d: far(pad), act: { kind: 'meet', who: pad.id, at: pad } });
   }
-  if (far(FLAG) <= TALK_REACH) near.push({ d: far(FLAG), act: { kind: 'quest', at: FLAG } });
+  if (far(flag) <= TALK_REACH) near.push({ d: far(flag), act: { kind: 'quest', at: flag } });
   near.sort((p, q) => p.d - q.d);
   if (near.length) return near[0].act;
 
   if (a.goalTreeId) return { kind: 'chop', id: a.goalTreeId };
   if (!a.fullCoins && a.mineId) return { kind: 'mine', id: a.mineId };
   if (!a.fullWood && a.treeId) return { kind: 'chop', id: a.treeId };
-  if (nearHall(a.hero)) return { kind: 'open', at: PLOTS.store };
+  if (nearHall(a.hero, a.town)) return { kind: 'open', at: plots.store };
   if (a.mineId || a.treeId) return { kind: 'full' };
   return { kind: 'idle' };
 }

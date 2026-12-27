@@ -3,9 +3,12 @@ import { NOTHING_BUILT } from '../../data/catalog';
 import { buildPlan, type BuildSnap } from '../build';
 import { SAY_MAX, TEACH, nextForGoals, nowOf, type GuideSnap } from '../guide';
 import { MONSTERS } from '../monsters';
-import { HALL_PAD } from '../pads';
-import { townOf } from '../town';
-import { FLAG } from '../world';
+import { hallPad } from '../pads';
+import { landOf, townOf } from '../town';
+
+const HALL_PAD = hallPad(landOf(1));
+const FLAG = landOf(1).flag;
+
 
 const state = (more: Partial<BuildSnap> = {}): BuildSnap => ({
   buildingLevels: { ...NOTHING_BUILT, castle: 1 },
@@ -52,7 +55,7 @@ describe('what to do now', () => {
     const plan = buildPlan(state({ resources: { ...rich, coins: 0 } }), 'tower-0');
     expect(nowOf(snap({ plan, mine })).at).toBe(mine);
     expect(nowOf(snap({ plan })).at).toBe(pine);
-    expect(nowOf(snap({ room: { wood: 0, coins: 20 } })).at).toBe(HALL_PAD);
+    expect(nowOf(snap({ room: { wood: 0, coins: 20 } })).at).toEqual(HALL_PAD);
   });
 
   it('leads to the square when there is enough', () => {
@@ -76,7 +79,7 @@ describe('what to do now', () => {
   it('sends wood on the back to the hall when a friend is paid from there', () => {
     const errand = { title: 'Invite Blink', hero: 'blink' as const, cost: [{ kind: 'wood' as const, have: 25, need: 40, paid: 0 }], hint: '' };
     expect(nowOf(snap({ errand })).at).toBe(pine);
-    expect(nowOf(snap({ errand, carrying: { wood: 15, coins: 0 } })).at).toBe(HALL_PAD);
+    expect(nowOf(snap({ errand, carrying: { wood: 15, coins: 0 } })).at).toEqual(HALL_PAD);
   });
 
   it('never runs out of the strip', () => {

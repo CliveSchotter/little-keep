@@ -240,20 +240,20 @@ Start bags: 40 food · 30 wood · 0 stars. Baker costs 5 food. First tower costs
 
 The outline of all 50 maps is the Claude Doc "Dragonhold: 50-map story line". `src/data/campaign.ts` holds the maps that are built, in play order: their story text, goals, woods and places. A **level** is one map.
 
-The camp, the party and the stores go along from map to map. The woods around the camp are new on each one (`forestOf` in `src/game/forest.ts`), with their own trail, hidden gold and, on some maps, a **spot**: a place with its own goal. Map 1 keeps the woods that older saves were played in.
+Every map is a new land with an empty town to build (Daniel picked "New town every level" on 2026-12-27). The heroes, their levels and skills, the stars and the finished quests come along; buildings, walls, towers and stores do not. Each land has its own woods (`forestOf` in `src/game/forest.ts`), hidden gold and, on some maps, a **spot**: a place with its own goal. Map 1 keeps the woods that older saves were played in.
 
 | n | name | win |
 |---|------|-----|
 | 1 | Dragonhold Wakes | Four towers + Help the Baker |
-| 2 | Ranger at the Gate | 2 raids shooed + side quest: Free Mira |
-| 3 | Trolls in the Patch | Spot: shoo the garden trolls, fence the patch + side quest: Save the Scarecrow |
+| 2 | Ranger at the Gate | 2 towers + bakery + 2 raids shooed + side quest: Free Mira |
+| 3 | Trolls in the Patch | 3 towers + cottages + spot: shoo the garden trolls, fence the patch + side quest: Save the Scarecrow |
 | 4 | Stones Go Higher | Hut 2 + stone wall + side quest: Free the Dragon Stone |
-| 5 | Shop on the Path | Workshop |
-| 6 | Whiskers in the Weeds | Spot: find Whiskers, carry the kitten home |
-| 7 | Fairy on the Lawn | Blink joins + the hidden gold is found |
-| 8 | Watch in the Pines | Spot: chop the ringed pines, build the far tower |
+| 5 | Shop on the Path | Four towers + workshop |
+| 6 | Whiskers in the Weeds | Four towers + stable + spot: find Whiskers, carry the kitten home |
+| 7 | Fairy on the Lawn | Four towers + fountain + Blink joins + the hidden gold is found |
+| 8 | Watch in the Pines | Four towers + archery range + spot: chop the ringed pines, build the far tower |
 | 9 | Higher Halls | Hut 3 + 5 raids shooed, the last led by Thump |
-| 10 | Ogre on the Path | Spot: cook breakfast for Bumble |
+| 10 | Ogre on the Path | Four towers + inn + spot: cook breakfast for Bumble |
 
 - Goals are read from the win rules by `levelGoals` in `src/game/progress.ts`. A new kind of rule needs a case there.
 - The save keeps `levelsSeen` (maps won and left behind) and, for the map being played, `raidsShooed`, `spotStage`, `spotFund`, the chopped trees and the trolls. The map's own part starts over in `freshMap` when its story card is closed.
@@ -265,21 +265,25 @@ The camp, the party and the stores go along from map to map. The woods around th
 
 A map can end on a scene that is watched on the field itself, before its story card. Map 4 is the first and the test; Daniel said "Yes, build it" on 2026-12-23 after a storyboard. The other maps still end on the card alone.
 
-- **What happens**, in about 20 seconds: the ground shakes, the dragon stone comes up under its moss in the north west of the yard that map 4 opens (the camp's middle has no free ground that big; tests keep the whole picture off every plot, square, track, Old Quill and the gate), the view goes close, the moss falls, and the flame and DRAGONHOLD light up. Then the view comes back with the game's name over the camp, and ends at dusk on the broken lantern at the gate, which is what map 5 is about. A tap anywhere skips it. The story card follows.
+- **What happens**, in about 20 seconds: the ground shakes, the dragon stone comes up under its moss on a free spot inside the walls of map 4 (tests keep the whole picture off every plot, square, road, Old Quill and the gate), the view goes close, the moss falls, and the flame and DRAGONHOLD light up. Then the view comes back with the game's name over the camp, and ends at dusk on the broken lantern at the gate, which is what map 5 is about. A tap anywhere skips it. The story card follows.
 - **Old Quill** says two lines, in his voice and as words on the screen (`src/data/sceneLines.json`, recorded by `scripts/build-quill-voice.py`). The 🔊 button in the scene is the same switch as in the quest games.
-- **Afterwards** the stone stays in the camp. Tapping it plays the scene again, without the story card. In a browser, `/home?scene=stone` plays it on any started save.
+- **Afterwards** the party moves on, and the stone stays behind on map 4. In a browser, `/home?scene=stone` plays it on any started save.
 - **Where things are**: `src/game/scenes.ts` has which map ends on which scene, where the stone stands and the time of each beat. `src/components/StoneScene.tsx` has one clock that the field's camera, the stone and the cover (bars, words, name, skip) all read, so they can't drift apart. `KeepField` holds still and hides its buttons, squares and name tags while `scene` is set in the store.
 - **The save** keeps nothing of it: `scene` and `sceneSeenAt` start empty on every load, so a scene whose card was not closed plays again.
 - **The pictures** (`assets/game/story/stone-*.webp`) are made by the two scripts in `scripts/dragon-stone`.
 - A browser on an iPhone only lets a sound start by itself after a tap has started one. Touches start the audio element on silence until one is accepted (`wakeClipsOnTouch`; a drag on the joystick is not). If none has been when the scene should start, as after opening it by its link, the scene waits behind a "Watch the scene" button. With the voice off it doesn't wait.
 
-### The town grows from map to map
+### A new land and town on every map
 
-Daniel asked for this on 2026-12-23. Which buildings, what they do and how far the walls move are first choices, easy to change.
+Daniel asked for this on 2026-12-27: "each map and town layout is identical", and picked a new town every level from a storyboard. Names, shapes and looks are first choices.
 
-- `townOf` in `src/game/town.ts` says where the walls stand on each map. They move out to the west on map 2, the east on map 3 and the north on map 4. The south side stays, with the gate. Old Quill and the quest flag are on the square in front of the hut on every map (`FLAG`). The first camp in the middle never changes, so nothing gets crowded: new buildings stand in yards off the edge of the screen, and the view follows the hero there.
-- Once the wall takes in the gold mine, the camp opens up: buildings, walls, trees, heroes and monsters are drawn at 78% (`OPEN_SCALE`, `drawScale` in `src/game/town.ts`) on the same land, so there is more ground between them. Places, walking, reach, archer range and raids stay as they were, and so do saved games. Names keep their size on the screen, and a square takes taps on at least 52 px. Daniel picked this on 2026-12-23 over only spreading out or only panning out.
-- Each new building opens on its map (`fromMap` in `src/data/catalog.ts`), and its square is marked out one map early. None of them is needed to win a map. What they do is in `src/game/perks.ts` and in `produces`.
+- `src/data/lands.json` holds the ten lands: the wall, the gate, every plot and its square, Old Quill, the friends, the roads, water, rocks, the colours and the kinds of trees. `landOf` and `townOf` in `src/game/town.ts` read it, and `scripts/build-ground.py --land N` paints the ground from the same file, so both always agree. After a change to a land, draw its ground again. Tests check that nothing in a town overlaps.
+- The lands: 1 the clearing, 2 river bend, 3 farmland, 4 quarry hill, 5 the crossroads, 6 lakeside, 7 fairy glade, 8 high ridge, 9 frozen lake, 10 the mountain road.
+- A town has plots for some of the buildings, not all (`onMap`). The one a map brings (`fromMap` in `src/data/catalog.ts`) is there and is a goal of that map.
+- Lakes and boulders are walked round by heroes and raiders (`src/game/terrain.ts`). Brooks are shallow and the frozen lake holds.
+- A new land starts with the hut and the Storage Hall, a few supplies (`supplies` in `src/store/kidsStore.ts`), and raids that wait 40 seconds longer. Building is 5% cheaper for each map won, up to 40%, so the later towns go up faster.
+- Saves: a map being played goes on with the town it has, on the new layout. Buildings without a plot there stay in the save and out of sight, and the next map starts empty.
+- Once the wall takes in the gold mine, the camp opens up: buildings, walls, trees, heroes and monsters are drawn at 78% (`OPEN_SCALE`, `drawScale` in `src/game/town.ts`) on the same land, so there is more ground between them. Places, walking, reach, archer range and raids stay as they were. Names keep their size on the screen, and a square takes taps on at least 52 px. Daniel picked this on 2026-12-23 over only spreading out or only panning out.
 
 | map | new | per level (up to 3) |
 |-----|-----|---------------------|
@@ -293,7 +297,7 @@ Daniel asked for this on 2026-12-23. Which buildings, what they do and how far t
 | 9 | Mill (hut 3) | 3 more food from the farm |
 | 10 | Inn | 3 more food and 1 coin from the farm |
 
-- The valley turns from green (map 1) to gold (2, 3), autumn (4 to 6), frost (7, 8) and snow (9, 10): `season` in `src/data/campaign.ts`. Ground: `scripts/build-ground.py --season --town`. Pines: `scripts/build-seasons.py`. If the walls move, redraw the ground with a clearing to match.
+- Trees other than pines are drawn by `scripts/build-trees.py`, and the coloured pines by `scripts/build-seasons.py`.
 - When all a map still needs is a quest or a friend, the strip and the gold arrow lead there (`errandOf` in `src/game/quests.ts`) and not to the next building.
 
 ### Not on the field this sprint
@@ -396,24 +400,31 @@ The map gets the room. The header is one row, and what to do now, the level goal
 
 Daniel asked on 2026-12-23 for archers with a certain range, tougher trolls, and bigger and different monsters. Which monsters, numbers and maps are first choices, all in `src/game/monsters.ts` and `src/game/towers.ts`.
 
-- **Archers** reach 8.75% of the world from a level 1 tower and 2% more with every tower level (10.75, 12.75, 14.75), plus 0.75 per archery range level (`towerRange`). Daniel asked on 2026-12-26 for the range to grow as archers upgrade; the numbers are a first choice. Even at its best, from map 4 on, that leaves the middle of each wall uncovered, so heroes still have to defend it. A blue ring shows the range: clearly beside a tower or with its sheet open, faintly for every tower during a raid. Better towers also hit harder (`arrowHit`).
+- **Archers** reach 8.75% of the world from a level 1 tower and 2% more with every tower level (10.75, 12.75, 14.75), plus 0.75 per archery range level (`towerRange`). Daniel asked on 2026-12-26 for the range to grow as archers upgrade; the numbers are a first choice. A level 1 tower leaves the middle of each wall uncovered, so heroes have to defend it until the towers grow. A blue ring shows the range: clearly beside a tower or with its sheet open, faintly for every tower during a raid. Better towers also hit harder (`arrowHit`).
 - **Trolls** have 3 health on map 1 and 10 on map 10 (`trollHp`). At the usual hero level that is 3 hits early on and 5 later. Thump has 40.
 
 | monster | from map | health | pace | bash | what it does |
 |---------|----------|--------|------|------|--------------|
 | Troll | 1 | 1x | 1x | 1 | takes wood |
 | Goblin | 2 | half | 1.7x | 1 | comes in twos and takes coins |
+| Kobold | 3 | 0.8x | 1.1x | 1 | digs under the camp wall; shoo it while it digs |
 | Giant | 4 | 4x | 0.62x | 3 | twice as tall, breaks walls fast |
+| Imp | 5 | half | 1.4x | 1 | flies over walls, water and rocks |
+| Bog slime | 6 | 0.8x | 0.8x | 1 | splits into two small ones |
+| Wisp | 7 | 0.6x | 1.1x | 1 | out of sight until a hero is near |
+| Hobgoblin | 8 | 1.4x | 0.85x | 2 | arrows bounce off its shield |
+| Frost wolf | 9 | half | 2.1x | 1 | fast, and comes in twos |
+| Frost shaman | 10 | 1.1x | 0.75x | 1 | freezes a tower for 6 seconds |
 
 - `raidParty` says who comes: a map's first group is trolls alone, later groups swap a troll for two goblins, and from map 4 the last group brings a giant (from map 7 the last two). Every third patrol after that has one too.
 - Like the trolls they are shooed, never slain, and the cold is what drives them down from the mountain.
-- Pictures: `scripts/build-monsters.py` draws the goblin and the giant with their movements. A trolls-only save still loads: a foe without a `kind` is a troll.
+- Pictures: `scripts/build-monsters.py` draws the goblin and the giant with their movements, and `scripts/build-foes.py` the later ones. What they can do is in `src/game/tricks.ts`. Every map after the first brings one new kind, in place of a troll, so the raids are not bigger. A trolls-only save still loads: a foe without a `kind` is a troll.
 
 ## The gold mine by the camp
 
-- `CAMP_MINE` in `src/game/world.ts` lies outside the south gate, under three pines that sparkle. The south wall never moves, so the mine is in the same place on every map. Once found it stays found.
+- The camp's mine (`mine` of a `Land`) lies outside the south gate, east or west of it, under three pines that sparkle. It has to be found again on every map.
 - A dig there pays 3 coins, against 10 for the far mine, because it is so close to the Storage Hall. The hero's backpack still has to be emptied.
-- Two **mine towers** can be built south of it (`OUTPOST_SLOTS`, 9 wood and 9 coins each). Each one shoots trolls and adds 2 coins to every dig. They are built once, take the camp wall's material by themselves, and move on with the camp. Trolls don't attack them.
+- Two **mine towers** can be built south of it (`posts` of a `Land`, 9 wood and 9 coins each). Each one shoots trolls and adds 2 coins to every dig. They are built once, and take the camp wall's material by themselves. Trolls don't attack them.
 - Once **both mine towers and a camp wall** stand, the wall grows round the mine (`MINE_YARDS` and `openYards` in `src/game/town.ts`). It costs nothing more, and saves that already have both towers get it at once. A door in the south wall leads to it; the gate stays on the road. It has its own health and is mended on its own, so a hole there leaves the camp shut. Mine towers never count towards the wall's level. Finding the mine clears the ground for the towers, and the yard loses its pines and gets its own ground picture (`scripts/build-ground.py --yard`). Another mine needs one more line in `MINE_YARDS`.
 - `src/game/walls.ts` says where the wall runs, how it looks when hurt or broken, and what the next wall takes (shown on Home). `src/data/wallArt.ts` holds one set of pictures for each wall rank.
 

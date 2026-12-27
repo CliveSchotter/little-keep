@@ -90,10 +90,10 @@ export function stoneShot(
 }
 
 /** `scale` is how big things on the field are drawn. */
-type StoneProps = { worldW: number; worldH: number; scale: number; rising: boolean };
+type StoneProps = { at: { x: number; y: number }; worldW: number; worldH: number; scale: number; rising: boolean };
 
 /** The dragon stone on the field. While its scene plays it comes up out of the ground, loses its moss and lights up. */
-export const DragonStone = memo(function DragonStone({ worldW, worldH, scale, rising }: StoneProps) {
+export const DragonStone = memo(function DragonStone({ at, worldW, worldH, scale, rising }: StoneProps) {
   const w = Math.round((worldW * STONE.w * scale) / 100);
   const h = Math.round((worldH * STONE.h * scale) / 100);
   const size = { width: w, height: h };
@@ -101,8 +101,8 @@ export const DragonStone = memo(function DragonStone({ worldW, worldH, scale, ri
     <View
       style={{
         position: 'absolute',
-        left: `${STONE.x}%`,
-        top: `${STONE.y}%`,
+        left: `${at.x}%`,
+        top: `${at.y}%`,
         width: 0,
         height: 0,
       }}
@@ -189,7 +189,7 @@ const STEPS = [0, 1, 2, 3, 4, 5].map((i) => ({
 }));
 
 /** Everything that is only there while the scene plays: dust, falling moss, the light, and the lantern left at the gate. */
-export const StoneSceneField = memo(function StoneSceneField({ worldW, worldH, scale, gate }: { worldW: number; worldH: number; scale: number; gate: { x: number; y: number } }) {
+export const StoneSceneField = memo(function StoneSceneField({ at, worldW, worldH, scale, gate }: { at: { x: number; y: number }; worldW: number; worldH: number; scale: number; gate: { x: number; y: number } }) {
   const w = (worldW * STONE.w * scale) / 100;
   const h = (worldH * STONE.h * scale) / 100;
   const ring = worldW * 0.5;
@@ -202,8 +202,8 @@ export const StoneSceneField = memo(function StoneSceneField({ worldW, worldH, s
       <View
         style={{
           position: 'absolute',
-          left: `${STONE.x}%`,
-          top: `${STONE.y}%`,
+          left: `${at.x}%`,
+          top: `${at.y}%`,
           width: 0,
           height: 0,
         }}

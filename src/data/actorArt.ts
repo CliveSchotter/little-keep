@@ -5,7 +5,7 @@ import type { HeroId } from './types';
 export type ActorId = HeroId | MonsterKind;
 export type ActorAction = 'idle' | 'walk' | 'chop' | 'attack';
 
-/** Sheets drawn by scripts/animate-characters.py, and scripts/build-monsters.py for the goblin and the giant: one row per action, eight frames across. */
+/** Sheets drawn by scripts/animate-characters.py, and scripts/build-monsters.py for the goblin and the giant, and scripts/build-foes.py for the later ones: one row per action, eight frames across. */
 export const ACTOR_SHEET: Record<ActorId, ImageSourcePropType> = {
   pip: require('../../assets/game/anim/pip.webp') as ImageSourcePropType,
   mira: require('../../assets/game/anim/mira.webp') as ImageSourcePropType,
@@ -14,16 +14,35 @@ export const ACTOR_SHEET: Record<ActorId, ImageSourcePropType> = {
   troll: require('../../assets/game/anim/troll.webp') as ImageSourcePropType,
   goblin: require('../../assets/game/anim/goblin.webp') as ImageSourcePropType,
   giant: require('../../assets/game/anim/giant.webp') as ImageSourcePropType,
+  kobold: require('../../assets/game/anim/kobold.webp') as ImageSourcePropType,
+  imp: require('../../assets/game/anim/imp.webp') as ImageSourcePropType,
+  slime: require('../../assets/game/anim/slime.webp') as ImageSourcePropType,
+  slimelet: require('../../assets/game/anim/slime.webp') as ImageSourcePropType,
+  wisp: require('../../assets/game/anim/wisp.webp') as ImageSourcePropType,
+  hobgoblin: require('../../assets/game/anim/hobgoblin.webp') as ImageSourcePropType,
+  wolf: require('../../assets/game/anim/wolf.webp') as ImageSourcePropType,
+  shaman: require('../../assets/game/anim/shaman.webp') as ImageSourcePropType,
 };
 
 /** Which way each painting holds its weapon: 1 is right. */
-export const ACTOR_FACE: Record<ActorId, 1 | -1> = { pip: -1, mira: 1, blink: -1, nana: 1, troll: 1, goblin: 1, giant: 1 };
+export const ACTOR_FACE: Record<ActorId, 1 | -1> = {
+  pip: -1, mira: 1, blink: -1, nana: 1,
+  troll: 1, goblin: 1, giant: 1, kobold: 1, imp: 1, slime: 1, slimelet: 1, wisp: 1, hobgoblin: 1, wolf: 1, shaman: 1,
+};
 
 /** For the red markers. */
 export const MONSTER_FACE: Record<MonsterKind, ImageSourcePropType> = {
   troll: require('../../assets/game/troll.png') as ImageSourcePropType,
   goblin: require('../../assets/game/anim/goblin-face.webp') as ImageSourcePropType,
   giant: require('../../assets/game/anim/giant-face.webp') as ImageSourcePropType,
+  kobold: require('../../assets/game/anim/kobold-face.webp') as ImageSourcePropType,
+  imp: require('../../assets/game/anim/imp-face.webp') as ImageSourcePropType,
+  slime: require('../../assets/game/anim/slime-face.webp') as ImageSourcePropType,
+  slimelet: require('../../assets/game/anim/slime-face.webp') as ImageSourcePropType,
+  wisp: require('../../assets/game/anim/wisp-face.webp') as ImageSourcePropType,
+  hobgoblin: require('../../assets/game/anim/hobgoblin-face.webp') as ImageSourcePropType,
+  wolf: require('../../assets/game/anim/wolf-face.webp') as ImageSourcePropType,
+  shaman: require('../../assets/game/anim/shaman-face.webp') as ImageSourcePropType,
 };
 
 export const SHEET_COLS = 8;

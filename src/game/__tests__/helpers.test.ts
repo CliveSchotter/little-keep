@@ -5,7 +5,7 @@ import { forestOf } from '../forest';
 import { fetchSize, helperPost, helpersFor, hurtParts, makeHelper, mayFetch, mendSize, opensGate, stepHelpers, type Helper, type HelperDeed, type Scene } from '../helpers';
 import { makeFoe } from '../monsters';
 import { inWalls, townOf } from '../town';
-import { GATE } from '../walls';
+import { GATE_W } from '../walls';
 
 const town = townOf(7);
 const woods = forestOf(7);
@@ -62,11 +62,12 @@ describe('the heroes nobody plays', () => {
     const { deeds, path } = run('pip', scene({ foes: [troll(34, 45)] }), 6);
     expect(deeds.length).toBeGreaterThan(0);
     const i = path.findIndex((p) => inWalls(town.ring, town.yards, p));
-    expect(Math.abs(path[i].x - 50)).toBeLessThan(3);
+    expect(Math.abs(path[i].x - town.gate)).toBeLessThan(3);
     const { b } = town.ring;
-    const at = (id: HeroId, y: number, doing: Helper['doing'] = 'walk') => opensGate({ ...makeHelper(id, { x: 50, y }), doing }, GATE as [number, number], b);
+    const GATE: [number, number] = [town.gate - GATE_W / 2, town.gate + GATE_W / 2];
+    const at = (id: HeroId, y: number, doing: Helper['doing'] = 'walk') => opensGate({ ...makeHelper(id, { x: town.gate, y }), doing }, GATE, b);
     expect([at('pip', b + 1), at('pip', b + 4), at('pip', b, 'idle'), at('blink', b)]).toEqual([true, false, false, false]);
-    expect(opensGate({ ...makeHelper('pip', helperPost('pip', town)), doing: 'walk' }, GATE as [number, number], b)).toBe(false);
+    expect(opensGate({ ...makeHelper('pip', helperPost('pip', town)), doing: 'walk' }, GATE, b)).toBe(false);
   });
 
   it('Mira covers the middle of every side from inside the wall', () => {

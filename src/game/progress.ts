@@ -63,7 +63,10 @@ export function mapsWonByOldSave(s: Pick<ProgressSnap, 'questsDone' | 'recruited
     const played: QuestId[] = [...s.questsDone, 'stone'];
     if (s.recruited.includes('mira')) played.push('gate');
     if (spotDone) played.push('scarecrow');
-    const snap = { ...s, questsDone: played, levelsSeen: 0, raidsShooed: Infinity, spotStage: spotDone ? 2 : 0, revealedMines: ['old'] };
+    // So did the town goals, which count what stands in one town only.
+    const { castle, workshop, wall, lookout } = s.buildingLevels;
+    const buildingLevels = { ...(Object.fromEntries(BUILDINGS.map((b) => [b.id, b.maxLevel])) as typeof s.buildingLevels), castle, workshop, wall, lookout };
+    const snap = { ...s, buildingLevels, questsDone: played, levelsSeen: 0, raidsShooed: Infinity, spotStage: spotDone ? 2 : 0, revealedMines: ['old'] };
     return !isLevelMet(level, snap);
   });
   return open < 0 ? LEVELS.length : open;

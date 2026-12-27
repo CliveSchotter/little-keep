@@ -1,3 +1,5 @@
+import type { BuildingId } from '../../data/types';
+import { CAMP_SITES } from '../../game/build';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LEVELS } from '../../data/campaign';
 import { currentLevel, levelsCleared } from '../../game/progress';
@@ -29,12 +31,20 @@ describe('the ten maps', () => {
     for (const id of level.winQuests) expect(game().doQuest(id).ok).toBe(true);
     for (const id of level.winRecruited ?? []) expect(game().recruit(id).ok).toBe(true);
     if (level.winLookout) for (let i = 0; i < 4; i++) game().payInto(`tower-${i}`, true);
-    for (const id of ['castle', 'workshop'] as const) {
-      const want = level.winBuildings?.[id] ?? 0;
-      if (want > game().buildingLevels[id]) expect(game().payInto(id, true).built).toBe(true);
+    const towers = (rank: number) => {
+      for (let i = 0; i < 4; i++) if (game().towerLevels[i] < rank) expect(game().payInto(`tower-${i}`, true).built).toBe(true);
+    };
+    // Each hut waits for the four towers of the rank before.
+    const hut = level.winBuildings?.castle ?? 1;
+    for (let to = 2; to <= hut; to++) {
+      towers(to - 1);
+      expect(game().payInto('castle', true).built).toBe(true);
     }
-    const wall = level.winBuildings?.wall ?? 0;
-    if (wall > game().fortLevel) for (let i = 0; i < 4; i++) expect(game().payInto(`tower-${i}`, true).built).toBe(true);
+    for (const site of CAMP_SITES) {
+      const want = level.winBuildings?.[site as BuildingId] ?? 0;
+      if (want > game().buildingLevels[site as BuildingId]) expect({ n: level.n, ...game().payInto(site, true) }).toMatchObject({ built: true });
+    }
+    towers(level.winBuildings?.wall ?? 0);
     if (level.winRaids) game().countRaids(level.winRaids);
     if (level.winMine) for (const id of forestOf(level.n).mines[0].cover) game().chopTree(id);
     if (level.winSpot) {
@@ -52,11 +62,14 @@ describe('the ten maps', () => {
       expect(levelsCleared(game())).toBe(level.n - 1);
       win();
       expect(levelsCleared(game())).toBe(level.n);
-      const { buildingLevels, recruited } = game();
+      const { recruited, heroXp } = game();
       game().seeLevels();
       expect(game().levelsSeen).toBe(level.n);
-      expect(game()).toMatchObject({ buildingLevels, recruited });
-      if (level.n < LEVELS.length) expect(game()).toMatchObject({ choppedTrees: [], foes: [], raidsShooed: 0 });
+      expect(game().recruited).toEqual(recruited);
+      for (const id of recruited) expect(game().heroXp[id] ?? 0).toBeGreaterThanOrEqual(heroXp[id] ?? 0);
+      if (level.n === LEVELS.length) continue;
+      expect(game()).toMatchObject({ choppedTrees: [], foes: [], raidsShooed: 0, towerLevels: [0, 0, 0, 0] });
+      expect(Object.entries(game().buildingLevels).filter(([, lv]) => lv > 0)).toEqual([['castle', 1]]);
     }
     expect(game().questsDone).toEqual(['baker', 'gate', 'scarecrow', 'garden', 'stone', 'kitten', 'woods']);
     expect(game().resources.stars).toBe(2 + 2 + 2 + 3 + 3 + 4 + 5 - 2);

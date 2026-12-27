@@ -1,17 +1,19 @@
-"""Draws the ground of the whole 3x3 world, seen and lit the way the buildings are.
+"""Draws the ground of the 3x3 world of one land, seen and lit the way the buildings are.
 
-  blender -b --factory-startup -P scripts/build-ground.py -- [--out assets/game/ground] [--size 1536] [--season summer] [--town camp] [tile ...]
+  python3 scripts/build-ground.py -- --land 3 [--yard] [--out assets/game/ground] [--size 1152] [--samples 16] [tile ...]
 
-`--yard` draws only the clearing round the camp's mine, see-through at its edge, to <out>/yard/<season>.webp. The game
-lays it over the tiles once the wall takes the mine in. Its walls are those of `MINE_YARDS` in src/game/town.ts.
+It needs `pip install bpy numpy`, or runs in Blender with `blender -b --factory-startup -P`. Roads, water, rocks, fields and
+the clearing of the town come from src/data/lands.json, the file the game reads too. If a land changes there, draw it again.
+Each land has its own folder, <out>/<land>; the first one's tiles lie in <out> itself, at 1536 px.
 
-Each season has its own folder, at 1152 px: gold is drawn with `--town wide`, autumn, frost and snow with `--town big`.
+`--yard` draws only the clearing round the camp's mine, see-through at its edge, to <out>/yard/<land>.webp. The game
+lays it over the tiles once the wall takes the mine in.
 
 The ground colours are painted first (meadow, worn paths, forest floor), then small things are
-scattered on top in 3D: grass, flowers, pebbles, ferns and mushrooms. Nothing here is big enough
-to look like it blocks the way or could be chopped. Tiles are named column-row, such as 1-1.
+scattered on top in 3D: grass, flowers, pebbles, ferns and mushrooms. Tiles are named column-row, such as 1-1.
 Positions are in % of the world, the same as src/game/world.ts.
 """
+import json
 import math
 import random
 import sys
@@ -38,8 +40,12 @@ OUT = Path(option("--out", ROOT / "assets/game/ground")).resolve()
 SIZE = int(option("--size", 1536))
 YARD_ONLY = "--yard" in args
 args = [a for a in args if a != "--yard"]
-SEASON = option("--season", "summer")
-TOWN = option("--town", "camp")
+N = int(option("--land", 1))
+SAMPLES = int(option("--samples", 16))
+LV = json.loads((ROOT / "src/data/lands.json").read_text())[str(N)]
+for key in ("water", "lakes", "fields", "rocks", "rings"):
+    LV.setdefault(key, [])
+SEASON = LV["look"]
 MAP = 3
 UNITS = 40.0  # world width, at the scale the buildings are modelled in
 VIEW = Vector((0, -1, 0.6505)).normalized()  # the buildings' camera, turned so screen right is +x
@@ -48,35 +54,36 @@ PX = 2048  # painted colour map
 rng = random.Random(11)
 nrng = np.random.default_rng(11)
 
-# The clearing around the town: left, right, top, bottom. It grows with `townOf` in src/game/town.ts.
-LEFT, RIGHT, TOP, BOTTOM = {"camp": (100 / 3, 200 / 3, 100 / 3, 200 / 3), "wide": (24.3, 75.7, 100 / 3, 200 / 3), "big": (24.3, 75.7, 21.4, 200 / 3)}[TOWN]
-MINE = (50.0, 14.67)
-# Width in %, then the points it runs through. Matches PLOTS and PADS in src/game/world.ts.
-PATHS = [
-    (2.9, [(50, 61), (50, 66)]),
-    (2.0, [(50, 66), (50.6, 70), (48.6, 76), (50.8, 83), (49.4, 91), (50.5, 101)]),
-    (1.9, [(50, 50.4), (45.6, 50.2), (40.9, 48.2)]),
-    (1.9, [(50, 50.4), (54.4, 50.2), (59.1, 48.2)]),
-    (1.7, [(45.8, 50.2), (44.9, 55.4), (46, 60.4), (50, 62.6)]),
-    (1.7, [(54.2, 50.2), (55.1, 55.4), (54, 60.4), (50, 62.6)]),
-    (1.6, [(45.2, 57.4), (40.9, 59.2)]),
-    (1.6, [(54.8, 57.4), (59.1, 59.2)]),
-]
-PLAZAS = [((50, 50.4), 4.4, 3.0), ((50, 62), 4.6, 2.8)]
-if TOWN == "camp":
-    PLAZAS.append((MINE, 4.6, 3.6))
-else:
-    # To the yards on both sides, and round the hut to the one behind it.
-    PATHS += [(1.7, [(x(40.9), 48.2), (x(36.6), 47.6), (x(32.4), 48.4)]) for x in (lambda v: v, lambda v: 100 - v)]
-    PATHS += [(1.6, [(x(40.9), 59.2), (x(36.8), 59.8), (x(32.4), 59.2)]) for x in (lambda v: v, lambda v: 100 - v)]
-if TOWN == "big":
-    PATHS += [(1.7, [(45.6, 50.2), (44.8, 44), (45, 38.6), (46.4, 35.8)]), (1.7, [(38.4, 35.4), (46, 36), (54, 35.6), (61.6, 35.4)])]
 
-# The walls of the mine's yard: left, right, top, bottom, and how far past them the picture goes.
-YARD, YARD_EDGE = (54.2, 65.8, 63.5, 81.6), 4.0
+RING, GATE, SIDE = LV["ring"], LV["gate"], LV["side"]
+# The clearing reaches a little past the walls.
+LEFT, RIGHT, TOP, BOTTOM = RING["l"] - 4, RING["r"] + 4, RING["t"] - 4, RING["b"] + 3.5
+# The walls of the mine's yard, as `yardOf` in src/game/town.ts has them, and how far past them its picture goes.
+YARD = (*sorted((GATE + SIDE * 4.2, GATE + SIDE * 15.8)), RING["b"], RING["b"] + 18.1)
+YARD_EDGE = 4.0
+
+
+def town_paths():
+    """A path from the gate to Old Quill's fire, and one from there or the gate to the door of every building."""
+    gate = (GATE, RING["b"] - 2.5)
+    fire = (LV["quill"][0], LV["quill"][1] + 2.6)
+    paths = [(2.6, road) for road in LV["roads"][:1]] + [(2.2, road) for road in LV["roads"][1:]]
+    paths.append((2.2, [(GATE, RING["b"] + 1), gate, ((gate[0] + fire[0]) / 2 + 1, (gate[1] + fire[1]) / 2), fire]))
+    for x, y in LV["plots"].values():
+        door = (x, y + 3.2)
+        end = min((fire, gate), key=lambda p: math.dist(p, door))
+        paths.append((1.6, [door, ((door[0] + end[0]) / 2, door[1] * 0.65 + end[1] * 0.35), end]))
+    return paths, [(fire, 3.8, 2.7), (gate, 3.2, 2.0)]
+
+
+PATHS, PLAZAS = town_paths()
+if "plaza" in LV:
+    PLAZAS.append((tuple(LV["plaza"][:2]), *LV["plaza"][2:]))
+MINE = (GATE + SIDE * 10, RING["b"] + 12.8)
 if YARD_ONLY:
-    PATHS += [(1.8, [(57, 62), (57.2, 66), (58.8, 71), (60, 75)])]
-    PLAZAS.append(((60, 76.6), 3.6, 2.9))
+    door = GATE + SIDE * 6.4
+    PATHS.append((1.8, [(door, RING["b"] - 1), (door + SIDE * 0.5, RING["b"] + 3), (door + SIDE * 2, RING["b"] + 7.5), (MINE[0], MINE[1] - 1)]))
+    PLAZAS.append((MINE, 3.6, 2.9))
 
 # Lawn, forest floor from shade to light, the step between them, dirt, and the turf along a path.
 SEASONS = {
@@ -101,7 +108,18 @@ SEASONS = {
         edge="#A9BED0", dirt=("#B09A80", "#C4B097", "#9C866C"), rim="#AABFD1",
         bits=("#B9CAD3", "#F2F6FA", "#7F9BA3", "#A9BDC8", "#DCE6EE"), petals=("#FFFFFF", "#D9E6F4", "#C7DAF0")),
 }
+
+def V(base,**k): return dict(SEASONS[base],**k)
+SEASONS.update(
+ birch=V("gold",lawn=("#B7B84A","#C9C558","#9DA544","#DDCE68"),wood=("#7E8A3C","#6C7C38","#969A48","#9A8140","#A8A04C"),edge="#8E9643",rim="#7E8C3E"),
+ amber=V("autumn",lawn=("#C98B3E","#D89E48","#B47A3A","#E6B058"),wood=("#8A4F2C","#784428","#A35A2E","#B8622C","#A9743A"),edge="#9C6234",rim="#9A6A34"),
+ marsh=V("autumn",lawn=("#7F9A4E","#8FA85A","#6E8A48","#A3B467"),wood=("#4A6440","#3E583C","#5E7444","#6A6A3E","#748450"),edge="#5C7646",rim="#5E7844",dirt=("#8F7A54","#A08A62","#7C6A48"),bits=("#7E9A50","#A7B868","#4E6A40","#6A7C44","#5E8050")),
+ fairy=V("summer",lawn=("#5DAF9A","#6EC0A6","#4C9C8E","#8AD0B4"),wood=("#4B4A86","#403F78","#5C5A9A","#6C4F94","#6A72AC"),edge="#4E7C96",rim="#4A8C8C",dirt=("#C9A6B8","#DAB9C8","#B391A6"),bits=("#5FB69C","#94DAB8","#5A56A0","#7A62B0","#6C80B8"),petals=("#FFF3FA","#FF9AD0","#C9A0FF")),
+ deep=V("snow",lawn=("#E3E4EE","#EEEDF4","#CFD5E6","#F8F5F8"),wood=("#A9AECB","#989EC0","#BFC2D9","#8E93B4","#D2D2E4"),edge="#C6CADF",rim="#C0C6DC"),
+)
+KIND={"birch":"gold","amber":"autumn","marsh":"summer","fairy":"summer","deep":"snow"}.get(SEASON,SEASON)
 LOOK = SEASONS[SEASON]
+SEASON=KIND
 
 
 def smooth(x, a, b):
@@ -110,7 +128,7 @@ def smooth(x, a, b):
 
 
 def cloud(scale):
-    """Seamless blotchy noise, about 0 to 1, with blotches `scale` % of the world wide."""
+    """Seamless blotchy noise, about 0 to 1, with blotches `scale` percent of the world wide."""
     f = np.fft.fftfreq(PX) * PX
     d = np.hypot(*np.meshgrid(f, f))
     k = 100 / scale
@@ -143,13 +161,15 @@ def path_field():
     for (cx, cy), rx, ry in PLAZAS:
         best = np.maximum(best, (1 - np.hypot((x - cx) / rx, (y - cy) / ry)) * min(rx, ry))
     # South of the camp the trail is half grown over.
-    grown = smooth(ys, 66, 76) * (0.25 + 1.1 * smooth(cloud(2.4), 0.5, 0.75))
-    return best - (grown * (xs < 53) if YARD_ONLY else grown)
+    grown = smooth(ys, RING["b"] + 3, RING["b"] + 13) * (0.25 + 1.1 * smooth(cloud(2.4), 0.5, 0.75))
+    return best - (grown * (np.abs(xs - MINE[0]) > 7) if YARD_ONLY else grown)
 
 
 def camp_field():
     """How deep inside the clearing a point is, in %, with a ragged edge."""
     x, y = xs + wob_x * 1.5, ys + wob_y * 1.5
+    if LV.get("round"):
+        return (1-np.hypot((x-(LEFT+RIGHT)/2)/((RIGHT-LEFT)/2+3),(y-(TOP+BOTTOM)/2)/((BOTTOM-TOP)/2+3)))*((RIGHT-LEFT)/2+3)
     qx, qy = np.abs(x - (LEFT + RIGHT) / 2) - ((RIGHT - LEFT) / 2 - 3.2), np.abs(y - (TOP + BOTTOM) / 2 - 0.6) - ((BOTTOM - TOP) / 2 - 2.6)
     return 4.4 - (np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0))
 
@@ -163,6 +183,32 @@ def yard_field():
 
 
 PATH, CLEAR = path_field(), camp_field()
+def wet_field():
+    best=np.full((PX,PX),-9.0); x,y=xs+wob_x*.8,ys+wob_y*.8
+    for w,pts in LV["water"]:
+        pts=smoothline(pts)
+        for (ax,ay),(bx,by) in zip(pts,pts[1:]):
+            dx,dy=bx-ax,by-ay; t=np.clip(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1)
+            best=np.maximum(best,w/2-np.hypot(x-ax-t*dx,y-ay-t*dy))
+    for cx,cy,rx,ry in LV["lakes"]:
+        best=np.maximum(best,(1-np.hypot((x-cx)/rx,(y-cy)/ry))*min(rx,ry))
+    return best
+def smoothline(p,k=6):
+    out=[]
+    for i in range(len(p)-1):
+        a,b,c,d=p[max(0,i-1)],p[i],p[i+1],p[min(len(p)-1,i+2)]
+        for j in range(k):
+            t=j/k; out.append(tuple(.5*(2*q+(r-o)*t+(2*o-5*q+4*r-s)*t*t+(3*q-o-3*r+s)*t**3) for o,q,r,s in zip(a,b,c,d)))
+    return out+[p[-1]]
+WET=wet_field()
+def crop_field():
+    best=np.full((PX,PX),-9.0)
+    for l,r,t,b in LV["fields"]:
+        best=np.maximum(best,np.minimum.reduce([xs+wob_x*.25-l,r-xs-wob_x*.25,ys+wob_y*.25-t,b-ys-wob_y*.25]))
+    return best
+CROP=crop_field()
+CLEAR=np.where(CROP>-1.6,np.maximum(CLEAR,CROP+1.8),CLEAR)
+CLEAR=np.where(WET>-2.4,np.maximum(CLEAR,.5*(WET+2.6)),CLEAR)
 if YARD_ONLY:
     INSIDE = yard_field()
     CLEAR = np.maximum(CLEAR, INSIDE)
@@ -193,6 +239,19 @@ def paint():
     above = np.roll(PATH, round(0.32 / 100 * PX), axis=0)
     lip = smooth(PATH, 0, 0.06) * (1 - smooth(above, 0, 0.12))
     col = blend(col, linear("#6E4A2A"), lip * 0.62)
+    furrow=smooth(np.sin(ys*2*np.pi/1.5+wob_x*.6),-.2,.35)
+    soil=blend(np.broadcast_to(linear("#8A5C34"),(PX,PX,3)).copy(),linear("#D9A63C"),furrow)
+    col=blend(col,soil,smooth(CROP,0,.12))
+    if LV.get("ice"): deepc,shal,bank="#9CC9E8","#D4ECF8","#EFF6FB"
+    elif LV["look"] == "fairy": deepc,shal,bank="#4B8FD6","#86D3EE","#C9B7E6"
+    elif LV["look"] == "marsh": deepc,shal,bank="#3E8094","#6DB3AE","#9C8A5A"
+    else: deepc,shal,bank="#3F92C4","#7CC9DE","#C9A968"
+    w=blend(np.broadcast_to(linear(shal),(PX,PX,3)).copy(),linear(deepc),smooth(WET,.5,2.2))
+    rip=smooth(np.sin(ys*2.6+wob_x*3+3*cloud(6)),.86,.97)*smooth(cloud(2.5),.5,.62)
+    w=blend(w,linear("#F2FBFF"),rip*(.35 if not LV.get("ice") else .7))
+    col=blend(col,linear(bank),smooth(WET,-.7,-.5))
+    col=blend(col,linear("#4E3B2A" if not LV.get("ice") else "#8FB4CE"),smooth(WET,-.12,-.04)*.6)
+    col=blend(col,w,smooth(WET,.02,.12))
     return col * (0.9 + 0.2 * fine)[..., None]
 
 
@@ -310,10 +369,11 @@ def mushroom(cap, stalk, spot):
     return out
 
 
-def scatter(meshes, tries, keep, size=(0.8, 1.2)):
+def scatter(meshes, tries, keep, size=(0.8, 1.2), field_ok=False):
     """Drops copies at random places where `keep(clear, path)` gives a chance above the dice."""
     for _ in range(tries):
         x, y = rng.uniform(-1, 101), rng.uniform(-1, 102)
+        if field_at(WET,x,y)>-.5 or (field_at(CROP,x,y)>-.1 and not field_ok): continue
         if rng.random() > keep(field_at(CLEAR, x, y), field_at(PATH, x, y)):
             continue
         ob = bpy.data.objects.new("bit", rng.choice(meshes))
@@ -389,6 +449,66 @@ def bits():
         scatter(drift, 5000, lambda c, p: few * (0.03 * meadow(c, p) + 0.12 * shade(c, p)), (0.5, 1.5))
 
 
+
+def put(me,x,y,sc=1.0,turn=None,z=0):
+    ob=bpy.data.objects.new("big",me); ob.matrix_world=Matrix.Translation(at(x,y,z))@Matrix.Rotation(rng.uniform(0,math.tau) if turn is None else turn,4,"Z")@Matrix.Scale(sc,4)
+    bpy.context.collection.objects.link(ob)
+def boxm(m,w,d,h,x=0,y=0,z=0):
+    v=[(x+a*w/2,y+b*d/2,z+c*h) for c in(0,1) for a,b in((-1,-1),(1,-1),(1,1),(-1,1))]
+    return v,[(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],m
+def features():
+    snowy=SEASON in("snow","frost")
+    g=[material("cliff%d"%i,c,.12) for i,c in enumerate(("#8C95A0","#767F8C","#A3A9B0") if not SEASON=="autumn" else ("#A89A88","#8F8374","#BBAE9A"))]
+    cap=material("cap2","#EEF3FA",.03); moss=material("moss2","#7A9A4A",.1)
+    for x,y,r in LV["rocks"]:
+        u=r/100*UNITS
+        parts=[]
+        for k in range(5):
+            a=rng.uniform(0,math.tau); q=rng.uniform(.0,.55)*u; rr=u*rng.uniform(.3,.52)
+            hh=rr*rng.uniform(.75,1.25)
+            px,py=q*math.cos(a),q*math.sin(a)*.8
+            parts.append(dome(g[k%3],rr,hh,0,(px,py),9,4,.14))
+            if snowy: parts.append(dome(cap,rr*.74,hh*.42,hh*.66,(px,py),9,3,.12))
+        me=mesh("cliff",parts)
+        for p in me.polygons: p.use_smooth=False
+        put(me,x,y)
+    if LV["fields"]:
+        wh=[mesh("wheat",tuft(material("wheat%d"%i,c,.12),6,.42,.03,.1)) for i,c in enumerate(("#E8BE4A","#F2CE5E","#D9A93C"))]
+        for l,r,t,b in LV["fields"]:
+            yy=t+.8
+            while yy<b-.3:
+                xx=l+.5
+                while xx<r-.4:
+                    put(rng.choice(wh),xx+rng.uniform(-.1,.1),yy+rng.uniform(-.08,.08),rng.uniform(.9,1.2)); xx+=.62
+                yy+=1.5
+        wood=material("rail","#8A5A32",.1)
+        for l,r,t,b in LV["fields"]:
+            w=(r-l)/100*UNITS
+            for yy in (t-.6,b+.6):
+                n=int((r-l)/2.4)
+                me=mesh("fence",[boxm(wood,w,.05,.06,z=.2),boxm(wood,w,.05,.06,z=.36)]+[boxm(wood,.09,.09,.5,x=-w/2+w*i/n) for i in range(n+1)])
+                put(me,(l+r)/2,yy,1,0)
+    for x,y,r in LV.get("rings",[]):
+        capm,st,sp=material("fcap","#E0508E",.12),material("fst","#F6E9F2",.04),material("fsp","#FFFFFF",.02)
+        for i in range(9):
+            a=i/9*math.tau; put(mesh("bigm",mushroom(capm,st,sp)),x+r*math.cos(a),y+r*.75*math.sin(a),rng.uniform(4,6.2))
+    plank=[material("pl%d"%i,c,.1) for i,c in enumerate(("#A8713C","#B98148","#8E5C30"))]
+    if "bridge" in LV:
+        x,y=LV["bridge"]; parts=[boxm(plank[i%3],1.7,.27,.09,y=-1.75+i*.29,z=.12) for i in range(13)]
+        parts+=[boxm(plank[2],.09,3.8,.08,x=s*.82,z=.5) for s in(-1,1)]+[boxm(plank[2],.13,.13,.62,x=s*.82,y=-1.8+k*1.2) for s in(-1,1) for k in range(4)]
+        put(mesh("bridge",parts),x,y,1,0)
+    if "jetty" in LV:
+        x,y=LV["jetty"]; parts=[boxm(plank[i%3],.25,1.1,.08,x=-3.4+i*.28,z=.2) for i in range(20)]+[boxm(plank[2],.12,.12,.45,x=-3.4+k*1.3,y=s*.55) for s in(-1,1) for k in range(5)]
+        put(mesh("jetty",parts),x,y,1,0)
+        boat=material("boat","#C8452F",.05); put(mesh("boat",[dome(boat,.55,.34,0,(0,0),14,4),dome(plank[2],.42,.12,.26,(0,0),14,2)]),x-9.5,y+3.5,1.2,0)
+    if LV["water"] or LV["lakes"] and not LV.get("ice") and LV["look"] != "fairy":
+        reed=material("reed","#5E8A3E",.2); tail=material("tail","#7A4A2A",.1); lily=material("lily","#4FA060",.12); pk=material("pk","#F6B0D0",.05)
+        rd=[mesh("reed",tuft(reed,8,.75,.03,.12)+[boxm(tail,.05,.05,.2,x=.1*k,z=.62+.05*k) for k in(-1,1)]) for _ in range(3)]
+        lp=[mesh("lily",[dome(lily,.24,.03,.02,seg=12,rings=2)]+([dome(pk,.08,.1,.04,seg=8,rings=3)] if k else [])) for k in(0,1,0)]
+        for _ in range(9000):
+            x,y=rng.uniform(0,100),rng.uniform(0,100); w=field_at(WET,x,y)
+            if -.5<w<.25 and rng.random()<.3: put(rng.choice(rd),x,y,rng.uniform(.8,1.3))
+            elif LV["look"] == "marsh" and .5<w<3 and rng.random()<.06: put(rng.choice(lp),x,y,rng.uniform(.8,1.5))
 def stage():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -433,7 +553,7 @@ def draw_yard(sc, cam):
     sc.render.resolution_x, sc.render.resolution_y = round(SIZE * across / 100 * MAP), round(SIZE * down / 100 * MAP)
     cam.data.ortho_scale = UNITS * max(across, down) / 100
     cam.location = at((l + r) / 2, (t + b) / 2) + VIEW * 120
-    out = OUT / "yard" / f"{SEASON}.webp"
+    out = OUT / "yard" / f"{N}.webp"
     out.parent.mkdir(parents=True, exist_ok=True)
     sc.render.image_settings.file_format = "PNG"
     sc.render.filepath = str(out.with_suffix(".png"))
@@ -464,19 +584,24 @@ def fog():
     img.save()
 
 
+
 OUT.mkdir(parents=True, exist_ok=True)
 scene, camera = stage()
-if not YARD_ONLY:
-    fog()
+scene.cycles.samples = SAMPLES
 ground()
 bits()
+features()
 if YARD_ONLY:
     draw_yard(scene, camera)
     sys.exit()
+if N == 1:
+    fog()
+folder = OUT if N == 1 else OUT / str(N)
+folder.mkdir(exist_ok=True)
 for r in range(MAP):
     for c in range(MAP):
         if args and f"{c}-{r}" not in args:
             continue
         camera.location = at((c + 0.5) * 100 / MAP, (r + 0.5) * 100 / MAP) + VIEW * 120
-        scene.render.filepath = str(OUT / f"{c}-{r}.webp")
+        scene.render.filepath = str(folder / f"{c}-{r}.webp")
         bpy.ops.render.render(write_still=True)

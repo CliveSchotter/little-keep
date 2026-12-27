@@ -57,7 +57,7 @@ describe('build plans', () => {
     expect(nextBuild(snap({ towerLevels: [1, 0, 0, 0] }))?.site).toBe('tower-1');
     expect(nextBuild(snap({ buildingFund: { 'tower-2': { wood: 3, coins: 0 } } }))?.site).toBe('tower-2');
     expect(nextBuild(snap({ towerLevels: [1, 1, 1, 1] }))?.site).toBe('farm');
-    expect(nextBuild(snap({ towerLevels: [1, 1, 1, 1], levels: { ...town, farm: 1, hut: 1 } }))?.site).toBe('castle');
+    expect(nextBuild(snap({ towerLevels: [1, 1, 1, 1], levels: { ...town, farm: 1, hut: 1, workshop: 1 } }))?.site).toBe('castle');
     expect(
       nextBuild(
         snap({ towerLevels: [4, 4, 4, 4], levels: { ...town, castle: 5, farm: 5, hut: 5, workshop: 3, mill: 5 } })

@@ -1,11 +1,11 @@
 import type { SpotDef } from '../data/campaign';
 import type { Action } from './action';
 import { CAMP_SITES, TOWER_SITES, buildPlan, nextBuild, paidShare, type BuildPlan, type BuildSnap, type CostLine } from './build';
-import { HALL_PAD, padFor, type Pad, type Spot } from './pads';
+import { hallPad, padFor, type Pad, type Spot } from './pads';
 import type { LevelGoal } from './progress';
 import type { Errand } from './quests';
 import type { Town } from './town';
-import { HOME, PLOTS, distPct } from './world';
+import { distPct } from './world';
 
 /** The one thing to do now: a few words a child can read, and where to walk for it. */
 export type Now = { say: string; at?: Spot | Pad };
@@ -55,8 +55,8 @@ const lacking = (cost: CostLine[]) => cost.find((l) => l.have < l.need)?.kind;
 
 /** Where to get more of something. Walking home with a full pack comes first. */
 function gather(s: GuideSnap, kind: Kind): Now {
-  const store: Now = { say: 'Your pack is full! Go to the Store.', at: HALL_PAD };
-  if (kind === 'food') return s.farm ? { say: 'Tap the farm to get food.', at: PLOTS.farm } : { say: 'Build the farm to get food.', at: padFor('farm', 0, s.town) };
+  const store: Now = { say: 'Your pack is full! Go to the Store.', at: hallPad(s.town) };
+  if (kind === 'food') return s.farm ? { say: 'Tap the farm to get food.', at: s.town.plots.farm } : { say: 'Build the farm to get food.', at: padFor('farm', 0, s.town) };
   if (kind === 'wood') return s.room.wood > 0 ? { say: 'Walk into a tree to get wood.', at: s.pine } : store;
   if (s.mine) return s.room.coins > 0 ? { say: 'Dig for coins at the gold mine.', at: s.mine } : store;
   // Raids come while you walk about, so there is something to do until then.
@@ -67,7 +67,9 @@ export function nowOf(s: GuideSnap): Now {
   const { act, spot, errand, plan } = s;
   if (s.raid) {
     const { name, many, inCamp } = s.raid;
-    return { say: `${name} ${many ? 'are' : 'is'} ${inCamp ? 'in your camp' : 'coming'}! Walk to ${many ? 'them' : 'it'}.` };
+    const line = (where: string) => `${name} ${many ? 'are' : 'is'} ${where}! Walk to ${many ? 'them' : 'it'}.`;
+    const say = line(inCamp ? 'in your camp' : 'coming');
+    return { say: say.length > SAY_MAX ? line('in camp') : say };
   }
   if (s.teach) return { say: TEACH };
   if (s.broken) {
@@ -88,7 +90,7 @@ export function nowOf(s: GuideSnap): Now {
     if (act.kind === 'spot') return { say: 'Stand still. The square fills up!' };
     const kind = spot.stage === 1 ? lacking(spot.cost) : undefined;
     if (kind) return gather(s, kind);
-    return { say: spot.def.now[spot.stage], at: spot.stage === 0 ? spot.def : (spot.def.pad ?? HOME) };
+    return { say: spot.def.now[spot.stage], at: spot.stage === 0 ? spot.def : (spot.def.pad ?? s.town.home) };
   }
   if (s.hiddenGold) return { say: 'Blink sees gold! Chop the ringed trees.', at: s.hiddenGold };
   if (errand) {
@@ -102,7 +104,7 @@ export function nowOf(s: GuideSnap): Now {
     const line = errand.cost.find((l) => l.kind === kind)!;
     // Friends are paid from the hall, so what is on your back has to go in first.
     const back = errand.hero && kind !== 'food' ? s.carrying[kind] : 0;
-    if (back > 0 && line.have + back >= line.need) return { say: `Put your ${kind} in the Store.`, at: HALL_PAD };
+    if (back > 0 && line.have + back >= line.need) return { say: `Put your ${kind} in the Store.`, at: hallPad(s.town) };
     return gather(s, kind);
   }
   if (!plan) return { say: s.raidsLeft ? 'More trolls are coming. Get ready!' : 'All done! Play as you like.' };

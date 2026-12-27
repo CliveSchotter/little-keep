@@ -45,7 +45,7 @@ function snap(over: Partial<ProgressSnap> = {}): ProgressSnap {
 const everything = snap({
   questsDone: ['baker', 'gate', 'scarecrow', 'stone', 'garden', 'kitten', 'woods', 'lantern', 'fair'],
   recruited: ['pip', 'mira', 'blink', 'nana'],
-  buildingLevels: buildings({ castle: 5, lookout: 4, wall: 4, workshop: 1 }),
+  buildingLevels: buildings({ castle: 5, lookout: 4, wall: 4, workshop: 1, bakery: 1, cottage: 1, stable: 1, fountain: 1, archery: 1, inn: 1 }),
   raidsShooed: 9,
   spotStage: 2,
   revealedMines: ['gold-n'],

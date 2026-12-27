@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MUSIC_MS, QUILL_CAMP, QUILL_COLS, QUILL_FACE, QUILL_FRAMES, TALE_MS, quillCell } from '../data/questArt';
-import { FLAG } from '../game/world';
+import type { Land } from '../game/town';
 import { colors } from '../theme/theme';
 import { Cell } from './GuardTower';
 
@@ -23,13 +23,13 @@ function useAct(row: number, ms: number) {
 const AIR = 1.1;
 
 /** Old Quill by the fire under the red flag: plays the lute, and tells a tale while there is a quest to start. */
-export const QuillCamp = memo(function QuillCamp({ worldW, telling }: { worldW: number; telling: boolean }) {
+export const QuillCamp = memo(function QuillCamp({ worldW, flag, telling }: { worldW: number; flag: Land['flag']; telling: boolean }) {
   const at = useAct(telling ? 2 : 0, telling ? TALE_MS : MUSIC_MS);
-  const w = Math.round((worldW * FLAG.w * AIR) / 100);
+  const w = Math.round((worldW * flag.w * AIR) / 100);
   const h = Math.round((w * QUILL_CAMP.h) / QUILL_CAMP.w);
   return (
     <View
-      style={{ position: 'absolute', left: `${FLAG.x}%`, top: `${FLAG.y + FLAG.h / 2}%`, width: w, height: h, marginLeft: -w / 2, marginTop: -h }}
+      style={{ position: 'absolute', left: `${flag.x}%`, top: `${flag.y + flag.h / 2}%`, width: w, height: h, marginLeft: -w / 2, marginTop: -h }}
       accessible
       accessibilityLabel="Old Quill, by the red flag"
     >
