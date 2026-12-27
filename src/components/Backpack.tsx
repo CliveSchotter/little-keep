@@ -12,6 +12,8 @@ const LEAN = -7;
 type Props = {
   wood: number;
   coins: number;
+  /** How much of each fits. */
+  max?: number;
   /** Side of the hero's box in px. */
   size: number;
   /** 1 looks right, -1 looks left. */
@@ -21,12 +23,12 @@ type Props = {
 };
 
 /** What a hero carries, in a pack on their back: logs stand in it and coins heap up in its mouth. Goes before the hero, so they stand in front of it. */
-export const Backpack = memo(function Backpack({ wood, coins, size, dir, hop = 0 }: Props) {
+export const Backpack = memo(function Backpack({ wood, coins, max, size, dir, hop = 0 }: Props) {
   if (wood <= 0 && coins <= 0) return null;
   const width = size * WIDTH;
   const height = (width * PACK_BOX.h) / PACK_BOX.w;
-  const logs = packStep(wood, PACK_LOGS.length);
-  const heap = packStep(coins, PACK_COINS.length);
+  const logs = packStep(wood, PACK_LOGS.length, max);
+  const heap = packStep(coins, PACK_COINS.length, max);
   const layers = [PACK_INSIDE, ...(logs ? [PACK_LOGS[logs - 1]] : []), ...(heap ? [PACK_COINS[heap - 1]] : []), PACK_BAG];
   return (
     <View

@@ -55,7 +55,6 @@ import {
   CORNER_SIZE,
   HORDE_SPEED,
   MAP,
-  CARRY_MAX,
   carryLoad,
   carryRoom,
   fullText,
@@ -82,7 +81,7 @@ import {
 import { TOWER_GAP, TOWER_SHOT_MS, landArrow, nextTowerShot, roundTower, towerRange, towerTarget, type TowerShot } from '../game/towers';
 import { STONE, sceneDue, stoneStands } from '../game/scenes';
 import { RUNE_DAZE_MS, gateOpen, gateways, nextWall, runesFlash, thornPrick, wallBash, wallLook, wallPoint, wallRuns, wallSides } from '../game/walls';
-import { useKidsStore, useProgress, type KidsState } from '../store/kidsStore';
+import { packMax, useKidsStore, useProgress, type KidsState } from '../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../theme/theme';
 import { Arrow, IDLE_MS, Sprite, Troll } from './Actor';
 import { ActionButton } from './ActionButton';
@@ -105,6 +104,8 @@ import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 import { FieldScale, nameSize } from './label';
 import { QuillCamp } from './Quill';
+import { DRAGONFIRE, dragonfire, fireCharge, hasDragonfire } from '../game/sword';
+import { FireButton, FireRing, KeeperSword } from './KeeperSword';
 import { DragonStone, StoneSceneField, stoneShot } from './StoneScene';
 import { TrollMarkers } from './TrollMarkers';
 import { DOOR_POST, WallSide } from './WallSide';
@@ -358,6 +359,7 @@ export function KeepField() {
   const [floats, setFloats] = useState<{ key: number; food: number; wood: number; coins: number } | null>(null);
   const avatar = useKidsStore((s) => s.avatar);
   const scene = useKidsStore((s) => s.scene);
+  const hasSword = useKidsStore((s) => s.hasSword);
   const playScene = useKidsStore((s) => s.playScene);
   const started = useKidsStore((s) => s.started);
   const questOpen = useKidsStore((s) => s.playing);
@@ -368,6 +370,10 @@ export function KeepField() {
   const [walked, setWalked] = useState(false);
   const [face, setFace] = useState(1);
   const [struckAt, setStruckAt] = useState(0);
+  /** When Dragonfire was last used, and where its ring of fire goes out from. */
+  const [firedAt, setFiredAt] = useState(0);
+  const firedRef = useRef(0);
+  const [fire, setFire] = useState<{ x: number; y: number; at: number } | null>(null);
   const [chopped, setChopped] = useState<Record<string, boolean>>(() =>
     Object.fromEntries((useKidsStore.getState().choppedTrees ?? []).map((id) => [id, true]))
   );
@@ -690,8 +696,9 @@ export function KeepField() {
       // A finished swing stays busy until it pays out below, or holding a direction would restart it forever.
       const busy = chopping || mining || chopTarget.current !== null || mineTarget.current !== null;
       const bagNow = useKidsStore.getState();
-      const load = carryLoad(bagNow);
-      const room = carryRoom(bagNow);
+      const packCap = packMax(bagNow);
+      const load = carryLoad(bagNow, packCap);
+      const room = carryRoom(bagNow, packCap);
 
       let mx = stickRef.current.x + fieldStickRef.current.x + keysRef.current.x;
       let my = stickRef.current.y + fieldStickRef.current.y + keysRef.current.y;
@@ -1109,7 +1116,7 @@ export function KeepField() {
       let dropsMoved = false;
       if (dropsRef.current.length) {
         const bagPick = useKidsStore.getState();
-        const left = carryRoom(bagPick);
+        const left = carryRoom(bagPick, packMax(bagPick));
         const fits = (drop: Drop) => (drop.kind === 'wood' ? left.wood : left.coins) > 0;
         const canPick = nowTick - lastPick.current >= STACK_MS;
         let picked: Drop | null = null;
@@ -1233,6 +1240,8 @@ export function KeepField() {
   const spotPx = spot ? plotPx(world.w, spot.w) : 0;
   const spotDone = spotStage >= (spot?.cost ? 2 : 1);
   const carryTotal = carryingWood + carryingCoins;
+  /** What the hero being played can carry of each. */
+  const packCap = packMax({ avatar, heroXp, hasSword });
 
   const onSparkleCollect = () => {
     if (!farmLv) return;
@@ -1283,8 +1292,8 @@ export function KeepField() {
       under: planUnder(p, ALL_SITES.map((site) => buildPlan(s, site)), town),
       onSpot: onSpotPad(p, spot) && canPaySpot(spotCost(s)),
       carrying,
-      fullWood: !carryRoom(s).wood,
-      fullCoins: !carryRoom(s).coins,
+      fullWood: !carryRoom(s, packMax(s)).wood,
+      fullCoins: !carryRoom(s, packMax(s)).coins,
       mineId: woods.mines.find(
         (m) =>
           canMine(m, choppedRef.current, minesOpenRef.current) &&
@@ -1298,6 +1307,40 @@ export function KeepField() {
         (s.buildingLevels.farm ?? 0) > 0 && (s.lastCollectAt === 0 || t - s.lastCollectAt >= COLLECT_WAIT_MS),
       waiting: friendsHere.map((pad) => pad.id),
     });
+  };
+
+  /** The sword's great swing: everything near the hero is hit at once, and what it beats drops double. */
+  const doFire = () => {
+    if (hidingRef.current) return;
+    const t = Date.now();
+    const { say, earnXp, mendCamp } = useKidsStore.getState();
+    if (fireCharge(t, firedRef.current) < 1) {
+      say(`${DRAGONFIRE.name} is coming back. Wait for the button to fill up.`);
+      return;
+    }
+    const who = avatarRef.current;
+    const level = heroLevel(who);
+    const p = posRef.current;
+    const burnt = dragonfire(foesRef.current, p, level);
+    if (!burnt.hit) {
+      say(`No enemies near. Save ${DRAGONFIRE.name} for when they come close.`);
+      return;
+    }
+    foesRef.current = burnt.foes;
+    for (const f of burnt.beaten) {
+      earnXp(f.boss ? XP.boss : monsterOf(f).xp, who);
+      dropsRef.current = dropsRef.current.concat(burstDrops(f.x, f.y, f.coins * DRAGONFIRE.gold, 'coin', `${f.id}-df`));
+    }
+    const mend = mendHp(who, level) * burnt.beaten.length;
+    if (mend) mendCamp(mend);
+    firedRef.current = t;
+    setFiredAt(t);
+    setFire({ x: p.x, y: p.y, at: t });
+    setStruckAt(t);
+    setFoes(foesRef.current);
+    sound('stoneRing');
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
+    if (burnt.beaten.length) say(`${DRAGONFIRE.name}! ${burnt.beaten.length === 1 ? 'One enemy' : `${burnt.beaten.length} enemies`} shooed, and double gold.`);
   };
 
   const doAction = () => {
@@ -1320,7 +1363,7 @@ export function KeepField() {
     } else if (act.kind === 'chop') {
       const tree = pineById(act.id, woods);
       if (tree) startChop(tree);
-    } else if (act.kind === 'full') say(`${fullText(useKidsStore.getState()) ?? ''} Empty it at the Storage Hall.`.trim());
+    } else if (act.kind === 'full') say(`${fullText(useKidsStore.getState(), packMax(useKidsStore.getState())) ?? ''} Empty it at the Storage Hall.`.trim());
     else say('Nothing to do here. Walk to a tree or the gold arrow first.');
   };
 
@@ -1420,7 +1463,7 @@ export function KeepField() {
       .reverse()
       .find((p) => !chopped[p.id] && reachable.has(p.id) && pineTapped(p, px, py, world.w, world.h, inView.w));
     if (!pine) return;
-    if ((carryingWood < CARRY_MAX || ringedRef.current.includes(pine.id)) && !chopTarget.current && !mineTarget.current) startChop(pine);
+    if ((carryingWood < packCap || ringedRef.current.includes(pine.id)) && !chopTarget.current && !mineTarget.current) startChop(pine);
     else doAction();
   };
 
@@ -1465,7 +1508,7 @@ export function KeepField() {
   const working = Boolean(chopId || mineId);
   const striking = !working && now - struckAt < STRIKE_MS;
   const heroAction = working ? 'chop' : striking ? 'attack' : walking ? 'walk' : 'idle';
-  const heroCycle = { chop: SMALL_CHOP_MS, attack: STRIKE_MS, walk: STEP_MS * (1 + 0.5 * carryLoad({ carryingWood, carryingCoins })), idle: IDLE_MS }[heroAction];
+  const heroCycle = { chop: SMALL_CHOP_MS, attack: STRIKE_MS, walk: STEP_MS * (1 + 0.5 * carryLoad({ carryingWood, carryingCoins }, packCap)), idle: IDLE_MS }[heroAction];
   const hero = posRef.current;
   const feetY = hero.y + (world.h > 0 ? (HERO_FEET / world.h) * 100 : 0);
   const inScene = scene === 'stone';
@@ -1487,7 +1530,7 @@ export function KeepField() {
         : null,
     [inScene, world.w, world.h, camXY.x, camXY.y, stonePx, view, scale, stoneX, stoneY, gateX, southY, wideX, wideY]
   );
-  const stone = inScene || stoneUp ? <DragonStone at={town.stone} worldW={world.w} worldH={world.h} scale={scale} rising={inScene} /> : null;
+  const stone = inScene || stoneUp ? <DragonStone at={town.stone} worldW={world.w} worldH={world.h} scale={scale} rising={inScene} pulled={hasSword} /> : null;
   const pinesShown = world.w > 0 ? woods.pines.filter((p) => pineInView(p, camXY, view, world, inView.w)) : [];
 
   // Blink has to join before the gold can be looked for.
@@ -1508,7 +1551,7 @@ export function KeepField() {
   const act = actionNow();
   const busyNow = Boolean(chopId || mineId);
   const aimId = chopId ?? (act.kind === 'chop' ? act.id : undefined);
-  const full = fullText({ carryingWood, carryingCoins });
+  const full = fullText({ carryingWood, carryingCoins }, packCap);
   const under = planUnder(hero, plans, town);
   const does = chopId
     ? DOES.chop
@@ -1565,7 +1608,7 @@ export function KeepField() {
     raidsLeft: goalsLeft.some((g) => g.id === 'raids'),
     carrying: { wood: carryingWood, coins: carryingCoins },
     unloading: carryTotal > 0 && onPad(hero, hallPad(town)),
-    room: carryRoom({ carryingWood, carryingCoins }),
+    room: carryRoom({ carryingWood, carryingCoins }, packCap),
     wood: carryingWood + resources.wood,
     farm: farmLv > 0,
     pine: nearestTree(hero.x, hero.y, Infinity, chopped, woods),
@@ -2014,7 +2057,8 @@ export function KeepField() {
               },
             ]}
           >
-            <Backpack wood={carryingWood} coins={carryingCoins} size={HERO_SIZE} dir={face} hop={(walking || working) && now % 220 < 110 ? -2 : 0} />
+            <Backpack wood={carryingWood} coins={carryingCoins} max={packCap} size={HERO_SIZE} dir={face} hop={(walking || working) && now % 220 < 110 ? -2 : 0} />
+            {hasSword && !inScene ? <KeeperSword size={HERO_SIZE} dir={face} hop={(walking || working) && now % 220 < 110 ? -2 : 0} /> : null}
             <View style={styles.heroArt}>
               <Sprite
                 who={avatar}
@@ -2081,7 +2125,21 @@ export function KeepField() {
               {`+${floats.food} 🍎${floats.coins ? ` +${floats.coins} 🪙` : ''}`}
             </Text>
           ) : null}
-          {inScene ? <StoneSceneField at={town.stone} worldW={world.w} worldH={world.h} scale={scale} gate={{ x: town.gate, y: town.ring.b }} /> : null}
+          {fire ? (
+            <View key={fire.at} style={{ position: 'absolute', left: `${fire.x}%`, top: `${fire.y}%`, width: 0, height: 0 }}>
+              <FireRing px={(DRAGONFIRE.reach / 100) * world.w} />
+            </View>
+          ) : null}
+          {inScene ? (
+            <StoneSceneField
+              at={town.stone}
+              worldW={world.w}
+              worldH={world.h}
+              scale={scale}
+              gate={{ x: town.gate, y: town.ring.b }}
+              hero={{ x: town.stand.x, y: town.stand.y, px: HERO_SIZE }}
+            />
+          ) : null}
         </Animated.View>
         </View>
         </FieldScale.Provider>
@@ -2155,7 +2213,9 @@ export function KeepField() {
         />
       </View>
 
-      <ActionButton glyph={does.glyph} label={does.label} lit={lit} wood={carryingWood / CARRY_MAX} coins={carryingCoins / CARRY_MAX} onPress={doAction} />
+      <ActionButton glyph={does.glyph} label={does.label} lit={lit} wood={carryingWood / packCap} coins={carryingCoins / packCap} onPress={doAction} />
+      {hasDragonfire(hasSword) ? <FireButton charge={fireCharge(now, firedAt)} onPress={doFire} /> : null}
+
 
         </>
       )}

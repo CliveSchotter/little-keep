@@ -107,8 +107,8 @@ describe('the dragon stone scene', () => {
     // It comes free with the flash, hangs, goes back, and only then does the view leave it.
     expect(t.pull[1]).toBe(t.flash);
     expect(t.raise[0]).toBe(t.flash);
-    expect(t.raise[1]).toBeLessThan(t.settle[0]);
-    expect(t.settle[1]).toBeLessThanOrEqual(t.wide[0]);
+    expect(t.raise[1]).toBeLessThan(t.take[0]);
+    expect(t.take[1]).toBeLessThanOrEqual(t.wide[0]);
     expect(t.wide[1]).toBeLessThanOrEqual(t.name[0]);
     expect(t.name[1]).toBeLessThanOrEqual(t.dusk);
     expect(t.dusk).toBeLessThan(t.end);

@@ -11,7 +11,7 @@ import { maxBuildingHp, maxTowerHp, maxWallEdgeHp, type BashHit, type Foe } from
 import { hydrateTowers, towerRanks, wallRankFrom } from '../game/keep';
 import { openYards } from '../game/town';
 import { WALL_NAMES, WALL_POWERS, fullWallHp, savedWallHp } from '../game/walls';
-import { CAMP_MINE_ID, CARRY_MAX, carryRoom, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
+import { CAMP_MINE_ID, carryMax, carryRoom, FORT_NAMES, PAY_STEPS, startRevealed } from '../game/world';
 import { buildPlan, outpostIndex, shortText, towerIndex, type BuildSite } from '../game/build';
 import { campaignComplete, currentLevel, levelsCleared, mapReached, mapsWonByOldSave, type ProgressSnap } from '../game/progress';
 import { emptySpotFund, firstStage, spotCost, spotOf, type SpotFund } from '../game/spots';
@@ -21,7 +21,8 @@ import { heldBlock, questBlock } from '../game/quests';
 import { withBonus, woodHeals } from '../game/perks';
 import { applyRepair, repairParts, repairWood, type RepairTarget } from '../game/repair';
 import type { SceneId } from '../game/scenes';
-import { OLD_SAVE_MAP_XP, XP, joinXp, shareXp, type HeroXp, type LevelUpNews } from '../game/heroes';
+import { swordDoublesPack } from '../game/sword';
+import { OLD_SAVE_MAP_XP, XP, joinXp, levelOf, shareXp, type HeroXp, type LevelUpNews } from '../game/heroes';
 
 export type Payment = {
   ok: boolean;
@@ -86,6 +87,8 @@ export interface KidsState {
   sound: boolean;
   /** The ending scene playing on the field. Everything else holds still. */
   scene: SceneId | null;
+  /** The keeper's sword is out of the dragon stone, and the hero being played carries it. */
+  hasSword: boolean;
   /** How many maps were won when the last ending scene was watched, so it plays once before its story card. */
   sceneSeenAt: number | null;
 
@@ -250,6 +253,7 @@ const initial = (): Omit<
   sound: true,
   scene: null,
   sceneSeenAt: null,
+  hasSword: false,
   ...freshMap(1),
 });
 
@@ -274,8 +278,13 @@ function emptyFund(): Fund {
   return { wood: 0, coins: 0 };
 }
 
+/** What the hero being played can carry of wood, and of coins. */
+export function packMax(s: Pick<KidsState, 'avatar' | 'heroXp' | 'hasSword'>): number {
+  return carryMax(levelOf(s.heroXp[s.avatar]), swordDoublesPack(s.hasSword));
+}
+
 function takeCarry(state: KidsState, kind: 'wood' | 'coins', n: number) {
-  const taken = Math.min(Math.max(0, n), carryRoom(state)[kind]);
+  const taken = Math.min(Math.max(0, n), carryRoom(state, packMax(state))[kind]);
   const total = (kind === 'wood' ? state.carryingWood : state.carryingCoins) + taken;
   return { taken, leftover: Math.max(0, n) - taken, total };
 }
@@ -439,7 +448,7 @@ export const useKidsStore = create<KidsState>()(
 
       playScene: (id) => set({ scene: id }),
 
-      endScene: () => set({ scene: null, sceneSeenAt: get().levelsSeen }),
+      endScene: () => set({ scene: null, sceneSeenAt: get().levelsSeen, ...(get().scene === 'stone' ? { hasSword: true } : {}) }),
 
       doQuest: (id) => {
         const state = get();
@@ -484,9 +493,9 @@ export const useKidsStore = create<KidsState>()(
           return { ok: false, message, taken: 0, leftover: n };
         }
         const message =
-          leftover || total >= CARRY_MAX
-            ? `Your backpack is full of wood (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
-            : `🪵 packed ${total}/${CARRY_MAX}. Empty it at the Storage Hall.`;
+          leftover || total >= packMax(state)
+            ? `Your backpack is full of wood (${total}/${packMax(state)}). Empty it at the Storage Hall.`
+            : `🪵 packed ${total}/${packMax(state)}. Empty it at the Storage Hall.`;
         set({ carryingWood: state.carryingWood + taken, lastMessage: quiet ? state.lastMessage : message });
         return { ok: true, message, taken, leftover };
       },
@@ -500,9 +509,9 @@ export const useKidsStore = create<KidsState>()(
           return { ok: false, message, taken: 0, leftover: n };
         }
         const message =
-          leftover || total >= CARRY_MAX
-            ? `Your backpack is full of coins (${total}/${CARRY_MAX}). Empty it at the Storage Hall.`
-            : `🪙 packed ${total}/${CARRY_MAX}. Empty it at the Storage Hall.`;
+          leftover || total >= packMax(state)
+            ? `Your backpack is full of coins (${total}/${packMax(state)}). Empty it at the Storage Hall.`
+            : `🪙 packed ${total}/${packMax(state)}. Empty it at the Storage Hall.`;
         set({ carryingCoins: state.carryingCoins + taken, lastMessage: quiet ? state.lastMessage : message });
         return { ok: true, message, taken, leftover };
       },
@@ -841,11 +850,6 @@ export const useKidsStore = create<KidsState>()(
           ...p.resources,
           coins: p.resources?.coins ?? current.resources.coins,
         };
-        // Anything that doesn't fit the pack goes into the Storage Hall.
-        resources.wood += Math.max(0, carryingWood - CARRY_MAX);
-        resources.coins += Math.max(0, carryingCoins - CARRY_MAX);
-        carryingWood = Math.min(carryingWood, CARRY_MAX);
-        carryingCoins = Math.min(carryingCoins, CARRY_MAX);
         const hydrated = hydrateTowers(p.towerLevels, p.fortLevel);
         const buildingLevels = { ...current.buildingLevels, ...p.buildingLevels };
         buildingLevels.wall = hydrated.fortLevel;
@@ -865,6 +869,15 @@ export const useKidsStore = create<KidsState>()(
         // Saves from before heroes had levels get them for the maps they have won.
         const heroXp = p.heroXp ?? Object.fromEntries(recruited.map((id) => [id, levelsSeen * OLD_SAVE_MAP_XP]));
         // They keep the town they have built until this map is won, like any save that is part way through a map.
+        // The sword of map 4 came later: a save that has left that map has pulled it.
+        const hasSword = p.hasSword ?? levelsSeen >= 4;
+        const avatar = p.avatar && recruited.includes(p.avatar) ? p.avatar : 'pip';
+        // Anything that doesn't fit the pack goes into the Storage Hall.
+        const max = packMax({ avatar, heroXp, hasSword });
+        resources.wood += Math.max(0, carryingWood - max);
+        resources.coins += Math.max(0, carryingCoins - max);
+        carryingWood = Math.min(carryingWood, max);
+        carryingCoins = Math.min(carryingCoins, max);
         const moved = old && levelsSeen > 0 ? freshWoods(Math.min(LEVELS.length, levelsSeen + 1)) : {};
         return {
           ...current,
@@ -878,7 +891,8 @@ export const useKidsStore = create<KidsState>()(
           sceneSeenAt: null,
           questsDone,
           heroXp,
-          avatar: p.avatar && recruited.includes(p.avatar) ? p.avatar : 'pip',
+          avatar,
+          hasSword,
           resources,
           buildingLevels,
           levelsSeen,

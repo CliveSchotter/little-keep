@@ -14,11 +14,14 @@ import { newFoeOn } from '../game/tricks';
 import { MONSTER_FACE } from '../data/actorArt';
 import { monsterOf } from '../game/monsters';
 import { currentLevel, levelGoals, levelsCleared } from '../game/progress';
-import { sceneDue } from '../game/scenes';
+import { SCENE_AFTER, sceneDue } from '../game/scenes';
+import { swordText } from '../game/sword';
 import { useKidsStore, useProgress } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { BigButton } from './BigButton';
 import { GoalLine } from './GoalLine';
+
+const SWORD_ART = require('../../assets/game/story/sword-glow.webp') as number;
 
 /** Leaves a moment to see the tower or friend that finished the level. */
 const SHOW_AFTER_MS = 900;
@@ -77,6 +80,15 @@ export function LevelComplete() {
               <Image source={STORY_ART[played.pic][1]} style={styles.pic} resizeMode="contain" />
               <Text style={styles.story}>{played.ending}</Text>
               <Text style={styles.up}>{`+${withBonus(XP.map, snap.buildingLevels)} XP for everyone in the party`}</Text>
+              {SCENE_AFTER[played.n] === 'stone' ? (
+                <View style={styles.opens}>
+                  <Image source={SWORD_ART} style={styles.swordArt} resizeMode="contain" />
+                  <View style={styles.opensCopy}>
+                    <Text style={styles.up}>{`The Keeper's Sword is yours: ${swordText().name}`}</Text>
+                    <Text style={styles.opensText}>{swordText().text}</Text>
+                  </View>
+                </View>
+              ) : null}
             </>
           ) : null}
           {next ? (
@@ -132,6 +144,7 @@ export function LevelComplete() {
 const styles = StyleSheet.create({
   opens: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   opensArt: { width: 84, height: 84 },
+  swordArt: { width: 44, height: 72, marginHorizontal: 12 },
   foeArt: { width: 64, height: 64, marginHorizontal: 10 },
   opensCopy: { flex: 1, gap: 2 },
   opensText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: colors.ink },

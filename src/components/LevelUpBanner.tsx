@@ -52,7 +52,7 @@ export function LevelUpBanner() {
       <HeroPortrait id={news.id} size={58} selected />
       <View style={styles.copy}>
         <Text style={styles.title}>{`${hero?.name} is now hero level ${news.level}!`}</Text>
-        <Text style={styles.text}>{`Hits harder and faster. Power ${heroPower(news.id, xpForLevel(news.level))}.`}</Text>
+        <Text style={styles.text}>{`Hits harder and faster, and carries 1 more wood and gold. Power ${heroPower(news.id, xpForLevel(news.level))}.`}</Text>
         {learned ? <Text style={styles.skill}>{`${isNew ? 'New skill, ' : 'Better '}${learned.name}: ${learned.text}`}</Text> : null}
       </View>
     </Animated.View>

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import type { HeroId } from '../data/types';
+import { swordDoublesPack, swordText } from '../game/sword';
+import { carryMax } from '../game/world';
 import { levelOf, levelProgress, nextSkill, skillRank, skillText } from '../game/heroes';
 import { jobText } from '../game/helpers';
 import { useKidsStore } from '../store/kidsStore';
@@ -36,6 +38,8 @@ export function HeroGrowth({ id }: { id: HeroId }) {
   const rank = skillRank(level);
   const has = rank ? skillText(id, rank) : null;
   const next = nextSkill(id, level);
+  const sword = useKidsStore((s) => s.hasSword && s.avatar === id);
+  const pack = carryMax(level, swordDoublesPack(sword));
   return (
     <View style={styles.growth}>
       <View style={styles.line}>
@@ -44,6 +48,8 @@ export function HeroGrowth({ id }: { id: HeroId }) {
       </View>
       <XpBar have={have} need={need} height={10} />
       <Text style={styles.job}>{`Job in camp: ${jobText(id, level)}`}</Text>
+      <Text style={styles.job}>{`Backpack: ${pack} wood and ${pack} gold. One more of each with every hero level.`}</Text>
+      {sword ? <Text style={styles.skill}>{`⚔️ Keeper's Sword, ${swordText().name}: ${swordText().text}`}</Text> : null}
       {has ? <Text style={styles.skill}>{`${has.name}: ${has.text}`}</Text> : null}
       {next ? (
         <Text style={styles.next}>

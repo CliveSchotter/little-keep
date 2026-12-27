@@ -107,7 +107,7 @@ function buildLand(n: number): Land {
     home: at(d.home),
     court: (['mira', 'blink', 'nana'] as const).map((id) => ({ id, ...at(d.court[id]) })),
     stone: at(d.stone),
-    stand: { x: d.stone[0] + 3.2, y: d.stone[1] + 1 },
+    stand: { x: d.stone[0] + 3.2, y: d.stone[1] - 0.7 },
     mine: campMineAt({ x: gate + side * 10, y: ring.b + 12.8 }),
     posts: [post(4, side > 0 ? YARD_NEAR : YARD_FAR), post(5, side > 0 ? YARD_FAR : YARD_NEAR)],
   };

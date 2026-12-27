@@ -148,24 +148,28 @@ export const CHOP_REACH = 5.2;
 /** A small pine is only cut on the walk when its trunk is this close to the path. */
 export const PATH_REACH = 1.6;
 export const HUT_REACH = 7;
-/** How much wood, and how many coins, fit on your back before you must go to the Storage Hall. Each has its own room in the pack. */
+/** How much wood, and how many coins, fit on the back of a hero at level 1 before you must go to the Storage Hall. Each has its own room in the pack. */
 export const CARRY_MAX = 20;
+/** One more of each fits with every hero level. `doubled` is for a power that makes the pack twice as big. */
+export function carryMax(level = 1, doubled = false): number {
+  return (CARRY_MAX + Math.max(0, level - 1)) * (doubled ? 2 : 1);
+}
 
 export type Load = { carryingWood: number; carryingCoins: number };
 
-/** Room left in the pack for each. */
-export function carryRoom(s: Load) {
-  return { wood: Math.max(0, CARRY_MAX - s.carryingWood), coins: Math.max(0, CARRY_MAX - s.carryingCoins) };
+/** Room left in the pack for each. `max` is what the hero can carry, see `carryMax`. */
+export function carryRoom(s: Load, max = CARRY_MAX) {
+  return { wood: Math.max(0, max - s.carryingWood), coins: Math.max(0, max - s.carryingCoins) };
 }
 
 /** 0 to 1, how much of everything the hero can carry is on their back. Only a pack full of both is a full load. */
-export function carryLoad(s: Load): number {
-  return Math.min(1, (s.carryingWood + s.carryingCoins) / (CARRY_MAX * 2));
+export function carryLoad(s: Load, max = CARRY_MAX): number {
+  return Math.min(1, (s.carryingWood + s.carryingCoins) / (max * 2));
 }
 
 /** What to say when there is no room for wood or for coins, or null while there is room for both. */
-export function fullText(s: Load): string | null {
-  const { wood, coins } = carryRoom(s);
+export function fullText(s: Load, max = CARRY_MAX): string | null {
+  const { wood, coins } = carryRoom(s, max);
   if (wood && coins) return null;
   return !wood && !coins ? 'Your backpack is full.' : `Your backpack is full of ${wood ? 'coins' : 'wood'}.`;
 }

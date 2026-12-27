@@ -11,6 +11,7 @@ import { STONE, SWORD, STONE_SCENE as T, sceneDue } from '../game/scenes';
 import { useKidsStore, useProgress } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { BigButton } from './BigButton';
+import { ON_HERO } from './KeeperSword';
 
 /** Drawn by scripts/build-dragon-stone.py with one camera: the boulder dull and alight, and the sword that stands in it. */
 const ASLEEP = require('../../assets/game/story/stone-asleep.webp') as ImageSourcePropType;
@@ -75,6 +76,7 @@ export function stoneShot(
 ) {
   const close = Math.min(4.2 / scale, (box.width * CLOSE_FILL) / Math.max(1, stonePx));
   const near = { x: box.width / 2, y: box.height * 0.5 };
+  const withHero = { x: box.width * 0.36, y: box.height * 0.5 };
   const mid = { x: box.width / 2, y: box.height * 0.46 };
   const gateAt = { x: box.width / 2, y: box.height * 0.5 };
   // Each shot: when, how big, and which point of the field is shown where on the screen.
@@ -83,7 +85,10 @@ export function stoneShot(
     { at: T.rise[0], zoom: 1.15, look: stone, put: stone },
     { at: T.close[0], zoom: 1.5, look: stone, put: stone },
     { at: T.close[1], zoom: close, look: stone, put: near },
-    { at: T.wide[0], zoom: close * 1.06, look: stone, put: near },
+    // The view draws back a little and to the side, so the hero who gets the sword is in it.
+    { at: T.take[0] - 1.1, zoom: close * 1.03, look: stone, put: near },
+    { at: T.take[0] - 0.2, zoom: close * 0.8, look: stone, put: withHero },
+    { at: T.wide[0], zoom: close * 0.82, look: stone, put: withHero },
     { at: T.wide[1], zoom: 1, look: camp, put: mid },
     { at: T.dusk - 0.01, zoom: 1, look: camp, put: mid },
     { at: T.dusk, zoom: DUSK_ZOOM, look: gate, put: gateAt },
@@ -97,16 +102,16 @@ export function stoneShot(
 }
 
 /** `scale` is how big things on the field are drawn. */
-type StoneProps = { at: { x: number; y: number }; worldW: number; worldH: number; scale: number; rising: boolean };
+type StoneProps = { at: { x: number; y: number }; worldW: number; worldH: number; scale: number; rising: boolean; pulled?: boolean };
 
 /** The sword trembles in the stone before it comes free. One step every 60 ms. */
 const TREMBLE: Key[] = Array.from({ length: 22 }, (_, i) => [T.pull[0] + i * 0.06, i === 21 ? 0 : (i % 2 ? 1 : -1) * (0.4 + i / 20)]);
 
 /**
- * The dragon stone on the field, the keeper's sword in it. While its scene plays it comes up out of the ground, the sword
- * rises out of it and blazes, the carving lights up, and the sword goes back to wait.
+ * The dragon stone on the field, the keeper's sword in it until it is `pulled`. While its scene plays it comes up out of the
+ * ground, the sword rises out of it and blazes, and the carving lights up. `StoneSceneField` then takes the sword to the hero.
  */
-export const DragonStone = memo(function DragonStone({ at, worldW, worldH, scale, rising }: StoneProps) {
+export const DragonStone = memo(function DragonStone({ at, worldW, worldH, scale, rising, pulled = false }: StoneProps) {
   const w = Math.round((worldW * STONE.w * scale) / 100);
   const h = Math.round((worldH * STONE.h * scale) / 100);
   const size = { width: w, height: h };
@@ -157,7 +162,13 @@ export const DragonStone = memo(function DragonStone({ at, worldW, worldH, scale
                 styles.layer,
                 { left: w * SWORD.x, top: h },
                 blade,
+                !rising && pulled && { opacity: 0 },
                 rising && {
+                  // From here on the sword that flies to the hero is shown instead.
+                  opacity: over([
+                    [T.take[0] - 0.01, 1],
+                    [T.take[0], 0],
+                  ]),
                   transform: [
                     {
                       translateY: over([
@@ -165,9 +176,8 @@ export const DragonStone = memo(function DragonStone({ at, worldW, worldH, scale
                         [T.pull[0] + 1.1, -free * 0.16],
                         [T.pull[1], -free],
                         [T.raise[1], -free - h * HANG],
-                        [(T.raise[1] + T.settle[0]) / 2, -free - h * (HANG - 0.03)],
-                        [T.settle[0], -free - h * HANG],
-                        [T.settle[1], 0],
+                        [(T.raise[1] + T.take[0]) / 2, -free - h * (HANG - 0.03)],
+                        [T.take[0], -free - h * HANG],
                       ]),
                     },
                     { translateX: Animated.multiply(over(TREMBLE), Math.max(1, w / 60)) },
@@ -187,8 +197,6 @@ export const DragonStone = memo(function DragonStone({ at, worldW, worldH, scale
                         [T.pull[0], 0],
                         [T.pull[1] - 0.2, 0.55],
                         [T.flash, 1],
-                        [T.settle[0], 1],
-                        [T.settle[1] + 0.8, 0],
                       ]),
                     },
                   ]}
@@ -211,7 +219,17 @@ const STEPS = [0, 1, 2, 3, 4, 5].map((i) => ({
 }));
 
 /** Everything that is only there while the scene plays: dust, the sword's light, and the lantern left at the gate. */
-export const StoneSceneField = memo(function StoneSceneField({ at, worldW, worldH, scale, gate }: { at: { x: number; y: number }; worldW: number; worldH: number; scale: number; gate: { x: number; y: number } }) {
+type FieldProps = {
+  at: { x: number; y: number };
+  worldW: number;
+  worldH: number;
+  scale: number;
+  gate: { x: number; y: number };
+  /** Where the hero stands and watches, in % of the world, and the side of their box in px. They look left, at the stone. */
+  hero: { x: number; y: number; px: number };
+};
+
+export const StoneSceneField = memo(function StoneSceneField({ at, worldW, worldH, scale, gate, hero }: FieldProps) {
   const w = (worldW * STONE.w * scale) / 100;
   const h = (worldH * STONE.h * scale) / 100;
   const ring = worldW * 0.5;
@@ -222,6 +240,19 @@ export const StoneSceneField = memo(function StoneSceneField({ at, worldW, world
     [T.dusk - 0.01, 0],
     [T.dusk, 1],
   ]);
+  // The freed sword, from where it hangs over the stone to where the hero carries it: the middle of its picture, from the stone's foot.
+  const blade = { width: w * SWORD.w, height: h * SWORD.h };
+  const from = { x: -w / 2 + w * (SWORD.x + SWORD.w / 2), y: -h * (1 - FOOT) - (SWORD.h - SWORD.slit) * h - h * HANG + blade.height / 2 };
+  const to = {
+    x: ((hero.x - at.x) / 100) * worldW + hero.px * (0.5 - ON_HERO.x),
+    y: ((hero.y - at.y) / 100) * worldH + hero.px * (ON_HERO.y - 0.5),
+  };
+  const small = (hero.px * ON_HERO.h) / blade.height;
+  const fly = (a: number, b: number, lift = 0): Key[] => [
+    [T.take[0], a],
+    [(T.take[0] + T.take[1]) / 2, (a + b) / 2 - lift],
+    [T.take[1], b],
+  ];
   return (
     <>
       <View
@@ -278,9 +309,9 @@ export const StoneSceneField = memo(function StoneSceneField({ at, worldW, world
               [T.pull[0], 0],
               [T.pull[1], 0.35],
               [T.flash + 0.1, 0.6],
-              [T.settle[0], 0.5],
-              [T.settle[1], 0.45],
-              [T.dusk - 0.01, 0.45],
+              [T.take[0], 0.5],
+              [T.take[1], 0.3],
+              [T.dusk - 0.01, 0.3],
               [T.dusk, 0],
             ]),
           }}
@@ -296,8 +327,8 @@ export const StoneSceneField = memo(function StoneSceneField({ at, worldW, world
             opacity: over([
               [T.flash - 0.3, 0],
               [T.flash, 1],
-              [T.settle[0], 0.85],
-              [T.settle[1] + 0.3, 0],
+              [T.take[0], 0.85],
+              [T.take[0] + 0.6, 0],
             ]),
             transform: [
               {
@@ -353,6 +384,40 @@ export const StoneSceneField = memo(function StoneSceneField({ at, worldW, world
             />
           );
         })}
+        <Animated.View
+          style={[
+            styles.layer,
+            blade,
+            { marginLeft: -blade.width / 2, marginTop: -blade.height / 2 },
+            {
+              opacity: over([
+                [T.take[0] - 0.01, 0],
+                [T.take[0], 1],
+              ]),
+              transform: [
+                { translateX: over(fly(from.x, to.x)) },
+                { translateY: over(fly(from.y, to.y, h * 0.25)) },
+                { scale: over(fly(1, small)) },
+                { rotate: clock.interpolate({ inputRange: [T.take[0], T.take[1]], outputRange: ['0deg', `${360 + ON_HERO.lean * -1}deg`], extrapolate: 'clamp' }) },
+              ],
+            },
+          ]}
+        >
+          <Image source={BLADE} style={blade} />
+          <Animated.Image
+            source={BLADE_LIT}
+            style={[
+              styles.layer,
+              blade,
+              {
+                opacity: over([
+                  [T.take[1], 1],
+                  [T.take[1] + 1.2, 0],
+                ]),
+              },
+            ]}
+          />
+        </Animated.View>
         {[-1, 0, 1].map((i) => {
           const beat = 1.1;
           const keys: Key[] = [];
