@@ -12,8 +12,10 @@ import {
   View,
 } from 'react-native';
 import { wakeClips } from '../audio/clip';
+import { playSound } from '../audio/effects';
 import type { SpotDef } from '../data/campaign';
 import { HEROES } from '../data/catalog';
+import type { SoundName } from '../data/sounds';
 import type { BuildingId, HeroId } from '../data/types';
 import { HALL_ART } from '../data/buildingArt';
 import { HERO_ART } from '../data/heroArt';
@@ -136,6 +138,11 @@ const CHOP_MS = 520;
 const SMALL_CHOP_MS = 260;
 const chopMs = (pine: ForestPine) => (pine.main ? CHOP_MS : SMALL_CHOP_MS);
 const FOE_SAVE_MS = 1000;
+
+/** A sound of the field, unless the player has turned sound off. */
+function sound(name: SoundName) {
+  if (useKidsStore.getState().sound) playSound(name);
+}
 
 /** The trolls that stay at a place in the woods, standing around it. */
 function guardsOf(spot: SpotDef, n: number): Foe[] {
@@ -537,7 +544,9 @@ export function KeepField() {
   const payInto = (site: BuildSite, pad: Pad, all: boolean) => {
     const paid = useKidsStore.getState().payInto(site, all);
     if (!paid.ok) return;
+    if (paid.back.coins || paid.hall.coins) sound('coins');
     if (paid.built) {
+      sound('build');
       spentPad.current = site;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
     }
@@ -558,6 +567,8 @@ export function KeepField() {
     if (!spot?.pad) return;
     const paid = useKidsStore.getState().paySpot(all);
     if (!paid.ok) return;
+    if (paid.back.coins || paid.hall.coins) sound('coins');
+    if (paid.built) sound('build');
     if (paid.built) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
     // The hall is far away out here, so everything comes off the hero's back.
     const from = { x: posRef.current.x, y: posRef.current.y - 1.4 };
@@ -721,6 +732,7 @@ export function KeepField() {
           chopTarget.current = tree.id;
           setChopId(tree.id);
           setFace(tree.x >= posRef.current.x ? 1 : -1);
+          sound('chop');
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
         } else {
           posRef.current = next;
@@ -755,6 +767,7 @@ export function KeepField() {
             setHiding(hidingRef.current);
           }
           if (tree.main) useKidsStore.getState().earnXp(XP.bigPine, who);
+          sound('fall');
           setFelled({ id, away: tree.x >= posRef.current.x ? 1 : -1 });
           minesOpenRef.current = useKidsStore.getState().revealedMines;
           dropsRef.current = dropsRef.current.concat(burstDrops(tree.x, tree.y, tree.wood, 'wood', `${id}-w`));
@@ -808,6 +821,7 @@ export function KeepField() {
       if (lastWave.current && nowTick >= lastWave.current) {
         waveRef.current += 1;
         lastWave.current = 0;
+        sound('horn');
         const party = raidParty(chapter.n, waveRef.current, hordeCap, Boolean(chapter.boss));
         const spawned = party.map((kind, i) => makeFoe(kind, chapter.n, `w${chapter.n}-${waveRef.current}-${i}`, spawnEdge(waveRef.current + i)));
         const fresh = party.filter((kind) => !metRef.current.has(kind));
@@ -1126,7 +1140,10 @@ export function KeepField() {
           dropsMoved = true;
           const take = Math.min(picked.n, 1);
           if (picked.kind === 'wood') pickRef.current(take, true);
-          else pickCoinsRef.current(take, true);
+          else {
+            pickCoinsRef.current(take, true);
+            sound('coin');
+          }
           if (picked.n > take) kept.push({ ...picked, n: picked.n - take });
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
         }
@@ -1149,6 +1166,7 @@ export function KeepField() {
         lastDestack.current = nowTick;
         const piece = nearHall(p, town) ? useKidsStore.getState().storePiece() : { wood: 0, coins: 0 };
         if (!piece.wood && !piece.coins) storing.current = false;
+        if (piece.coins) sound('coins');
         launch(
           [
             ...(piece.wood ? [{ kind: 'wood' as const, from: { x: p.x, y: p.y - 0.6 } }] : []),
@@ -1249,6 +1267,7 @@ export function KeepField() {
     chopTarget.current = tree.id;
     setChopId(tree.id);
     setFace(tree.x >= posRef.current.x ? 1 : -1);
+    sound('chop');
   };
 
   /** What the big button does from here. It is asked again on the press, so the label and the deed always agree. */

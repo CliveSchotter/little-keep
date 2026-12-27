@@ -82,7 +82,7 @@ export interface KidsState {
   playing: QuestId | null;
   /** That game was opened by a link to look at, so it neither costs nor gives anything. */
   trying: boolean;
-  /** Old Quill reads his tales aloud. */
+  /** Old Quill's voice, the sounds of the field and the camp's tune. */
   sound: boolean;
   /** The ending scene playing on the field. Everything else holds still. */
   scene: SceneId | null;

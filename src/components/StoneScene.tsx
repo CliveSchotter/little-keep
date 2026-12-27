@@ -561,7 +561,7 @@ export function StoneSceneCover() {
           style={styles.chip}
           accessibilityRole="switch"
           accessibilityState={{ checked: sound }}
-          accessibilityLabel="Old Quill's voice"
+          accessibilityLabel="Sound"
         >
           <Text style={styles.chipText}>{sound ? '🔊' : '🔇'}</Text>
         </Pressable>
