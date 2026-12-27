@@ -35,6 +35,7 @@ function hint(s: Sneak): string {
 
 export function Tiptoe({ rules, luck, losses, onWin, onLose }: Props) {
   const hero = useKidsStore((s) => s.avatar);
+  const hasSword = useKidsStore((s) => s.hasSword);
   const [sneak, setSneak] = useState(() => startSneak(rules, luck, losses));
   const [busy, setBusy] = useState(false);
   const [says, setSays] = useState(() => hint(sneak));
@@ -230,7 +231,7 @@ export function Tiptoe({ rules, luck, losses, onWin, onLose }: Props) {
                 ],
               }}
             >
-              <Sprite who={hero} action={walking ? 'walk' : 'idle'} size={tall} dir={dir} cycleMs={walking ? 520 : 1900} />
+              <Sprite who={hero} sword={hasSword} action={walking ? 'walk' : 'idle'} size={tall} dir={dir} cycleMs={walking ? 520 : 1900} />
               {sneak.bubble ? <View style={[styles.bubble, { left: -tall * 0.14, top: -tall * 0.1, width: tall * 1.28, height: tall * 1.2, borderRadius: tall }]} /> : null}
               {snapAt !== null ? (
                 <Image source={TWIG_ART} style={{ position: 'absolute', left: tall * 0.1, top: -tall * 0.62, width: tall * 0.8, height: tall * 0.8 }} resizeMode="contain" />

@@ -18,6 +18,7 @@ import { bossTurn, heroTurn, levelPlus, nextMove, startFight, type Fight } from 
 import { tossSays, type Toss } from '../../game/dice';
 import type { Luck } from '../../game/luck';
 import { canCast, MAX_SPARKS, MOVE_LIST, MOVES, type Move, type MoveId } from '../../game/spells';
+import { KeeperHero } from '../KeeperSword';
 import { useKidsStore } from '../../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../../theme/theme';
 import { Sprite } from '../Actor';
@@ -359,7 +360,8 @@ function Hero({ who, size, swing }: { who: HeroId; size: number; swing: number }
     return () => clearTimeout(t);
   }, [swing]);
   const busy = swing !== over;
-  return <Sprite who={who} action={busy ? 'attack' : 'idle'} take={swing} size={size} dir={1} cycleMs={busy ? SWING_MS : 1900} />;
+  const hasSword = useKidsStore((s) => s.hasSword);
+  return <KeeperHero who={who} hasSword={hasSword} out={who === 'pip' || !busy} action={busy ? 'attack' : 'idle'} take={swing} size={size} dir={1} cycleMs={busy ? SWING_MS : 1900} />;
 }
 
 function Flying({ shot, from, to, size }: { shot: Shot; from: { x: number; y: number }; to: { x: number; y: number }; size: number }) {

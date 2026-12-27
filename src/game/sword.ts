@@ -1,3 +1,5 @@
+import { ACTOR_FACE, SWORD_HOLD } from '../data/actorArt';
+import type { HeroId } from '../data/types';
 import type { Foe } from './combat';
 import { hitPower, hurt } from './heroes';
 import { edgeDist } from './monsters';
@@ -58,4 +60,33 @@ export function dragonfire(foes: Foe[], at: { x: number; y: number }, level: num
     return after;
   });
   return { foes: hit ? next : foes, hit, beaten };
+}
+
+/** On the sword's picture, 330 by 531 and hilt up: its middle from where a hand goes round it, and which way the blade points. */
+const FROM_GRIP = { x: 2 / 531, y: 157.5 / 531 };
+const POINTS = 175.6;
+
+/**
+ * Where the sword's picture lies when a hero 1 wide holds it: its middle, its height, and how far it is turned.
+ * The dragon stone's scene brings it there, and then the hero's own picture takes over.
+ */
+export function swordInHand(who: HeroId, dir: 1 | -1) {
+  const hold = SWORD_HOLD[who];
+  const flip = dir * ACTOR_FACE[who];
+  const turn = hold.lean * flip - POINTS;
+  const [c, s] = [Math.cos((turn * Math.PI) / 180) * hold.long, Math.sin((turn * Math.PI) / 180) * hold.long];
+  return {
+    x: 0.5 + (hold.x - 0.5) * flip + c * FROM_GRIP.x - s * FROM_GRIP.y,
+    y: hold.y + s * FROM_GRIP.x + c * FROM_GRIP.y,
+    h: hold.long,
+    turn,
+  };
+}
+
+/** How long a hero goes on holding their own weapon after using it, so it doesn't change hands between two shots. */
+const OWN_MS = 1500;
+
+/** The hero has the keeper's sword in their hand now. Pip fights with it, the others with their own bow, wand or kind heart, unless it is Dragonfire. */
+export function swordOut(who: HeroId, now: number, struckAt: number, firedAt: number): boolean {
+  return who === 'pip' || struckAt === firedAt || now - struckAt > OWN_MS;
 }

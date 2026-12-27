@@ -35,7 +35,7 @@ export const STONE_SCENE = {
   raise: [9.6, 10.6],
   line3: [10.9, 18.8],
   /** The sword flies to the hero, who keeps it. */
-  take: [12.7, 13.7],
+  take: [12.1, 13],
   wide: [13.9, 15.1],
   name: [15.1, 18.7],
   dusk: 19.1,

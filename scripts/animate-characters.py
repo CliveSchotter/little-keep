@@ -1,7 +1,10 @@
 """Animates the painted heroes and the troll into sprite sheets.
 
   python3 -m venv .expo/art && .expo/art/bin/pip install pillow numpy opencv-python-headless
-  .expo/art/bin/python scripts/animate-characters.py [--out assets/game/anim] [name ...]
+  .expo/art/bin/python scripts/animate-characters.py [--out assets/game/anim] [--sword] [name ...]
+
+With --sword it makes the heroes' second sheets, <name>-sword.webp, in which they hold the keeper's sword of the dragon
+stone. It then prints SWORD_HOLD for src/data/actorArt.ts.
 
 Each painting in assets/game is cut into legs, body and weapon arm, and the pieces are posed
 frame by frame. A sheet has one row per action (idle, walk, chop, attack) and eight columns.
@@ -23,6 +26,10 @@ if "--out" in args:
     at = args.index("--out")
     OUT = Path(args[at + 1]).resolve()
     del args[at:at + 2]
+
+SWORD = "--sword" in args
+if SWORD:
+    args.remove("--sword")
 
 BOX = 384  # the paintings
 PAD_X, PAD_Y = 64, 112  # room around them for a raised axe
@@ -220,6 +227,31 @@ def axe(grip, face, tilt):
     return drawn(fn)
 
 
+# The keeper's sword as scripts/build-dragon-stone.py paints it, hilt up: where a hand goes round it, and where its point is.
+BLADE_ART, BLADE_GRIP, BLADE_TIP = SRC / "story/sword.webp", (163, 108), (195, 523)
+# For each hero: how far the sword leans forward from their arm, how far the arm is held out to keep it off their face, and
+# how long the sword is, in painting pixels. A swing has to stay inside the frame.
+HOLD = {"pip": (12, 0, 200), "mira": (14, 0, 200), "blink": (10, 0, 184), "nana": (-66, 80, 150)}
+
+
+def keeper_sword(grip, face, lean, long):
+    """The keeper's sword held at `grip`, point up and leaning `lean` degrees forward."""
+    art = np.asarray(Image.open(BLADE_ART).convert("RGBA")).astype(np.float32) / 255
+    art[..., :3] *= art[..., 3:]
+    # Its line is thin for a picture this small.
+    line = cv2.dilate(art[..., 3], np.ones((7, 7), np.uint8))[..., None]
+    art = art + np.concatenate([np.ones_like(art[..., :3]) * np.float32(INK[:3]) / 255, np.ones_like(line)], -1) * line * (1 - art[..., 3:])
+    k = long / art.shape[0]
+    # From the way it points in its picture, down, to the way it has to point.
+    down = math.degrees(math.atan2(BLADE_TIP[0] - BLADE_GRIP[0], -(BLADE_TIP[1] - BLADE_GRIP[1])))
+    a = math.radians(lean * face - down)
+    c, s_ = math.cos(a) * k, math.sin(a) * k
+    gx, gy = grip[0] + PAD_X, grip[1] + PAD_Y
+    m = np.float32([[c, -s_, gx - c * BLADE_GRIP[0] + s_ * BLADE_GRIP[1]], [s_, c, gy - s_ * BLADE_GRIP[0] - c * BLADE_GRIP[1]]])
+    art = cv2.GaussianBlur(art, (0, 0), 0.9)
+    return cv2.warpAffine(art, m, (CANVAS, CANVAS), flags=cv2.INTER_AREA)
+
+
 def ahead(r, at):
     """How far forward of straight up a point lies, seen from the shoulder, and how far away."""
     x, y = (at[0] - r["pivot"][0]) * r["face"], at[1] - r["pivot"][1]
@@ -267,7 +299,7 @@ def glow(at, r, tint, shape):
 
 
 def rig(name):
-    r = dict(RIGS[name])
+    r = dict(RIGS[name], name=name, sword=SWORD)
     im = np.asarray(Image.open(SRC / f"{name}.png").convert("RGBA")).copy()
     if r.get("mend"):
         im = mend(im)
@@ -303,9 +335,12 @@ def pose(r, legs=((0, 0), (0, 0)), dy=0.0, lean=0.0, squash=0.0, arm=0.0, reach=
         return turn(layer, shape["deg"], hip, 0, dy, shape["sx"], shape["sy"])
     limbs = [turn(art, a * f, piv, 0, -up + dy * 0.35) for art, (_, piv), (a, up) in zip(r["leg_art"], r["legs"], legs)]
     arm_art = r["arm_art"]
+    if r.get("sword") and tool is None:
+        tool, arm = "sword", arm + HOLD[r["name"]][1]
+        arm_art = stack(keeper_sword(r["grip"], f, HOLD[r["name"]][0], HOLD[r["name"]][2]), r["hand_art"])
     if tool == "axe":
         arm_art = stack(axe(r["grip"], f, r["axe"]), r["hand_art"])
-    if "string" in r and tool != "axe":
+    if "string" in r and tool is None:
         top, low = r["string"]
         nock = ((top[0] + low[0]) / 2 - (draw or 0), (top[1] + low[1]) / 2 + 12)
 
@@ -370,10 +405,15 @@ def chop(r, name):
 def attack(r, name):
     f = r["face"]
     px, py = r["pivot"]
-    if name == "pip":
-        base, far = ahead(r, (56, 94))
+    if name == "pip" or r.get("sword"):
+        tip = (56, 94)
+        if r.get("sword"):
+            lean, out = math.radians(HOLD[name][0]), HOLD[name][2] * 0.74
+            tip = (r["grip"][0] + f * out * math.sin(lean), r["grip"][1] - out * math.cos(lean))
+        base, far = ahead(r, tip)
+        base += HOLD[name][1] if r.get("sword") else 0
         for i, (arm, lean) in enumerate(((-12, -4), (-32, -8), (18, 5), (78, 13), (70, 10), (24, 3))):
-            out = pose(r, ((-9 * (lean > 4), 0), (7 * (lean > 4), 0)), lean=lean, arm=arm, reach=(0, -3, 6, 12, 10, 4)[i],
+            out = pose(r, ((-9 * (lean > 4), 0), (7 * (lean > 4), 0)), lean=lean, arm=arm, reach=(0, -3, 6, 12, 10, 4)[i] * (name in ("pip", "mira")),
                        sway=(-0.4, -1, 0.5, 1.5, 1, 0.4)[i], nod=(lean * 0.3, 0))
             if i in (2, 3):
                 end = base + arm + lean
@@ -402,7 +442,7 @@ def attack(r, name):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for name in args or RIGS:
+    for name in args or (HOLD if SWORD else RIGS):
         r = rig(name)
         sheet = np.zeros((FRAME * len(ROWS), FRAME * COLS, 4), np.float32)
         for row, (action, count) in enumerate(ROWS):
@@ -414,8 +454,15 @@ def main():
         a = np.clip(sheet[..., 3:], 0, 1)
         rgb = np.where(a > 0.003, sheet[..., :3] / np.maximum(a, 0.003), 0)
         im = Image.fromarray((np.clip(np.concatenate([rgb, a], -1), 0, 1) * 255).round().astype(np.uint8), "RGBA")
-        im.save(OUT / f"{name}.webp", quality=88, alpha_quality=95, method=6)
-        print(name, (OUT / f"{name}.webp").stat().st_size // 1024, "KB")
+        file = OUT / (f"{name}-sword.webp" if SWORD else f"{name}.webp")
+        im.save(file, quality=88, alpha_quality=95, method=6)
+        print(name, file.stat().st_size // 1024, "KB")
+        if SWORD:
+            lean, out, long = HOLD[name]
+            f, (px, py), (gx, gy) = r["face"], r["pivot"], r["grip"]
+            c, s_ = math.cos(math.radians(out * f)), math.sin(math.radians(out * f))
+            x, y = px + c * (gx - px) - s_ * (gy - py), py + s_ * (gx - px) + c * (gy - py)
+            print(f"  {name}: {{ x: {x / BOX:.3f}, y: {y / BOX:.3f}, lean: {(lean + out) * f}, long: {long / BOX:.3f} }},")
 
 
 main()

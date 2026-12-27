@@ -1,37 +1,26 @@
-import { memo, useEffect, useState } from 'react';
-import { Animated, Easing, Image, type ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { HeroId } from '../data/types';
 import { DRAGONFIRE } from '../game/sword';
 import { colors, fonts } from '../theme/theme';
+import { Sprite } from './Actor';
 
-const BLADE = require('../../assets/game/story/sword.webp') as ImageSourcePropType;
-/** The sword's picture is this much wider than high. */
-const SHAPE = 330 / 531;
+type HeroProps = Omit<ComponentProps<typeof Sprite>, 'who' | 'sword'> & { who: HeroId; hasSword: boolean; out: boolean };
 
-/**
- * How the keeper's sword lies on a hero 1 wide who looks right: how long it is, where its middle is, and how far it leans.
- * The dragon stone's scene ends by putting it exactly here.
- */
-export const ON_HERO = { h: 0.9, x: 0.24, y: 0.24, lean: -28 };
-
-/** The keeper's sword across the hero's back, hilt over the shoulder. Goes after the pack and before the hero, so it shows over the pack and they stand in front of it. */
-export const KeeperSword = memo(function KeeperSword({ size, dir, hop = 0 }: { size: number; dir: number; hop?: number }) {
-  const height = size * ON_HERO.h;
-  const width = height * SHAPE;
+/** The hero being played. One who changes between two weapons has both pictures ready, so neither has to load in a fight. */
+export function KeeperHero({ hasSword, out, ...sprite }: HeroProps) {
+  if (!hasSword || sprite.who === 'pip') return <Sprite {...sprite} sword={hasSword} />;
   return (
-    <Image
-      source={BLADE}
-      style={{
-        position: 'absolute',
-        left: size * (0.5 - dir * (0.5 - ON_HERO.x)) - width / 2,
-        top: size * ON_HERO.y - height / 2 + hop,
-        width,
-        height,
-        transform: [{ rotate: `${dir * ON_HERO.lean}deg` }],
-      }}
-      resizeMode="stretch"
-    />
+    <>
+      <View style={{ opacity: out ? 0 : 1 }}>
+        <Sprite {...sprite} />
+      </View>
+      <View style={{ position: 'absolute', left: 0, top: 0, opacity: out ? 1 : 0 }}>
+        <Sprite {...sprite} sword />
+      </View>
+    </>
   );
-});
+}
 
 const RING_MS = 650;
 

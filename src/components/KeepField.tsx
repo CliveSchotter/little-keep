@@ -104,9 +104,9 @@ import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 import { FieldScale, nameSize } from './label';
 import { QuillCamp } from './Quill';
-import { DRAGONFIRE, dragonfire, fireCharge, hasDragonfire } from '../game/sword';
-import { FireButton, FireRing, KeeperSword } from './KeeperSword';
-import { DragonStone, StoneSceneField, stoneShot } from './StoneScene';
+import { DRAGONFIRE, dragonfire, fireCharge, hasDragonfire, swordOut } from '../game/sword';
+import { FireButton, FireRing, KeeperHero } from './KeeperSword';
+import { DragonStone, SceneHero, StoneSceneField, stoneShot } from './StoneScene';
 import { TrollMarkers } from './TrollMarkers';
 import { DOOR_POST, WallSide } from './WallSide';
 import { Weather } from './Weather';
@@ -1338,6 +1338,8 @@ export function KeepField() {
     firedRef.current = t;
     setFiredAt(t);
     setFire({ x: p.x, y: p.y, at: t });
+    // The great swing is seen to its end before the next usual hit.
+    lastHit.current = t;
     setStruckAt(t);
     setFoes(foesRef.current);
     sound('stoneRing');
@@ -2060,16 +2062,21 @@ export function KeepField() {
             ]}
           >
             <Backpack wood={carryingWood} coins={carryingCoins} max={packCap} size={HERO_SIZE} dir={face} hop={(walking || working) && now % 220 < 110 ? -2 : 0} />
-            {hasSword && !inScene ? <KeeperSword size={HERO_SIZE} dir={face} hop={(walking || working) && now % 220 < 110 ? -2 : 0} /> : null}
             <View style={styles.heroArt}>
-              <Sprite
-                who={avatar}
-                action={heroAction}
-                size={HERO_SIZE}
-                dir={face}
-                cycleMs={heroCycle}
-                take={striking ? struckAt : 0}
-              />
+              {inScene ? (
+                <SceneHero who={avatar} size={HERO_SIZE} />
+              ) : (
+                <KeeperHero
+                  who={avatar}
+                  hasSword={hasSword}
+                  out={swordOut(avatar, now, struckAt, firedAt)}
+                  action={heroAction}
+                  size={HERO_SIZE}
+                  dir={face}
+                  cycleMs={heroCycle}
+                  take={striking ? struckAt : 0}
+                />
+              )}
             </View>
             <LevelUpBurst id={avatar} size={HERO_SIZE} />
             {mineId ? <Text style={styles.chopFx}>🪙</Text> : null}
@@ -2139,7 +2146,7 @@ export function KeepField() {
               worldH={world.h}
               scale={scale}
               gate={{ x: town.gate, y: town.ring.b }}
-              hero={{ x: town.stand.x, y: town.stand.y, px: HERO_SIZE }}
+              hero={{ who: avatar, x: town.stand.x, y: town.stand.y, px: HERO_SIZE }}
             />
           ) : null}
         </Animated.View>

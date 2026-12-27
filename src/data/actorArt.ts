@@ -24,6 +24,25 @@ export const ACTOR_SHEET: Record<ActorId, ImageSourcePropType> = {
   shaman: require('../../assets/game/anim/shaman.webp') as ImageSourcePropType,
 };
 
+/** The heroes with the keeper's sword in their hand, laid out like their other sheet. Made by scripts/animate-characters.py --sword. */
+export const SWORD_SHEET: Record<HeroId, ImageSourcePropType> = {
+  pip: require('../../assets/game/anim/pip-sword.webp') as ImageSourcePropType,
+  mira: require('../../assets/game/anim/mira-sword.webp') as ImageSourcePropType,
+  blink: require('../../assets/game/anim/blink-sword.webp') as ImageSourcePropType,
+  nana: require('../../assets/game/anim/nana-sword.webp') as ImageSourcePropType,
+};
+
+/**
+ * Where the hand round the hilt is on those, as shares of the hero's box the way they are painted, how many degrees the point
+ * leans to the right, and how long the sword is. The same script prints these.
+ */
+export const SWORD_HOLD: Record<HeroId, { x: number; y: number; lean: number; long: number }> = {
+  pip: { x: 0.26, y: 0.589, lean: -12, long: 0.521 },
+  mira: { x: 0.732, y: 0.521, lean: 14, long: 0.521 },
+  blink: { x: 0.253, y: 0.518, lean: -10, long: 0.479 },
+  nana: { x: 0.744, y: 0.404, lean: 14, long: 0.391 },
+};
+
 /** Which way each painting holds its weapon: 1 is right. */
 export const ACTOR_FACE: Record<ActorId, 1 | -1> = {
   pip: -1, mira: 1, blink: -1, nana: 1,

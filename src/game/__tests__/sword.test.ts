@@ -1,6 +1,8 @@
+import { SWORD_HOLD } from '../../data/actorArt';
+import type { HeroId } from '../../data/types';
 import type { Foe } from '../combat';
 import { hitPower } from '../heroes';
-import { DRAGONFIRE, SWORD_POWER, dragonfire, fireCharge, hasDragonfire, swordDoublesPack, swordText } from '../sword';
+import { DRAGONFIRE, SWORD_POWER, dragonfire, fireCharge, hasDragonfire, swordDoublesPack, swordInHand, swordOut, swordText } from '../sword';
 import { CARRY_MAX, carryLoad, carryMax, carryRoom, fullText } from '../world';
 
 const foe = (id: string, x: number, hp: number, more: Partial<Foe> = {}): Foe => ({ id, x, y: 50, coins: 3, hp, max: hp, nextBash: 0, ...more });
@@ -36,6 +38,32 @@ describe('the keeper’s sword', () => {
     expect(fireCharge(DRAGONFIRE.rechargeMs + 5, 0)).toBe(1);
     // Never used yet: ready from the start.
     expect(fireCharge(Date.now(), 0)).toBe(1);
+  });
+});
+
+describe('the sword in a hero’s hand', () => {
+  const heroes: HeroId[] = ['pip', 'mira', 'blink', 'nana'];
+
+  it('points up from the hand that holds it, whichever way the hero looks', () => {
+    for (const who of heroes) {
+      const [left, right] = [swordInHand(who, -1), swordInHand(who, 1)];
+      for (const hold of [left, right]) {
+        // The middle of the sword is above the hand. Its picture is hilt up, so it is turned about half way round.
+        expect(hold.y).toBeLessThan(SWORD_HOLD[who].y);
+        expect(Math.cos((hold.turn * Math.PI) / 180)).toBeLessThan(-0.9);
+      }
+      // It is on the side the hero looks to.
+      expect(left.x).toBeLessThan(0.5);
+      expect(right.x).toBeGreaterThan(0.5);
+    }
+  });
+
+  it('is what Pip fights with, and makes way for the others’ own weapons', () => {
+    for (const who of heroes) {
+      expect(swordOut(who, 10_000, 9_900, 0)).toBe(who === 'pip');
+      expect(swordOut(who, 10_000, 9_900, 9_900)).toBe(true);
+      expect(swordOut(who, 10_000, 5_000, 0)).toBe(true);
+    }
   });
 });
 

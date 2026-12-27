@@ -7,11 +7,13 @@ import { clipsAwake, getClipsReady, playClip, stopClip, wakeClips, wakeClipsOnTo
 import { playSound, stopSounds } from '../audio/effects';
 import { SCENE_LEAD, STONE_VOICE } from '../data/quillVoice';
 import lines from '../data/sceneLines.json';
+import type { HeroId } from '../data/types';
 import { STONE, SWORD, STONE_SCENE as T, sceneDue } from '../game/scenes';
+import { swordInHand } from '../game/sword';
 import { useKidsStore, useProgress } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
+import { IDLE_MS, Sprite } from './Actor';
 import { BigButton } from './BigButton';
-import { ON_HERO } from './KeeperSword';
 
 /** Drawn by scripts/build-dragon-stone.py with one camera: the boulder dull and alight, and the sword that stands in it. */
 const ASLEEP = require('../../assets/game/story/stone-asleep.webp') as ImageSourcePropType;
@@ -226,8 +228,26 @@ type FieldProps = {
   scale: number;
   gate: { x: number; y: number };
   /** Where the hero stands and watches, in % of the world, and the side of their box in px. They look left, at the stone. */
-  hero: { x: number; y: number; px: number };
+  hero: { who: HeroId; x: number; y: number; px: number };
 };
+
+/** The hero who watches, and has the sword in their hand from the moment it reaches them. They look left, at the stone. */
+export const SceneHero = memo(function SceneHero({ who, size }: { who: HeroId; size: number }) {
+  const has = over([
+    [T.take[1] - 0.01, 0],
+    [T.take[1], 1],
+  ]);
+  return (
+    <>
+      <Animated.View style={{ opacity: Animated.subtract(1, has) }}>
+        <Sprite who={who} action="idle" size={size} dir={-1} cycleMs={IDLE_MS} />
+      </Animated.View>
+      <Animated.View style={[styles.layer, { opacity: has }]}>
+        <Sprite who={who} action="idle" size={size} dir={-1} cycleMs={IDLE_MS} sword />
+      </Animated.View>
+    </>
+  );
+});
 
 export const StoneSceneField = memo(function StoneSceneField({ at, worldW, worldH, scale, gate, hero }: FieldProps) {
   const w = (worldW * STONE.w * scale) / 100;
@@ -240,14 +260,15 @@ export const StoneSceneField = memo(function StoneSceneField({ at, worldW, world
     [T.dusk - 0.01, 0],
     [T.dusk, 1],
   ]);
-  // The freed sword, from where it hangs over the stone to where the hero carries it: the middle of its picture, from the stone's foot.
+  // The freed sword, from where it hangs over the stone to the hero's hand: the middle of its picture, from the stone's foot.
   const blade = { width: w * SWORD.w, height: h * SWORD.h };
   const from = { x: -w / 2 + w * (SWORD.x + SWORD.w / 2), y: -h * (1 - FOOT) - (SWORD.h - SWORD.slit) * h - h * HANG + blade.height / 2 };
+  const hand = swordInHand(hero.who, -1);
   const to = {
-    x: ((hero.x - at.x) / 100) * worldW + hero.px * (0.5 - ON_HERO.x),
-    y: ((hero.y - at.y) / 100) * worldH + hero.px * (ON_HERO.y - 0.5),
+    x: ((hero.x - at.x) / 100) * worldW + hero.px * (hand.x - 0.5),
+    y: ((hero.y - at.y) / 100) * worldH + hero.px * (hand.y - 0.5),
   };
-  const small = (hero.px * ON_HERO.h) / blade.height;
+  const small = (hero.px * hand.h) / blade.height;
   const fly = (a: number, b: number, lift = 0): Key[] => [
     [T.take[0], a],
     [(T.take[0] + T.take[1]) / 2, (a + b) / 2 - lift],
@@ -393,30 +414,21 @@ export const StoneSceneField = memo(function StoneSceneField({ at, worldW, world
               opacity: over([
                 [T.take[0] - 0.01, 0],
                 [T.take[0], 1],
+                // The hero holds it now, and its light dies down.
+                [T.take[1], 1],
+                [T.take[1] + 0.8, 0],
               ]),
               transform: [
                 { translateX: over(fly(from.x, to.x)) },
                 { translateY: over(fly(from.y, to.y, h * 0.25)) },
                 { scale: over(fly(1, small)) },
-                { rotate: clock.interpolate({ inputRange: [T.take[0], T.take[1]], outputRange: ['0deg', `${360 + ON_HERO.lean * -1}deg`], extrapolate: 'clamp' }) },
+                { rotate: clock.interpolate({ inputRange: [T.take[0], T.take[1]], outputRange: ['0deg', `${360 + hand.turn}deg`], extrapolate: 'clamp' }) },
               ],
             },
           ]}
         >
           <Image source={BLADE} style={blade} />
-          <Animated.Image
-            source={BLADE_LIT}
-            style={[
-              styles.layer,
-              blade,
-              {
-                opacity: over([
-                  [T.take[1], 1],
-                  [T.take[1] + 1.2, 0],
-                ]),
-              },
-            ]}
-          />
+          <Image source={BLADE_LIT} style={[styles.layer, blade]} />
         </Animated.View>
         {[-1, 0, 1].map((i) => {
           const beat = 1.1;

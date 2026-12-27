@@ -9,10 +9,12 @@ import {
   FRAME_TOP,
   SHEET_COLS,
   SHEET_ROWS,
+  SWORD_SHEET,
   frameAt,
   type ActorAction,
   type ActorId,
 } from '../data/actorArt';
+import type { HeroId } from '../data/types';
 import { DRUM_ART } from '../data/storyArt';
 import { BASH_MS, type Foe } from '../game/combat';
 import { monsterOf } from '../game/monsters';
@@ -29,10 +31,12 @@ type SpriteProps = {
   phase?: number;
   /** Change it to start the action again from its first frame. */
   take?: number;
+  /** A hero with the keeper's sword in their hand. */
+  sword?: boolean;
 };
 
 /** An animated character, laid out in the same box its still painting would fill. */
-export const Sprite = memo(function Sprite({ who, action, size, dir = 1, cycleMs, phase = 0, take = 0 }: SpriteProps) {
+export const Sprite = memo(function Sprite({ who, action, size, dir = 1, cycleMs, phase = 0, take = 0, sword = false }: SpriteProps) {
   const id = `${action}-${take}`;
   const [shown, setShown] = useState({ id, frame: frameAt(action, 0, cycleMs, phase) });
   useEffect(() => {
@@ -60,7 +64,7 @@ export const Sprite = memo(function Sprite({ who, action, size, dir = 1, cycleMs
         }}
       >
         <Image
-          source={ACTOR_SHEET[who]}
+          source={sword && who in SWORD_SHEET ? SWORD_SHEET[who as HeroId] : ACTOR_SHEET[who]}
           style={{
             position: 'absolute',
             left: -frame * box,
