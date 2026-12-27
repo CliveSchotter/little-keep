@@ -1,85 +1,83 @@
 import { Asset } from 'expo-asset';
+import { audioContext } from './webAudio';
 
-/** One element for every clip: after a tap has started it once, iPhone browsers let it start again. */
-let audio: HTMLAudioElement | null = null;
-/** Clips that are loaded, as blob links. Safari won't stream from a server that can't send part of a file. */
-const ready = new Map<number, string>();
+/** Clips that are loaded, still as mp3. Unpacked they are ten times as big, so that waits until one plays. */
+const ready = new Map<number, ArrayBuffer>();
+let source: AudioBufferSourceNode | null = null;
+/** Goes up with every start and stop, so a clip that was still loading knows it is no longer wanted. */
+let turn = 0;
+/** A tap has just asked for sound, and the browser's answer isn't in yet. */
+let asking = false;
+/** A yes comes at once. One that comes later belongs to a later tap. */
+const ANSWER_MS = 1000;
+
+async function load(clip: number) {
+  const had = ready.get(clip);
+  if (had) return had;
+  const answer = await fetch(Asset.fromModule(clip).uri);
+  if (!answer.ok) throw new Error(`Clip ${answer.status}`);
+  const bytes = await answer.arrayBuffer();
+  ready.set(clip, bytes);
+  return bytes;
+}
 
 export async function getClipsReady(clips: number[]) {
-  for (const clip of clips) {
-    if (ready.has(clip)) continue;
-    try {
-      const answer = await fetch(Asset.fromModule(clip).uri);
-      if (answer.ok) ready.set(clip, URL.createObjectURL(await answer.blob()));
-    } catch {
-      // Not loaded, so playClip uses the file's own address.
-    }
-  }
-}
-
-/** A tenth of a second of silence, as an mp3 like the clips. */
-const HUSH =
-  'data:audio/mpeg;base64,//tQxAADwAABpAAAACAAADSAAAAETEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7UsRdg8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tSxKGDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+1LEoYPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7UsShg8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
-
-/** A tap has started the element, so it may start by itself from now on. */
-let awake = false;
-
-function element() {
-  if (!audio) {
-    audio = new Audio();
-    document.addEventListener('visibilitychange', () => document.hidden && stopClip());
-  }
-  return audio;
-}
-
-function start(src: string) {
-  const el = element();
-  el.src = src;
-  el.play().then(
-    () => {
-      awake = true;
-    },
-    (why: DOMException) => {
-      // Refused without a tap, or stopped before it began. The words are on the screen either way.
-      if (why.name === 'NotAllowedError') awake = false;
-    }
-  );
+  // One that fails is tried again when it plays.
+  for (const clip of clips) await load(clip).catch(() => undefined);
 }
 
 /** False while the browser would keep a clip silent that starts without a tap. */
 export function clipsAwake() {
-  return awake;
+  return asking || audioContext()?.state === 'running';
 }
 
-/** Starts the element on silence, so clips can start by themselves later. Only works during a tap. */
+/** Lets clips start by themselves later. Only works during a tap. */
 export function wakeClips() {
-  if (awake) return;
-  start(HUSH);
-  // The answer comes a moment later, and what the tap opens asks at once. A refusal still sets it back.
-  awake = true;
+  const ctx = audioContext();
+  if (!ctx || ctx.state === 'running') return;
+  // The answer comes a moment later, and what the tap opens asks at once.
+  asking = true;
+  const answered = () => {
+    asking = false;
+  };
+  ctx.resume().then(answered, answered);
+  setTimeout(answered, ANSWER_MS);
 }
 
 let listening = false;
 
-/**
- * For a clip that can't start in a tap, such as a line in a scene: touches anywhere wake the clips. It goes on listening,
- * because a drag doesn't count as a tap, and the first touch of a game is often on the joystick.
- */
+/** For a clip that can't start in a tap, such as a line in a scene: touches anywhere wake the clips. */
 export function wakeClipsOnTouch() {
   if (listening) return;
   listening = true;
-  for (const kind of ['touchend', 'click'] as const) {
-    document.addEventListener(kind, () => !awake && !playing() && start(HUSH), true);
-  }
+  audioContext();
+  document.addEventListener('visibilitychange', () => document.hidden && stopClip());
 }
-
-const playing = () => Boolean(audio && !audio.paused);
 
 /** Plays a clip from its start, and stops the one before it. Call it during a tap, or once clipsAwake. */
 export function playClip(clip: number) {
-  start(ready.get(clip) ?? Asset.fromModule(clip).uri);
+  stopClip();
+  const ctx = audioContext();
+  if (ctx) start(ctx, clip, turn).catch(() => undefined); // The words are on the screen either way.
+}
+
+async function start(ctx: AudioContext, clip: number, mine: number) {
+  if (ctx.state !== 'running') {
+    const asked = Date.now();
+    await ctx.resume();
+    if (Date.now() - asked > ANSWER_MS) return;
+  }
+  // Unpacking uses up what it is given, so it gets a copy.
+  const buffer = await ctx.decodeAudioData((await load(clip)).slice(0));
+  if (mine !== turn) return;
+  source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(ctx.destination);
+  source.start();
 }
 
 export function stopClip() {
-  audio?.pause();
+  turn += 1;
+  source?.stop();
+  source = null;
 }

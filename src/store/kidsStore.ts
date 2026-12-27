@@ -83,8 +83,10 @@ export interface KidsState {
   playing: QuestId | null;
   /** That game was opened by a link to look at, so it neither costs nor gives anything. */
   trying: boolean;
-  /** Old Quill's voice, the sounds of the field and the camp's tune. */
+  /** Old Quill's voice and the sounds of the field. */
   sound: boolean;
+  /** The camp's tune. Off by itself, so the player can have their own music on. */
+  music: boolean;
   /** The ending scene playing on the field. Everything else holds still. */
   scene: SceneId | null;
   /** The keeper's sword is out of the dragon stone, and the hero being played carries it. */
@@ -102,6 +104,7 @@ export interface KidsState {
   /** Closes the mini game. Nothing is paid or won by leaving. */
   leaveQuest: () => void;
   toggleSound: () => void;
+  toggleMusic: () => void;
   playScene: (id: SceneId) => void;
   /** The scene is over or was skipped. */
   endScene: () => void;
@@ -201,6 +204,7 @@ const initial = (): Omit<
   | 'tryQuest'
   | 'leaveQuest'
   | 'toggleSound'
+  | 'toggleMusic'
   | 'playScene'
   | 'endScene'
   | 'doQuest'
@@ -251,6 +255,7 @@ const initial = (): Omit<
   playing: null,
   trying: false,
   sound: true,
+  music: true,
   scene: null,
   sceneSeenAt: null,
   hasSword: false,
@@ -379,6 +384,7 @@ export const useKidsStore = create<KidsState>()(
         set({
           ...initial(),
           sound: get().sound,
+          music: get().music,
           playerName: name.trim() || 'Ruler',
           started: true,
           lastCollectAt: 0,
@@ -445,6 +451,7 @@ export const useKidsStore = create<KidsState>()(
       leaveQuest: () => set({ playing: null, trying: false }),
 
       toggleSound: () => set({ sound: !get().sound }),
+      toggleMusic: () => set({ music: !get().music }),
 
       playScene: (id) => set({ scene: id }),
 
@@ -835,7 +842,7 @@ export const useKidsStore = create<KidsState>()(
         if (changed) set({ revealedCells: [...have] });
       },
 
-      reset: () => set({ ...initial(), sound: get().sound }),
+      reset: () => set({ ...initial(), sound: get().sound, music: get().music }),
     }),
     {
       // Save key keeps the old Little Keep name so existing saved games still load.
@@ -893,6 +900,8 @@ export const useKidsStore = create<KidsState>()(
           heroXp,
           avatar,
           hasSword,
+          // One switch used to turn off everything, so a save that was silent stays silent.
+          music: p.music ?? p.sound ?? current.music,
           resources,
           buildingLevels,
           levelsSeen,

@@ -1,11 +1,8 @@
 import { Asset } from 'expo-asset';
 import { CAMP_TUNE, SOUNDS, TUNE_FADE_MS, type SoundName } from '../data/sounds';
 import { soundReady } from '../game/sounds';
+import { audioContext } from './webAudio';
 
-/**
- * Web Audio, not the element Old Quill speaks through: sounds have to overlap, start at once and have their own
- * loudness, and an iPhone's <audio> can do none of that.
- */
 let ctx: AudioContext | null = null;
 const buffers: Partial<Record<SoundName, AudioBuffer>> = {};
 const going = new Set<AudioBufferSourceNode>();
@@ -19,20 +16,11 @@ async function load(file: number, on: AudioContext) {
   return on.decodeAudioData(await answer.arrayBuffer());
 }
 
-/** Loads the sounds. Browsers keep them silent until a tap, so every touch asks again until one is allowed. */
+/** Loads the sounds, so the first chop isn't late. */
 export function getSoundsReady() {
-  if (ctx || typeof AudioContext === 'undefined') return;
-  const made = new AudioContext();
+  const made = ctx ? null : audioContext();
+  if (!made) return;
   ctx = made;
-  const wake = () => {
-    // iPhones call it 'interrupted' after a phone call or another app.
-    if (made.state !== 'running' && !document.hidden) made.resume().catch(() => undefined);
-  };
-  for (const kind of ['touchend', 'click', 'keydown'] as const) document.addEventListener(kind, wake, true);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) made.suspend().catch(() => undefined);
-    else wake();
-  });
   for (const name of Object.keys(SOUNDS) as SoundName[]) {
     load(SOUNDS[name].file, made).then(
       (buffer) => {

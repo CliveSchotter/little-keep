@@ -9,9 +9,9 @@ export function soundReady(name: SoundName, last: number | undefined, now: numbe
   return last === undefined || now - last >= SOUND_GAP_MS[name];
 }
 
-type Moment = { sound: boolean; started: boolean; playing: string | null; scene: string | null; foes: Foe[] };
+type Moment = { music: boolean; started: boolean; playing: string | null; scene: string | null; foes: Foe[] };
 
 /** The camp's tune rests during a raid, a quest and a scene. */
 export function tuneOn(s: Moment): boolean {
-  return s.sound && s.started && !s.playing && !s.scene && raidsOut(s.foes).size === 0;
+  return s.music && s.started && !s.playing && !s.scene && raidsOut(s.foes).size === 0;
 }

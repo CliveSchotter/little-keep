@@ -1,7 +1,7 @@
 import { makeFoe } from '../monsters';
 import { SOUND_GAP_MS, soundReady, tuneOn } from '../sounds';
 
-const calm = { sound: true, started: true, playing: null, scene: null, foes: [] };
+const calm = { music: true, started: true, playing: null, scene: null, foes: [] };
 const troll = makeFoe('troll', 1, 'w1-1-0', { x: 5, y: 5 });
 
 describe('the sounds', () => {
@@ -14,7 +14,7 @@ describe('the sounds', () => {
   it('plays the tune in a calm camp', () => {
     expect(tuneOn(calm)).toBe(true);
     expect(tuneOn({ ...calm, started: false })).toBe(false);
-    expect(tuneOn({ ...calm, sound: false })).toBe(false);
+    expect(tuneOn({ ...calm, music: false })).toBe(false);
   });
 
   it('rests the tune during a raid, a quest and a scene', () => {

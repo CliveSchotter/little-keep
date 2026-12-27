@@ -234,6 +234,25 @@ describe('playing', () => {
   });
 });
 
+describe('music and sounds', () => {
+  it('are switched one by one, and starting over leaves the music the way it was', () => {
+    useKidsStore.setState(useKidsStore.getInitialState());
+    useKidsStore.getState().toggleMusic();
+    expect(useKidsStore.getState()).toMatchObject({ music: false, sound: true });
+    useKidsStore.getState().reset();
+    useKidsStore.getState().startGame('Ada');
+    expect(useKidsStore.getState()).toMatchObject({ music: false, sound: true });
+  });
+
+  it('keeps an older save silent that had all sound off', () => {
+    const merge = useKidsStore.persist.getOptions().merge!;
+    const load = (saved: object) => merge(saved, useKidsStore.getInitialState());
+    expect(load({ sound: false })).toMatchObject({ music: false, sound: false });
+    expect(load({ sound: true })).toMatchObject({ music: true, sound: true });
+    expect(load({ sound: false, music: true })).toMatchObject({ music: true, sound: false });
+  });
+});
+
 describe("Old Quill's voice", () => {
   it('is on at first, and starting over leaves it the way it was', () => {
     useKidsStore.setState(useKidsStore.getInitialState());
