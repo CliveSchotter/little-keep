@@ -1,19 +1,22 @@
 import { router } from 'expo-router';
 import { memo, useEffect, useRef, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Animated, Easing, Image, type ImageSourcePropType, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clipsAwake, getClipsReady, playClip, stopClip, wakeClips, wakeClipsOnTouch } from '../audio/clip';
+import { playSound, stopSounds } from '../audio/effects';
 import { SCENE_LEAD, STONE_VOICE } from '../data/quillVoice';
 import lines from '../data/sceneLines.json';
-import { STONE, STONE_SCENE as T, sceneDue } from '../game/scenes';
+import { STONE, SWORD, STONE_SCENE as T, sceneDue } from '../game/scenes';
 import { useKidsStore, useProgress } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { BigButton } from './BigButton';
 
-/** Drawn by scripts/dragon-stone: under its moss, bare, and with the flame and the letters alight. */
-const MOSSY = require('../../assets/game/story/stone-moss.webp') as ImageSourcePropType;
-const BARE = require('../../assets/game/story/stone-clean.webp') as ImageSourcePropType;
-export const STONE_ART = require('../../assets/game/story/stone-lit.webp') as ImageSourcePropType;
+/** Drawn by scripts/build-dragon-stone.py with one camera: the boulder dull and alight, and the sword that stands in it. */
+const ASLEEP = require('../../assets/game/story/stone-asleep.webp') as ImageSourcePropType;
+const AWAKE = require('../../assets/game/story/stone-awake.webp') as ImageSourcePropType;
+const BLADE = require('../../assets/game/story/sword.webp') as ImageSourcePropType;
+const BLADE_LIT = require('../../assets/game/story/sword-glow.webp') as ImageSourcePropType;
 const DUST = require('../../assets/game/story/dirt.webp') as ImageSourcePropType;
 const GLOW = require('../../assets/game/run/glow.webp') as ImageSourcePropType;
 const LANTERN = require('../../assets/game/story/dragon-lantern.webp') as ImageSourcePropType;
@@ -40,7 +43,11 @@ const during = (from: number, to: number, fade = 0.3) =>
   ]);
 
 /** How close the view goes to the stone, as a share of the screen's width that the stone fills. */
-const CLOSE_FILL = 0.62;
+const CLOSE_FILL = 0.74;
+/** How much of the picture's height lies under the point it stands on: the near edge of its patch of ground. */
+const FOOT = 0.09;
+/** How high the freed sword hangs over the stone, as a share of the picture's height. */
+const HANG = 0.2;
 /** The ground shakes until the stone is up. One step every 80 ms, left and right in turn. */
 const SHAKE: Key[] = Array.from({ length: Math.round(T.rise[1] / 0.08) + 2 }, (_, i) => {
   const at = i * 0.08;
@@ -67,7 +74,7 @@ export function stoneShot(
   scale = 1
 ) {
   const close = Math.min(4.2 / scale, (box.width * CLOSE_FILL) / Math.max(1, stonePx));
-  const near = { x: box.width / 2, y: box.height * 0.4 };
+  const near = { x: box.width / 2, y: box.height * 0.5 };
   const mid = { x: box.width / 2, y: box.height * 0.46 };
   const gateAt = { x: box.width / 2, y: box.height * 0.5 };
   // Each shot: when, how big, and which point of the field is shown where on the screen.
@@ -92,47 +99,30 @@ export function stoneShot(
 /** `scale` is how big things on the field are drawn. */
 type StoneProps = { at: { x: number; y: number }; worldW: number; worldH: number; scale: number; rising: boolean };
 
-/** The dragon stone on the field. While its scene plays it comes up out of the ground, loses its moss and lights up. */
+/** The sword trembles in the stone before it comes free. One step every 60 ms. */
+const TREMBLE: Key[] = Array.from({ length: 22 }, (_, i) => [T.pull[0] + i * 0.06, i === 21 ? 0 : (i % 2 ? 1 : -1) * (0.4 + i / 20)]);
+
+/**
+ * The dragon stone on the field, the keeper's sword in it. While its scene plays it comes up out of the ground, the sword
+ * rises out of it and blazes, the carving lights up, and the sword goes back to wait.
+ */
 export const DragonStone = memo(function DragonStone({ at, worldW, worldH, scale, rising }: StoneProps) {
   const w = Math.round((worldW * STONE.w * scale) / 100);
   const h = Math.round((worldH * STONE.h * scale) / 100);
   const size = { width: w, height: h };
+  const blade = { width: w * SWORD.w, height: h * SWORD.h };
+  /** Up by this much and the point of the blade is out of the slit. */
+  const free = (SWORD.h - SWORD.slit) * h;
   return (
-    <View
-      style={{
-        position: 'absolute',
-        left: `${at.x}%`,
-        top: `${at.y}%`,
-        width: 0,
-        height: 0,
-      }}
-      accessible
-      accessibilityLabel="The dragon stone"
-    >
-      <View
-        style={[
-          styles.foot,
-          {
-            width: w * 1.25,
-            height: w * 0.3,
-            marginLeft: -w * 0.625,
-            marginTop: -w * 0.17,
-          },
-        ]}
-      />
-      {/* Cut off at the ground, so the stone comes up out of it. */}
-      <View
-        style={{
-          position: 'absolute',
-          left: -w / 2,
-          top: -h,
-          ...size,
-          overflow: 'hidden',
-        }}
-      >
-        {rising ? (
-          <Animated.View
-            style={{
+    <View style={{ position: 'absolute', left: `${at.x}%`, top: `${at.y}%`, width: 0, height: 0 }} accessible accessibilityLabel="The dragon stone">
+      {/* Cut off at the ground, so the stone comes up out of it. As high again above it, for the sword. */}
+      <View style={{ position: 'absolute', left: -w / 2, top: -2 * h + h * FOOT, width: w, height: 2 * h, overflow: 'hidden' }}>
+        <Animated.View
+          style={[
+            styles.layer,
+            { top: h },
+            size,
+            rising && {
               transform: [
                 {
                   translateY: over([
@@ -141,58 +131,93 @@ export const DragonStone = memo(function DragonStone({ at, worldW, worldH, scale
                   ]),
                 },
               ],
-            }}
-          >
-            <Image source={BARE} style={size} />
-            <Animated.View
-              style={[
-                styles.lit,
-                {
-                  height: h,
-                  width: over([
-                    [T.light[0], 0],
-                    [T.light[1], w],
-                  ]),
-                },
-              ]}
-            >
-              <Image source={STONE_ART} style={size} />
-            </Animated.View>
+            },
+          ]}
+        >
+          <Image source={rising ? ASLEEP : AWAKE} style={size} />
+          {rising ? (
             <Animated.Image
-              source={MOSSY}
+              source={AWAKE}
               style={[
                 styles.layer,
                 size,
                 {
                   opacity: over([
-                    [T.moss[0], 1],
-                    [T.moss[1], 0],
+                    [T.flash - 0.05, 0],
+                    [T.flash + 0.2, 1],
                   ]),
                 },
               ]}
             />
-          </Animated.View>
-        ) : (
-          <Image source={STONE_ART} style={size} />
-        )}
+          ) : null}
+          {/* The sword. Below the slit it is inside the stone, so it is cut off there. */}
+          <View style={{ position: 'absolute', left: 0, top: -h, width: w, height: h + h * SWORD.slit, overflow: 'hidden' }}>
+            <Animated.View
+              style={[
+                styles.layer,
+                { left: w * SWORD.x, top: h },
+                blade,
+                rising && {
+                  transform: [
+                    {
+                      translateY: over([
+                        [T.pull[0], 0],
+                        [T.pull[0] + 1.1, -free * 0.16],
+                        [T.pull[1], -free],
+                        [T.raise[1], -free - h * HANG],
+                        [(T.raise[1] + T.settle[0]) / 2, -free - h * (HANG - 0.03)],
+                        [T.settle[0], -free - h * HANG],
+                        [T.settle[1], 0],
+                      ]),
+                    },
+                    { translateX: Animated.multiply(over(TREMBLE), Math.max(1, w / 60)) },
+                  ],
+                },
+              ]}
+            >
+              <Image source={BLADE} style={blade} />
+              {rising ? (
+                <Animated.Image
+                  source={BLADE_LIT}
+                  style={[
+                    styles.layer,
+                    blade,
+                    {
+                      opacity: over([
+                        [T.pull[0], 0],
+                        [T.pull[1] - 0.2, 0.55],
+                        [T.flash, 1],
+                        [T.settle[0], 1],
+                        [T.settle[1] + 0.8, 0],
+                      ]),
+                    },
+                  ]}
+                />
+              ) : null}
+            </Animated.View>
+          </View>
+        </Animated.View>
       </View>
     </View>
   );
 });
 
-/** Where the eight bits of moss start, across the stone and up it, as shares of its size. */
-const MOSS_BITS = [0.08, 0.2, 0.34, 0.47, 0.58, 0.7, 0.83, 0.94].map((x, i) => ({ x, y: 0.25 + (i % 3) * 0.2, late: i * 0.09 }));
+/** Sparks that fly from the sword when it comes free: which way, and how far, as a share of the stone's width. */
+const SPARKS = Array.from({ length: 12 }, (_, i) => ({ turn: (i / 12) * Math.PI * 2 + 0.2, far: 0.7 + (i % 3) * 0.3, late: (i % 4) * 0.05 }));
 /** A traveller's steps away from the gate, as steps to the side and down, in % of the world. */
 const STEPS = [0, 1, 2, 3, 4, 5].map((i) => ({
   x: (i % 2 ? 0.35 : -0.35) - 1 - i * 0.5,
   y: 0.6 + i * 0.95,
 }));
 
-/** Everything that is only there while the scene plays: dust, falling moss, the light, and the lantern left at the gate. */
+/** Everything that is only there while the scene plays: dust, the sword's light, and the lantern left at the gate. */
 export const StoneSceneField = memo(function StoneSceneField({ at, worldW, worldH, scale, gate }: { at: { x: number; y: number }; worldW: number; worldH: number; scale: number; gate: { x: number; y: number } }) {
   const w = (worldW * STONE.w * scale) / 100;
   const h = (worldH * STONE.h * scale) / 100;
   const ring = worldW * 0.5;
+  /** The slit, and where the freed sword's guard hangs, above the point the stone stands on. */
+  const slit = -h * (1 - FOOT - SWORD.slit);
+  const held = slit - h * (SWORD.slit + HANG - 0.1);
   const dusk = over([
     [T.dusk - 0.01, 0],
     [T.dusk, 1],
@@ -209,7 +234,7 @@ export const StoneSceneField = memo(function StoneSceneField({ at, worldW, world
         }}
       >
         {[0, 1, 2].map((i) => {
-          const from = T.wide[0] + 0.4 + i * 0.7;
+          const from = T.flash + 0.1 + i * 0.55;
           return (
             <Animated.View
               key={`ring-${i}`}
@@ -219,7 +244,7 @@ export const StoneSceneField = memo(function StoneSceneField({ at, worldW, world
                   width: ring,
                   height: ring * 0.62,
                   marginLeft: -ring / 2,
-                  marginTop: -ring * 0.31 - h * 0.3,
+                  marginTop: -ring * 0.31 - h * 0.35,
                   borderRadius: ring,
                 },
                 {
@@ -248,15 +273,86 @@ export const StoneSceneField = memo(function StoneSceneField({ at, worldW, world
             width: w * 3,
             height: w * 3,
             marginLeft: -w * 1.5,
-            marginTop: -h * 0.5 - w * 1.5,
+            marginTop: held - w * 1.5,
             opacity: over([
-              [T.light[0], 0],
-              [T.light[1], 0.75],
-              [T.dusk - 0.01, 0.6],
+              [T.pull[0], 0],
+              [T.pull[1], 0.35],
+              [T.flash + 0.1, 0.6],
+              [T.settle[0], 0.5],
+              [T.settle[1], 0.45],
+              [T.dusk - 0.01, 0.45],
               [T.dusk, 0],
             ]),
           }}
         />
+        {/* A shaft of light, from the slit up out of the picture. */}
+        <Animated.View
+          style={{
+            position: 'absolute',
+            width: w * 0.8,
+            height: h * 3,
+            marginLeft: -w * 0.4,
+            marginTop: slit - h * 3,
+            opacity: over([
+              [T.flash - 0.3, 0],
+              [T.flash, 1],
+              [T.settle[0], 0.85],
+              [T.settle[1] + 0.3, 0],
+            ]),
+            transform: [
+              {
+                scaleX: over([
+                  [T.flash - 0.3, 0.15],
+                  [T.flash + 0.25, 1],
+                ]),
+              },
+            ],
+          }}
+        >
+          <LinearGradient
+            colors={['rgba(255, 240, 170, 0)', 'rgba(255, 244, 190, 0.45)', 'rgba(255, 240, 170, 0)']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+        {SPARKS.map((spark, i) => {
+          const from = T.flash + spark.late;
+          const far = w * spark.far;
+          return (
+            <Animated.View
+              key={`spark-${i}`}
+              style={[
+                styles.spark,
+                { marginTop: held },
+                {
+                  opacity: over([
+                    [from, 0],
+                    [from + 0.05, 1],
+                    [from + 0.9, 1],
+                    [from + 1.3, 0],
+                  ]),
+                  transform: [
+                    {
+                      translateX: over([
+                        [from, 0],
+                        [from + 1.3, Math.cos(spark.turn) * far],
+                      ]),
+                    },
+                    {
+                      translateY: over([
+                        [from, 0],
+                        [from + 0.6, Math.sin(spark.turn) * far * 0.6 - h * 0.1],
+                        [from + 1.3, Math.sin(spark.turn) * far + h * 0.12],
+                      ]),
+                    },
+                    { rotate: '45deg' },
+                  ],
+                },
+              ]}
+            />
+          );
+        })}
         {[-1, 0, 1].map((i) => {
           const beat = 1.1;
           const keys: Key[] = [];
@@ -275,39 +371,6 @@ export const StoneSceneField = memo(function StoneSceneField({ at, worldW, world
                 opacity: Animated.multiply(over(keys), 0.8),
                 transform: [{ translateY: over(up) }],
               }}
-            />
-          );
-        })}
-        {MOSS_BITS.map((bit, i) => {
-          const from = T.moss[0] + bit.late;
-          const fall = h * (1 - bit.y);
-          return (
-            <Animated.View
-              key={`moss-${i}`}
-              style={[
-                styles.moss,
-                {
-                  marginLeft: (bit.x - 0.5) * w - 4,
-                  marginTop: -h * (1 - bit.y),
-                },
-                {
-                  opacity: over([
-                    [from, 0],
-                    [from + 0.05, 1],
-                    [from + 0.8, 1],
-                    [from + 0.95, 0],
-                  ]),
-                  transform: [
-                    {
-                      translateY: over([
-                        [from, 0],
-                        [from + 0.4, fall * 0.3],
-                        [from + 0.9, fall],
-                      ]),
-                    },
-                  ],
-                },
-              ]}
             />
           );
         })}
@@ -413,7 +476,14 @@ export function StoneSceneCover() {
       useNativeDriver: false,
     });
     run.start(({ finished }) => finished && useKidsStore.getState().endScene());
-    timers.current = [T.line1[0], T.line2[0]].map((at, i) =>
+    const noises = (
+      [
+        [T.rumble, 'stoneRumble'],
+        [T.pull[0] + 0.9, 'stoneRing'],
+        [T.flash, 'stoneFanfare'],
+      ] as const
+    ).map(([at, name]) => setTimeout(() => useKidsStore.getState().sound && playSound(name), at * 1000));
+    timers.current = [T.line1[0], T.line2[0], T.line3[0]].map((at, i) =>
       setTimeout(
         () => {
           if (!useKidsStore.getState().sound) return;
@@ -427,7 +497,9 @@ export function StoneSceneCover() {
     return () => {
       run.stop();
       timers.current.forEach(clearTimeout);
+      noises.forEach(clearTimeout);
       stopClip();
+      stopSounds();
       clock.setValue(0);
     };
   }, [scene, curtain, held]);
@@ -528,18 +600,19 @@ export function StoneSceneCover() {
           },
         ]}
       >
+        <Image source={BLADE_LIT} style={styles.nameBlade} resizeMode="contain" />
         <Text style={styles.nameText}>Dragonhold</Text>
         <Text style={styles.nameSub}>★ Level 4 complete ★</Text>
       </Animated.View>
 
-      {([T.line1, T.line2] as const).map(([from, to], i) => (
+      {([T.line1, T.line2, T.line3] as const).map(([from, to], i) => (
         <Animated.View
           key={i}
           style={[
             styles.words,
             {
               bottom: insets.bottom + 96,
-              opacity: during(from - 0.2, to + 0.3),
+              opacity: during(from - 0.2, to),
             },
           ]}
         >
@@ -548,6 +621,19 @@ export function StoneSceneCover() {
         </Animated.View>
       ))}
 
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          styles.flash,
+          {
+            opacity: over([
+              [T.flash - 0.1, 0],
+              [T.flash, 0.8],
+              [T.flash + 0.5, 0],
+            ]),
+          },
+        ]}
+      />
       <Animated.View style={[StyleSheet.absoluteFill, styles.black, { opacity: dip }]} />
       <Animated.View style={[StyleSheet.absoluteFill, styles.black, { opacity: curtain }]} />
 
@@ -555,7 +641,10 @@ export function StoneSceneCover() {
       <View style={[styles.top, { top: insets.top + 10 }]}>
         <Pressable
           onPress={() => {
-            if (sound) stopClip();
+            if (sound) {
+              stopClip();
+              stopSounds();
+            }
             toggleSound();
           }}
           style={styles.chip}
@@ -574,21 +663,9 @@ export function StoneSceneCover() {
 }
 
 const styles = StyleSheet.create({
-  foot: {
-    position: 'absolute',
-    borderRadius: 999,
-    backgroundColor: 'rgba(60, 40, 20, 0.35)',
-  },
   layer: { position: 'absolute', left: 0, top: 0 },
-  lit: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
   ring: { position: 'absolute', borderWidth: 5, borderColor: '#FFD95A' },
-  moss: {
-    position: 'absolute',
-    width: 8,
-    height: 6,
-    borderRadius: 4,
-    backgroundColor: '#6FA84A',
-  },
+  spark: { position: 'absolute', width: 7, height: 7, marginLeft: -3, borderRadius: 1.5, backgroundColor: '#FFE27A' },
   step: {
     position: 'absolute',
     width: 7,
@@ -600,6 +677,7 @@ const styles = StyleSheet.create({
   wait: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(13, 21, 18, 0.6)' },
   dusk: { backgroundColor: '#3B2C66', pointerEvents: 'none' },
   black: { backgroundColor: '#0D1512', pointerEvents: 'none' },
+  flash: { backgroundColor: '#FFF8DC', pointerEvents: 'none' },
   bar: { position: 'absolute', left: 0, right: 0, backgroundColor: '#0D1512' },
   confetti: {
     position: 'absolute',
@@ -609,6 +687,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   name: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  nameBlade: { position: 'absolute', top: -46, width: 120, height: 190, opacity: 0.9 },
   nameText: {
     fontFamily: fonts.display,
     fontSize: 54,

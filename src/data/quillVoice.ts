@@ -43,6 +43,7 @@ export const DIE_VOICE: Partial<Record<QuestId, Record<Luck, number>>> = {
 export const STONE_VOICE: number[] = [
   require('../../assets/game/voice/scene-stone-1.mp3'),
   require('../../assets/game/voice/scene-stone-2.mp3'),
+  require('../../assets/game/voice/scene-stone-3.mp3'),
 ];
 /** Seconds of lute before he speaks in a scene clip (LEAD_SCENE in scripts/build-quill-voice.py). */
 export const SCENE_LEAD = 0.5;

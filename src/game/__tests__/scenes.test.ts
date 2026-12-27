@@ -97,18 +97,26 @@ describe('the dragon stone scene', () => {
     expect(sceneDue(state())).toBeUndefined();
   });
 
-  it('keeps its beats in order, with room for both of Old Quill’s lines', () => {
+  it('keeps its beats in order, with room for each of Old Quill’s lines', () => {
     const t = STONE_SCENE;
-    expect(Object.keys(lines)).toEqual(['scene-stone-1', 'scene-stone-2']);
+    expect(Object.keys(lines)).toEqual(['scene-stone-1', 'scene-stone-2', 'scene-stone-3']);
+    // The stone is up before the view goes close, and the view is close before the sword moves.
     expect(t.rise[0]).toBeLessThan(t.rise[1]);
-    expect(t.line1[1]).toBeLessThanOrEqual(t.close[0]);
-    expect(t.close[1]).toBeLessThanOrEqual(t.moss[0]);
-    expect(t.moss[1]).toBeLessThanOrEqual(t.light[0]);
-    expect(t.light[1]).toBeLessThanOrEqual(t.wide[0]);
-    expect(t.line2[1]).toBeLessThanOrEqual(t.name[0]);
+    expect(t.rise[1]).toBeLessThanOrEqual(t.close[0]);
+    expect(t.close[1]).toBeLessThanOrEqual(t.pull[0]);
+    // It comes free with the flash, hangs, goes back, and only then does the view leave it.
+    expect(t.pull[1]).toBe(t.flash);
+    expect(t.raise[0]).toBe(t.flash);
+    expect(t.raise[1]).toBeLessThan(t.settle[0]);
+    expect(t.settle[1]).toBeLessThanOrEqual(t.wide[0]);
+    expect(t.wide[1]).toBeLessThanOrEqual(t.name[0]);
     expect(t.name[1]).toBeLessThanOrEqual(t.dusk);
     expect(t.dusk).toBeLessThan(t.end);
-    expect(t.end).toBeLessThanOrEqual(21);
+    expect(t.end).toBeLessThanOrEqual(24);
+    // One voice, so a line ends before the next begins.
+    expect(t.line1[1]).toBeLessThanOrEqual(t.line2[0] - 0.5);
+    expect(t.line2[1]).toBeLessThanOrEqual(t.line3[0] - 0.4);
+    expect(t.line3[1]).toBeLessThanOrEqual(t.dusk);
   });
 });
 
@@ -119,8 +127,8 @@ describe('where the dragon stone stands', () => {
   // The scene plays on map 4, without and with the mine yard.
   const towns = [townOf(4), townOf(4, [0])];
   const { stone: at, stand, flag, home, court, gate } = towns[0];
-  /** The whole picture, with the shadow under its foot. */
-  const stone: Box = { l: at.x - STONE.w / 2, r: at.x + STONE.w / 2, t: at.y - STONE.h, b: at.y + 0.4 };
+  /** The whole picture, sword and all. A little of it lies below the point it stands on (FOOT in StoneScene.tsx). */
+  const stone: Box = { l: at.x - STONE.w / 2, r: at.x + STONE.w / 2, t: at.y - STONE.h * 0.91, b: at.y + STONE.h * 0.09 };
   const sites = ALL_SITES.filter((s) => onMap(s, 4));
 
   it('is off every plot, built or empty, and every square', () => {
@@ -135,6 +143,8 @@ describe('where the dragon stone stands', () => {
         }
       }
       expect(apart(stone, around(hallPad(town), PAD_SIZE))).toBe(true);
+      // The Storage Hall is no building site, so it is not among `sites`.
+      expect(apart(stone, around(town.plots.store, town.plots.store.w))).toBe(true);
     }
     for (const pad of court) expect(apart(stone, around(pad, PAD_SIZE))).toBe(true);
   });

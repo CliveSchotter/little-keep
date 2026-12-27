@@ -8,22 +8,38 @@ export type SceneId = 'stone';
 /** The map whose ending each scene is. */
 export const SCENE_AFTER: Partial<Record<number, SceneId>> = { 4: 'stone' };
 
-/** The size of the dragon stone's whole picture, in % of the world. Where it stands is part of the map's `Land`. */
-export const STONE = { w: 4, h: 5.86 };
+/**
+ * The size of the dragon stone's whole picture, in % of the world: the boulder on its patch of ground, with room above
+ * for the hilt of the sword. Where it stands is part of the map's `Land`.
+ */
+export const STONE = { w: 5, h: 6.27 };
+
+/**
+ * The keeper's sword, as shares of the stone's picture: where its own picture lies, and how far down the slit is that
+ * it stands in. scripts/build-dragon-stone.py prints these.
+ */
+export const SWORD = { x: 0.2911, w: 0.4141, h: 0.531, slit: 0.3586 };
 
 /** Seconds into the stone scene. Old Quill's lines are in src/data/sceneLines.json. */
 export const STONE_SCENE = {
-  rumble: 0,
-  rise: [2.2, 5.6],
-  line1: [3, 6.6],
-  close: [6.8, 7.4],
-  moss: [7.6, 8.8],
-  light: [9.6, 11.2],
-  line2: [9.4, 13.6],
-  wide: [12.8, 14],
-  name: [14, 16.6],
-  dusk: 17,
-  end: 20.6,
+  rumble: 0.15,
+  /** The stone comes up out of the ground, the sword in it. */
+  rise: [1.4, 4.2],
+  line1: [3, 7],
+  close: [4.6, 5.4],
+  /** The sword trembles, then slides up out of the stone. */
+  pull: [7.2, 9.6],
+  line2: [7.7, 10.5],
+  /** It is free: a flash, the horns, and the dragon and the name light up. */
+  flash: 9.6,
+  raise: [9.6, 10.6],
+  line3: [10.9, 18.8],
+  /** The sword goes back into the stone, to wait there. */
+  settle: [13, 13.8],
+  wide: [13.9, 15.1],
+  name: [15.1, 18.7],
+  dusk: 19.1,
+  end: 22.6,
 } as const;
 
 export type SceneState = ProgressSnap & {

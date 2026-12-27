@@ -6,6 +6,10 @@ export const SOUNDS = {
   coins: { file: require('../../assets/game/sound/coins.mp3') as number, volume: 0.7 },
   build: { file: require('../../assets/game/sound/build.mp3') as number, volume: 1 },
   horn: { file: require('../../assets/game/sound/horn.mp3') as number, volume: 0.45 },
+  // The dragon stone scene. Worked out by scripts/build-scene-sounds.py, not recorded.
+  stoneRumble: { file: require('../../assets/game/sound/stone-rumble.mp3') as number, volume: 0.9 },
+  stoneRing: { file: require('../../assets/game/sound/stone-ring.mp3') as number, volume: 0.5 },
+  stoneFanfare: { file: require('../../assets/game/sound/stone-fanfare.mp3') as number, volume: 0.7 },
 };
 export type SoundName = keyof typeof SOUNDS;
 
