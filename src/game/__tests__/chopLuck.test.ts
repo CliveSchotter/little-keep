@@ -1,4 +1,6 @@
-import { FIND_COINS, WOOD_DIE, chopRoll, creatureOf, findSays, jumpsOutAt, pineRolls, pineSurprises } from '../chopLuck';
+import lines from '../../data/findLines.json';
+import { FIND_VOICE } from '../../data/quillVoice';
+import { CARD_NAME, FIND_COINS, WOOD_DIE, cardOf, chopRoll, creatureOf, jumpsOutAt, pineRolls, pineSurprises } from '../chopLuck';
 import { forestOf } from '../forest';
 import { makeFoe } from '../monsters';
 import { raidsOut } from '../raids';
@@ -32,13 +34,19 @@ describe('the roll when a big pine falls', () => {
     }
   });
 
-  it('says what it found, by the kind that lives on the map', () => {
+  it('has a card for each side, by the kind that lives on the map', () => {
     expect(creatureOf(1)).toBe('troll');
-    expect(findSays('creature', 1).title).toBe('A troll was hiding!');
-    expect(findSays('creature', 2).title).toBe('A goblin was hiding!');
-    expect(findSays('nothing', 2).title).toContain('leaves');
-    expect(findSays('coins', 2).title).toContain('5 coins');
-    expect(findSays('treasure', 2).text).toContain('15 coins');
+    expect(WOOD_DIE.map((f) => cardOf(f, 1))).toEqual(['troll', 'leaves', 'leaves', 'coins', 'coins', 'treasure']);
+    expect(cardOf('creature', 2)).toBe('goblin');
+    for (const name of Object.values(CARD_NAME)) expect(name).not.toContain(' ');
+  });
+
+  // Quill counts the coins aloud. After a change here, record the clips again with scripts/build-quill-voice.py.
+  it('is told aloud, with the right number of coins', () => {
+    expect(Object.keys(FIND_VOICE).map((k) => (k === 'ask' ? 'find' : `find-${k}`)).sort()).toEqual(Object.keys(lines).sort());
+    expect([FIND_COINS.coins, FIND_COINS.treasure]).toEqual([5, 15]);
+    expect(lines['find-coins']).toContain('Five');
+    expect(lines['find-treasure']).toContain('Fifteen');
   });
 
   it('puts a creature within reach of a hero who is near, and at the stump otherwise', () => {

@@ -1,5 +1,5 @@
 """Records Old Quill's tales from src/data/quillTales.json, and what he says in the ending scenes from
-src/data/sceneLines.json, into assets/game/voice, over a soft lute.
+src/data/sceneLines.json, and about the cards in trees from src/data/findLines.json, into assets/game/voice, over a soft lute.
 
   python3 scripts/build-quill-voice.py --model model.onnx --voices voices [--out assets/game/voice] [clip ...]
 
@@ -129,7 +129,7 @@ def record(clip, text):
         parts += [age(say(sentence), rng), np.zeros(int(PAUSE * SR))]
     voice = level(np.concatenate(parts[:-1])).astype(np.float32)
     voice = level(Pedalboard([HighpassFilter(65), LowShelfFilter(180, 2), Compressor(-20, 2.2, 5, 120)])(voice, SR))
-    lead = int((LEAD_SCENE if clip.startswith("scene-") else LEAD_DIE if "-" in clip else LEAD_TALE) * SR)
+    lead = int((LEAD_SCENE if clip.startswith("scene-") or clip == "find" else LEAD_DIE if "-" in clip else LEAD_TALE) * SR)
     music = lute((lead + len(voice)) / SR + 0.3, rng)
     talking = np.zeros(len(music))
     talking[lead - 4000:lead + len(voice)] = 1
@@ -144,6 +144,6 @@ def record(clip, text):
     print(clip, round(len(sound) / SR, 1), "s", flush=True)
 
 
-tales = {**json.loads((ROOT / "src/data/quillTales.json").read_text()), **json.loads((ROOT / "src/data/sceneLines.json").read_text())}
+tales = {**json.loads((ROOT / "src/data/quillTales.json").read_text()), **json.loads((ROOT / "src/data/sceneLines.json").read_text()), **json.loads((ROOT / "src/data/findLines.json").read_text())}
 for clip in args.clips or tales:
     record(clip, tales[clip])
