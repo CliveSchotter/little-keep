@@ -145,6 +145,8 @@ export interface KidsState {
   mendPart: (part: BashHit, n: number) => void;
   /** Puts wood straight into the Storage Hall. */
   storeWood: (n: number) => void;
+  /** Puts wood and coins that were left on the grass into the Storage Hall. */
+  storeLoot: (loot: Fund) => void;
   /** The place on this map is reached, cleared or brought home. */
   advanceSpot: () => void;
   /** Puts food, wood and coins into the square of the place on this map. */
@@ -172,8 +174,6 @@ function freshWoods(n: number) {
 /** Empty land with the hut on it. */
 function freshTown() {
   return {
-    carryingWood: 0,
-    carryingCoins: 0,
     lastCollectAt: 0,
     buildingLevels: { ...NOTHING_BUILT, castle: 1 },
     buildingFund: {} as Record<string, Fund>,
@@ -187,10 +187,17 @@ function freshTown() {
   };
 }
 
-/** What starts over on every map: the woods, the raids, and the whole town. The party, its levels, stars and quests are kept. */
+/** What starts over on every map: the woods, the raids, and the whole town. The party, its levels, stars, quests, stores and backpack are kept. */
 const freshMap = (n: number) => ({ ...freshWoods(n), ...freshTown() });
 
-/** What the party unpacks on a new land. Later maps ask for more, so they bring more. */
+type Stores = Pick<KidsState, 'resources' | 'buildingFund'>;
+
+/** What the Storage Hall takes along to the next map: all that is in it, and what lies in squares that never filled up. */
+export function takenAlong(s: Stores): Resources {
+  return Object.values(s.buildingFund).reduce<Resources>((sum, fund) => gain(sum, fund), s.resources);
+}
+
+/** What the party unpacks on a new land, on top of what it takes along. Later maps ask for more, so they bring more. */
 function supplies(n: number, stars: number): Resources {
   return { food: 22, wood: n > 1 ? 8 + n : 4, stars, coins: n > 1 ? 4 + n : 0 };
 }
@@ -233,6 +240,7 @@ const initial = (): Omit<
   | 'mendCamp'
   | 'mendPart'
   | 'storeWood'
+  | 'storeLoot'
   | 'advanceSpot'
   | 'paySpot'
   | 'markHordeWave'
@@ -259,6 +267,8 @@ const initial = (): Omit<
   scene: null,
   sceneSeenAt: null,
   hasSword: false,
+  carryingWood: 0,
+  carryingCoins: 0,
   ...freshMap(1),
 });
 
@@ -699,7 +709,7 @@ export const useKidsStore = create<KidsState>()(
         const won = levelsCleared(state);
         if (won <= state.levelsSeen) set({ introSeen: true });
         // The last map stays as it is, to play on in.
-        else set({ introSeen: true, levelsSeen: won, ...gainXp(state, XP.map * (won - state.levelsSeen)), ...(campaignComplete({ levelsSeen: won }) ? {} : { ...freshMap(won + 1), resources: supplies(won + 1, state.resources.stars) }) });
+        else set({ introSeen: true, levelsSeen: won, ...gainXp(state, XP.map * (won - state.levelsSeen)), ...(campaignComplete({ levelsSeen: won }) ? {} : { ...freshMap(won + 1), resources: gain(supplies(won + 1, 0), takenAlong(state)) }) });
       },
 
       rollGoals: (up) => set({ goalsRolledUp: up }),
@@ -742,6 +752,8 @@ export const useKidsStore = create<KidsState>()(
           set({ towerHp: towerHp.map((hp, i) => (i === part.i ? mend(hp, maxTowerHp(towerLevels[i] > 0, towerLevels[i])) : hp)) });
         } else set({ wallHp: wallHp.map((hp, i) => (i === part.i ? mend(hp, maxWallEdgeHp(fortLevel)) : hp)) });
       },
+
+      storeLoot: (loot) => set({ resources: gain(get().resources, loot) }),
 
       storeWood: (n) => set({ resources: gain(get().resources, { wood: n }) }),
 

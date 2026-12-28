@@ -16,7 +16,8 @@ import { monsterOf } from '../game/monsters';
 import { currentLevel, levelGoals, levelsCleared } from '../game/progress';
 import { SCENE_AFTER, sceneDue } from '../game/scenes';
 import { swordText } from '../game/sword';
-import { useKidsStore, useProgress } from '../store/kidsStore';
+import { useShallow } from 'zustand/react/shallow';
+import { takenAlong, useKidsStore, useProgress } from '../store/kidsStore';
 import { colors, fonts } from '../theme/theme';
 import { BigButton } from './BigButton';
 import { GoalLine } from './GoalLine';
@@ -32,6 +33,13 @@ export function LevelComplete() {
   const introSeen = useKidsStore((s) => s.introSeen);
   const seeLevels = useKidsStore((s) => s.seeLevels);
   const snap = useProgress();
+  // Shown on the card, so nobody fears for what they have gathered.
+  const loot = useKidsStore(
+    useShallow((s) => {
+      const { food, wood, coins } = takenAlong(s);
+      return { food, wood: wood + s.carryingWood, coins: coins + s.carryingCoins };
+    })
+  );
   const won = levelsCleared(snap) > snap.levelsSeen;
   const playing = useKidsStore((s) => s.playing);
   const scene = useKidsStore((s) => s.scene);
@@ -100,6 +108,9 @@ export function LevelComplete() {
               {won ? (
                 <Text style={styles.opensText}>{`A new land: ${landData(next.n).name}. You build a new town here. Your heroes, their levels and their skills come along.`}</Text>
               ) : null}
+              {won ? (
+                <Text style={styles.along}>{`You take along: 🪵 ${Math.floor(loot.wood)} wood, 🪙 ${Math.floor(loot.coins)} gold, 🍎 ${Math.floor(loot.food)} food`}</Text>
+              ) : null}
               {levelGoals(next, fresh).map((goal) => (
                 <GoalLine key={goal.id} goal={goal} />
               ))}
@@ -148,6 +159,7 @@ const styles = StyleSheet.create({
   foeArt: { width: 64, height: 64, marginHorizontal: 10 },
   opensCopy: { flex: 1, gap: 2 },
   opensText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: colors.ink },
+  along: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 19, color: colors.ink },
   cover: {
     ...StyleSheet.absoluteFill,
     zIndex: 60,

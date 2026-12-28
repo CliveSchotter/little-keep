@@ -616,6 +616,20 @@ export function KeepField() {
     return () => clearInterval(id);
   }, []);
 
+  // Won the map: what still lies on the grass comes along too.
+  const mapN = chapter.n;
+  useEffect(
+    () => () => {
+      const game = useKidsStore.getState();
+      if (game.levelsSeen !== mapN) return;
+      const left = { wood: 0, coins: 0 };
+      for (const drop of dropsRef.current) left[drop.kind === 'wood' ? 'wood' : 'coins'] += drop.n;
+      dropsRef.current = [];
+      if (left.wood || left.coins) game.storeLoot(left);
+    },
+    [mapN]
+  );
+
   useEffect(() => {
     if (!floats) return;
     const t = setTimeout(() => setFloats(null), 1000);
