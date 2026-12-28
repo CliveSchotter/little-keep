@@ -241,7 +241,7 @@ Start bags: 40 food · 30 wood · 0 stars. Baker costs 5 food. First tower costs
 
 The outline of all 50 maps is the Claude Doc "Dragonhold: 50-map story line". `src/data/campaign.ts` holds the maps that are built, in play order: their story text, goals, woods and places. A **level** is one map.
 
-Every map is a new land with an empty town to build (Daniel picked "New town every level" on 2026-12-27). The heroes, their levels and skills, the stars and the finished quests come along; buildings, walls, towers and stores do not. Each land has its own woods (`forestOf` in `src/game/forest.ts`), hidden gold and, on some maps, a **spot**: a place with its own goal. Map 1 keeps the woods that older saves were played in.
+Every map is a new land with an empty town to build (Daniel picked "New town every level" on 2026-12-27). The heroes, their levels and skills, the stars, the finished quests and everything gathered (wood, gold, food) come along; buildings, walls and towers do not. Each land has its own woods (`forestOf` in `src/game/forest.ts`), hidden gold and, on some maps, a **spot**: a place with its own goal. Map 1 keeps the woods that older saves were played in.
 
 | n | name | win |
 |---|------|-----|
@@ -286,7 +286,8 @@ Daniel asked for this on 2026-12-27: "each map and town layout is identical", an
 - The lands: 1 the clearing, 2 river bend, 3 farmland, 4 quarry hill, 5 the crossroads, 6 lakeside, 7 fairy glade, 8 high ridge, 9 frozen lake, 10 the mountain road.
 - A town has plots for some of the buildings, not all (`onMap`). The one a map brings (`fromMap` in `src/data/catalog.ts`) is there and is a goal of that map.
 - Lakes and boulders are walked round by heroes and raiders (`src/game/terrain.ts`). Brooks are shallow and the frozen lake holds.
-- A new land starts with the hut and the Storage Hall, a few supplies (`supplies` in `src/store/kidsStore.ts`), and raids that wait 40 seconds longer. Building is 5% cheaper for each map won, up to 40%, so the later towns go up faster.
+- A new land starts with the hut and the Storage Hall, a few supplies (`supplies` in `src/store/kidsStore.ts`) on top of what the party takes along, and raids that wait 40 seconds longer. Building is 5% cheaper for each map won, up to 40%, so the later towns go up faster.
+- Daniel, 2026-12-28: "carry over any collected wood. Treasure and gold etc". The Storage Hall comes along whole (`takenAlong`), with what lay in half-paid squares and on the grass, and the backpack stays packed. The level card says how much. Spent wood and gold stay behind with the town.
 - Saves: a map being played goes on with the town it has, on the new layout. Buildings without a plot there stay in the save and out of sight, and the next map starts empty.
 - Once the wall takes in the gold mine, the camp opens up: buildings, walls, trees, heroes and monsters are drawn at 78% (`OPEN_SCALE`, `drawScale` in `src/game/town.ts`) on the same land, so there is more ground between them. Places, walking, reach, archer range and raids stay as they were. Names keep their size on the screen, and a square takes taps on at least 52 px. Daniel picked this on 2026-12-23 over only spreading out or only panning out.
 

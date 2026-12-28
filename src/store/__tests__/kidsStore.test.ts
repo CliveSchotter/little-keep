@@ -234,6 +234,51 @@ describe('playing', () => {
   });
 });
 
+describe('moving on to the next map', () => {
+  const game = () => useKidsStore.getState();
+  const won = { questsDone: ['baker' as const], towerLevels: [1, 1, 1, 1] };
+  beforeEach(() => {
+    game().reset();
+    useKidsStore.setState((s) => ({ ...won, buildingLevels: { ...s.buildingLevels, lookout: 4 } }));
+  });
+
+  it('takes along the stores and the backpack, on top of the new supplies', () => {
+    useKidsStore.setState({ resources: { food: 0, wood: 0, coins: 0, stars: 2 }, carryingWood: 0, carryingCoins: 0 });
+    game().seeLevels();
+    const bare = game().resources;
+    expect(bare.stars).toBe(2);
+
+    useKidsStore.setState((s) => ({
+      ...won,
+      levelsSeen: 0,
+      buildingLevels: { ...s.buildingLevels, lookout: 4 },
+      resources: { food: 31, wood: 40, coins: 55, stars: 2 },
+      carryingWood: 7,
+      carryingCoins: 9,
+    }));
+    game().seeLevels();
+    expect(game().resources).toEqual({ food: bare.food + 31, wood: bare.wood + 40, coins: bare.coins + 55, stars: 2 });
+    expect([game().carryingWood, game().carryingCoins]).toEqual([7, 9]);
+    expect(game().towerLevels).toEqual([0, 0, 0, 0]);
+  });
+
+  it('gives back what lies in half-paid squares, once', () => {
+    useKidsStore.setState({ resources: { food: 0, wood: 10, coins: 10, stars: 0 }, buildingFund: { farm: { wood: 3, coins: 0 }, castle: { wood: 2, coins: 4 } } });
+    game().seeLevels();
+    const after = game().resources;
+    expect(after).toMatchObject({ wood: 10 + 5 + 10, coins: 10 + 4 + 6 });
+    expect(game().buildingFund).toEqual({});
+    game().seeLevels();
+    expect(game().resources).toEqual(after);
+  });
+
+  it('forgets it all on a new game', () => {
+    useKidsStore.setState({ carryingWood: 7, carryingCoins: 9, resources: { food: 9, wood: 90, coins: 90, stars: 1 } });
+    game().reset();
+    expect(game()).toMatchObject({ carryingWood: 0, carryingCoins: 0, resources: { wood: 4, coins: 0, stars: 0 } });
+  });
+});
+
 describe('music and sounds', () => {
   it('are switched one by one, and starting over leaves the music the way it was', () => {
     useKidsStore.setState(useKidsStore.getInitialState());
