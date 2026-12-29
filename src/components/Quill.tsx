@@ -7,7 +7,7 @@ import { colors } from '../theme/theme';
 import { Cell } from './GuardTower';
 
 /** Runs through the sixteen frames of an act that starts at `row`, over and over. */
-function useAct(row: number, ms: number) {
+export function useAct(row: number, ms: number) {
   const [cell, setCell] = useState(row * QUILL_COLS);
   useEffect(() => {
     const t0 = Date.now();

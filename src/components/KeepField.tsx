@@ -103,6 +103,7 @@ import { HeroLevelTag, LevelUpBurst } from './HeroLevel';
 import { HeroPortrait } from './HeroPortrait';
 import { Joystick } from './Joystick';
 import { FieldScale, nameSize } from './label';
+import { Baker } from './Baker';
 import { QuillCamp } from './Quill';
 import { DRAGONFIRE, dragonfire, fireCharge, hasDragonfire, swordOut } from '../game/sword';
 import { FireButton, FireRing, KeeperHero } from './KeeperSword';
@@ -1742,10 +1743,11 @@ export function KeepField() {
     );
   };
 
-  /** What stands in the woods, from back to front. The hero is drawn between what is behind them and what is in front. */
+  /** What stands in the woods, and the baker, from back to front. The hero is drawn between what is behind them and what is in front. */
   const standing = [
     ...pinesShown.map((p) => ({ y: p.y, node: renderPine(p) })),
     ...(spot && world.w > 0 ? [{ y: spot.y + (spotBase(spot.id, spotDone, ((hero.x - spot.x) / 100) * (world.w / spotPx)) * spotPx * 100) / world.h, node: spotArt }] : []),
+    ...(town.baker && buildingLevels.bakery > 0 && world.w > 0 ? [{ y: town.baker.y, node: <Baker key="baker" worldW={inView.w} x={town.baker.x} y={town.baker.y} /> }] : []),
     ...woods.mines.filter((mine) => canMine(mine, chopped, revealedMines) && revealedSet.has(mine.tile)).map((mine) => ({ y: mine.y, node: renderMine(mine) })),
   ].sort((a, b) => a.y - b.y);
 

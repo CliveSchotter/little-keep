@@ -27,6 +27,8 @@ export type Land = {
   pads: Placed<Point>;
   /** Old Quill, by the campfire under the quest flag. `w` and `h` are all the ground his picture covers. */
   flag: Point & { w: number; h: number };
+  /** Where the baker's boots stand, in a town with a bakery. `BAKER` is the ground her picture covers above them. */
+  baker?: Point;
   /** Where the hero starts, and where the Camp button brings them. */
   home: Point;
   /** Where friends wait to be asked. */
@@ -63,6 +65,7 @@ export type LandData = {
   plots: Record<string, number[]>;
   pads: Record<string, number[]>;
   quill: number[];
+  baker?: number[];
   home: number[];
   court: Record<string, number[]>;
   stone: number[];
@@ -88,6 +91,8 @@ export const landData = (n: number): LandData => (LANDS as unknown as Record<str
 
 const WIDTH: Partial<Record<PlotId, number>> = { castle: 9.2, store: 9.4 };
 const PLOT_W = 6.4;
+/** The baker with her paddle and basket, in % of the world. */
+export const BAKER = { w: 3.4, h: 4.6 };
 const at = ([x, y]: number[]): Point => ({ x, y });
 const each = <T,>(from: Record<string, number[]>, make: (p: Point, id: PlotId) => T) =>
   Object.fromEntries(Object.entries(from).map(([id, p]) => [id, make(at(p), id as PlotId)])) as Placed<T>;
@@ -104,6 +109,7 @@ function buildLand(n: number): Land {
     plots: each(d.plots, (p, id) => ({ ...p, w: WIDTH[id] ?? PLOT_W })),
     pads: each(d.pads, (p) => p),
     flag: { ...at(d.quill), w: 4.8, h: 5.7 },
+    ...(d.baker ? { baker: at(d.baker) } : {}),
     home: at(d.home),
     court: (['mira', 'blink', 'nana'] as const).map((id) => ({ id, ...at(d.court[id]) })),
     stone: at(d.stone),
