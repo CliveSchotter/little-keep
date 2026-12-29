@@ -1,5 +1,5 @@
-import { NOTHING_BUILT } from '../../data/catalog';
-import { inRing, townOf } from '../town';
+import { HEROES, NOTHING_BUILT } from '../../data/catalog';
+import { BAKER, inRing, townOf } from '../town';
 import { nextAction, type Around } from '../action';
 import { buildPlan, onMap, outpostIndex, type BuildSnap } from '../build';
 import { ALL_SITES, hallPad, nearHall, onPad, padFor, planUnder, siteAt, type Pad } from '../pads';
@@ -85,11 +85,33 @@ it('keeps the square of the Storage Hall inside the wall of every map, above its
   }
 });
 
-describe('Old Quill', () => {
-  type Box = { x: number; y: number; w: number; h: number };
-  const clear = (a: Box, b: Box) => Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2;
-  const square = ({ x, y, size }: Pad): Box => ({ x, y, w: size, h: size });
+type Box = { x: number; y: number; w: number; h: number };
+const clear = (a: Box, b: Box) => Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2;
+const square = ({ x, y, size }: Pad): Box => ({ x, y, w: size, h: size });
 
+describe('the baker', () => {
+  it('has a place in every town with a bakery, and only there', () => {
+    for (const n of MAPS) expect({ n, baker: Boolean(townOf(n).baker) }).toEqual({ n, baker: onMap('bakery', n) });
+  });
+
+  it.each(MAPS.filter((n) => onMap('bakery', n)))('stands by the bakery on map %i, clear of squares, buildings, friends and Old Quill', (n) => {
+    const town = townOf(n);
+    const { x, y } = town.baker!;
+    const her: Box = { ...BAKER, x, y: y - BAKER.h / 2 };
+    const bakery = town.plots.bakery!;
+    expect(Math.hypot(her.x - bakery.x, her.y - bakery.y)).toBeLessThan(5.5);
+    // She only comes once the bakery is built.
+    const pads = [hallPad(town), ...sitesOf(n).flatMap((s) => (s === 'castle' || s === 'bakery' ? [1] : [0, 1]).map((level) => padFor(s, level, town)))];
+    expect(pads.filter((pad) => !clear(her, square(pad)))).toEqual([]);
+    for (const [id, plot] of Object.entries(town.plots)) if (id !== 'bakery') expect({ id, clear: clear(her, { ...plot, h: plot.w }) }).toEqual({ id, clear: true });
+    expect(clear(her, town.flag)).toBe(true);
+    expect(clear(her, { ...town.home, w: 1, h: 1 })).toBe(true);
+    for (const friend of town.court.filter((c) => HEROES.find((h) => h.id === c.id)!.fromMap <= n)) expect({ friend, clear: clear(her, { ...friend, w: 2, h: 2 }) }).toEqual({ friend, clear: true });
+    for (const dx of [-0.5, 0.5]) for (const up of [0, 1]) expect(inRing(town.ring, { x: x + dx * BAKER.w, y: y - up * BAKER.h })).toBe(true);
+  });
+});
+
+describe('Old Quill', () => {
   it.each(MAPS)('covers no square on map %i, whatever is built, and sits inside its walls', (n) => {
     const town = townOf(n);
     const { flag } = town;

@@ -17,6 +17,10 @@ export function quillCell(row: number, elapsed: number, ms: number): number {
   return row * QUILL_COLS + (Math.floor((turn - Math.floor(turn)) * QUILL_FRAMES) % QUILL_FRAMES);
 }
 
+/** The baker beside the bakery, drawn by scripts/build-baker.py: one act of the same frames. `w` and `h` are a cell, `wide` how much of it she fills, and `feet` how far down it she stands. */
+export const BAKER_ART = { source: require('../../assets/game/town/baker.webp') as ImageSourcePropType, w: 205, h: 260, rows: 2, wide: 0.92, feet: 0.99 };
+export const BAKER_MS = 3200;
+
 /** Drawn by scripts/build-art.py. */
 export const DIE_ART = require('../../assets/game/quests/die.webp') as ImageSourcePropType;
 
