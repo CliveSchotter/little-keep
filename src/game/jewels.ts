@@ -1,5 +1,6 @@
 import type { JewelRules } from '../data/miniGames';
 import type { Luck } from './luck';
+import type { Got } from './tries';
 
 type Rand = () => number;
 export type Jewel = {
@@ -102,6 +103,12 @@ export function settle(board: Board, { gone, stars, broken }: ReturnType<typeof 
 }
 
 export const locksLeft = (board: Board) => board.locks.filter(Boolean).length;
+
+/** Locks broken, out of all there were. */
+export function locksGot(rules: JewelRules, board: Board): Got {
+  const of = [...rules.gate.join('')].filter((c) => c === 'x').length;
+  return { n: of - locksLeft(board), of };
+}
 
 /** New jewels everywhere, nothing lined up yet, and at least one move to make. Stars and locks stay. */
 export function shuffle(board: Board, rand: Rand = Math.random): Board {

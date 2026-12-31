@@ -4,7 +4,8 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import type { ThiefRules } from '../../data/miniGames';
 import { CARROT_ART, MOUND_ART, STRAW_MAN_ART } from '../../data/questArt';
 import type { Luck } from '../../game/luck';
-import { makeRaid, stepRaid, tapHole, type Pop, type Raid } from '../../game/strawThieves';
+import { makeRaid, raidGot, stepRaid, tapHole, type Pop, type Raid } from '../../game/strawThieves';
+import type { Got } from '../../game/tries';
 import { colors, fonts, HOLD_STILL } from '../../theme/theme';
 import { Sprite } from '../Actor';
 import { pressNow } from './pressNow';
@@ -14,7 +15,7 @@ const COLS = 3;
 const RISE = 0.14;
 const SINK = 0.3;
 
-type Props = { rules: ThiefRules; luck: Luck; losses: number; active: boolean; onWin: () => void; onLose: () => void };
+type Props = { rules: ThiefRules; luck: Luck; losses: number; active: boolean; onWin: () => void; onLose: (got: Got) => void };
 
 export function StrawThieves({ rules, luck, losses, active, onWin, onLose }: Props) {
   const [raid, setRaid] = useState(() => makeRaid(rules, luck, losses));
@@ -38,7 +39,7 @@ export function StrawThieves({ rules, luck, losses, active, onWin, onLose }: Pro
       if (next.straw < before.straw) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
       setRaid(next);
       if (next.status === 'won') ends.current.onWin();
-      else if (next.status === 'lost') ends.current.onLose();
+      else if (next.status === 'lost') ends.current.onLose(raidGot(next));
       else raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
