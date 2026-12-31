@@ -14,10 +14,11 @@ import {
 } from '../../data/bossArt';
 import type { BossRules } from '../../data/miniGames';
 import type { HeroId } from '../../data/types';
-import { bossTurn, heroTurn, levelPlus, nextMove, startFight, type Fight } from '../../game/bossFight';
+import { bossTurn, fightGot, heroTurn, levelPlus, nextMove, startFight, type Fight } from '../../game/bossFight';
 import { tossSays, type Toss } from '../../game/dice';
 import type { Luck } from '../../game/luck';
 import { canCast, MAX_SPARKS, MOVE_LIST, MOVES, type Move, type MoveId } from '../../game/spells';
+import type { Got } from '../../game/tries';
 import { KeeperHero } from '../KeeperSword';
 import { useKidsStore } from '../../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../../theme/theme';
@@ -25,7 +26,7 @@ import { Sprite } from '../Actor';
 import { DiceThrow, SixDie, TOSS_MS } from './Dice';
 import { pressNow } from './pressNow';
 
-type Props = { rules: BossRules; luck: Luck; losses: number; onWin: () => void; onLose: () => void };
+type Props = { rules: BossRules; luck: Luck; losses: number; onWin: () => void; onLose: (got: Got) => void };
 /** What flies across: from the heroes to the boss, or back. */
 type Shot = { id: number; art: ImageSourcePropType; way: 1 | -1; n: number };
 type Float = { id: number; text: string; on: 'boss' | 'heroes'; color: string };
@@ -209,7 +210,7 @@ export function BossFight({ rules, luck, losses, onWin, onLose }: Props) {
         golem('wave');
         setSays('Phew! Everybody is out of puff.');
         await wait(1300);
-        if (!now.gone) ends.current.onLose();
+        if (!now.gone) ends.current.onLose(fightGot(back.fight));
         return;
       }
       rest(back.fight);

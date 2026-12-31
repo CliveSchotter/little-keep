@@ -8,14 +8,15 @@ import { SCALE_ART } from '../../data/storyArt';
 import { BUSH_ART, SLEEPER_AWAKE, SLEEPER_COLS, SLEEPER_SHEET, SLEEPER_SNORE, SLEEPER_STIRS, STONE_ART, TWIG_ART, WOODS_ART } from '../../data/tiptoeArt';
 import type { Luck } from '../../game/luck';
 import { MAX_SPARKS } from '../../game/spells';
-import { advice, blowBubble, canBubble, canHide, hide, rollOn, snapsOn, startSneak, stoneAt, trollBy, type Sneak } from '../../game/tiptoe';
+import { advice, blowBubble, canBubble, canHide, hide, rollOn, sneakGot, snapsOn, startSneak, stoneAt, trollBy, type Sneak } from '../../game/tiptoe';
+import type { Got } from '../../game/tries';
 import { useKidsStore } from '../../store/kidsStore';
 import { colors, fonts, HOLD_STILL } from '../../theme/theme';
 import { Sprite } from '../Actor';
 import { RollingDie, SixDie } from './Dice';
 import { pressNow } from './pressNow';
 
-type Props = { rules: TiptoeRules; luck: Luck; losses: number; onWin: () => void; onLose: () => void };
+type Props = { rules: TiptoeRules; luck: Luck; losses: number; onWin: () => void; onLose: (got: Got) => void };
 
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const buzz = (style: Haptics.ImpactFeedbackStyle) => Haptics.impactAsync(style).catch(() => undefined);
@@ -131,7 +132,7 @@ export function Tiptoe({ rules, luck, losses, onWin, onLose }: Props) {
         await wait(lost ? 1800 : 900);
         if (now.gone) return;
         if (lost) {
-          ends.current.onLose();
+          ends.current.onLose(sneakGot(turn.sneak));
           return;
         }
         setSnapAt(null);

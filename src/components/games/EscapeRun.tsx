@@ -5,7 +5,8 @@ import { Image, Platform, StyleSheet, Text, View, type ImageStyle } from 'react-
 import { HERO_ART } from '../../data/heroArt';
 import type { RunRules } from '../../data/miniGames';
 import { GLOW_ART, ROAD_ART, RUN_ART, SKY_ART, SLED_ART } from '../../data/runArt';
-import { jump, jumpPart, makeCourse, startRun, steer, stepRun, type Run, type Thing } from '../../game/escapeRun';
+import { jump, jumpPart, makeCourse, runGot, startRun, steer, stepRun, type Run, type Thing } from '../../game/escapeRun';
+import type { Got } from '../../game/tries';
 import { colors, fonts, HOLD_STILL } from '../../theme/theme';
 import { Sprite } from '../Actor';
 import { CostIcon } from '../CostRow';
@@ -41,7 +42,7 @@ const LOST_SECONDS = 1.2;
 /** How long the buttons are explained at the start. */
 const TIP_SECONDS = 5;
 
-type Props = { rules: RunRules; active: boolean; onWin: () => void; onLose: () => void };
+type Props = { rules: RunRules; active: boolean; /** With the golden logs that were picked up. */ onWin: (golds: number) => void; onLose: (got: Got) => void };
 
 export function EscapeRun({ rules, active, onWin, onLose }: Props) {
   const [shown, setShown] = useState(() => ({
@@ -51,6 +52,7 @@ export function EscapeRun({ rules, active, onWin, onLose }: Props) {
     lean: 0,
     chase: CHASE[3],
     hitAt: -9,
+    goldAt: -9,
     /** Road covered after the finish, and how long ago that was. */
     beyond: 0,
     over: 0,
@@ -88,6 +90,8 @@ export function EscapeRun({ rules, active, onWin, onLose }: Props) {
       const next = stepRun(before, dt);
       now.current = next;
       const bumped = next.logs < before.logs;
+      const struck = next.golds > before.golds;
+      if (struck) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       if (bumped) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
       if (next.status !== 'running') over += dt;
       setShown((s) => {
@@ -102,12 +106,13 @@ export function EscapeRun({ rules, active, onWin, onLose }: Props) {
           lean: s.lean + (Math.max(-1, Math.min(1, next.lane - s.lane)) - s.lean) * Math.min(1, dt * 18),
           chase: s.chase + (chase - s.chase) * Math.min(1, dt * (next.status === 'won' ? 1.5 : 5)),
           hitAt,
+          goldAt: struck ? next.seconds : s.goldAt,
           beyond: s.beyond + drift * rules.speed[1] * 0.7 * dt,
           over,
         };
       });
-      if (next.status === 'won' && over > WON_SECONDS) ends.current.onWin();
-      else if (next.status === 'lost' && over > LOST_SECONDS) ends.current.onLose();
+      if (next.status === 'won' && over > WON_SECONDS) ends.current.onWin(next.golds);
+      else if (next.status === 'lost' && over > LOST_SECONDS) ends.current.onLose(runGot(next));
       else raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -143,6 +148,10 @@ export function EscapeRun({ rules, active, onWin, onLose }: Props) {
             </View>
           ))}
         </View>
+        <View style={styles.golds} accessible accessibilityLabel={`${run.golds} golden logs`}>
+          <Image source={RUN_ART.gold.source} style={[styles.gold, !run.golds && { opacity: 0.4 }]} resizeMode="contain" />
+          <Text style={styles.goldN}>{run.golds}</Text>
+        </View>
         <View style={styles.track}>
           <View style={[styles.fill, { width: `${done * 100}%` }]} />
           <Image source={HERO_ART.pip} style={[styles.marker, { left: `${done * 100}%` }]} resizeMode="contain" />
@@ -175,9 +184,9 @@ function Button({ label, glyph, word, onPress }: { label: string; glyph: string;
   );
 }
 
-type SceneProps = { run: Run; lane: number; lean: number; chase: number; hitAt: number; beyond: number; over: number; w: number; h: number };
+type SceneProps = { run: Run; lane: number; lean: number; chase: number; hitAt: number; goldAt: number; beyond: number; over: number; w: number; h: number };
 
-function Scene({ run, lane: heroLane, lean, chase, hitAt, beyond, over, w, h }: SceneProps) {
+function Scene({ run, lane: heroLane, lean, chase, hitAt, goldAt, beyond, over, w, h }: SceneProps) {
   const { course, seconds, logs, status } = run;
   const dist = run.dist + beyond;
   const t = seconds + over;
@@ -231,7 +240,7 @@ function Scene({ run, lane: heroLane, lean, chase, hitAt, beyond, over, w, h }: 
           </View>
         ),
       });
-    } else stand(`t${thing.id}`, THING_ART[thing.kind], thing.at, thing.lane - 1, thing.kind === 'log' ? { glow: 1.3 } : undefined);
+    } else stand(`t${thing.id}`, THING_ART[thing.kind], thing.at, thing.lane - 1, thing.kind === 'log' ? { glow: 1.3 } : thing.kind === 'gold' ? { glow: 1.9 } : undefined);
   }
   items.sort((a, b) => b.at - a.at);
 
@@ -239,6 +248,7 @@ function Scene({ run, lane: heroLane, lean, chase, hitAt, beyond, over, w, h }: 
   const up = part === null ? 0 : 4 * part * (1 - part) * lane * 0.95;
   const landed = seconds - run.jumpedAt - course.rules.jump;
   const since = seconds - hitAt + over;
+  const got = seconds - goldAt + over;
   const shake = since < 0.35 ? Math.sin(since * 70) * 7 * (1 - since / 0.35) : 0;
   const hero = eye(0, heroLane - 1);
   const blink = seconds < run.safeUntil && status === 'running' && Math.floor(seconds * 10) % 2 === 0;
@@ -321,6 +331,13 @@ function Scene({ run, lane: heroLane, lean, chase, hitAt, beyond, over, w, h }: 
         : null}
       {since < 0.75 ? <Bump since={since} x={hero.x} y={hero.y} lane={lane} h={h} /> : null}
 
+      {got < 0.9 ? (
+        <View style={{ position: 'absolute', left: hero.x - lane * 0.35, top: hero.y - lane * (2.1 + got * 0.9), opacity: Math.min(1, (0.9 - got) * 3) }}>
+          <Image source={GLOW_ART} style={{ position: 'absolute', left: -lane * 0.4, top: -lane * 0.4, width: lane * 1.5, height: lane * 1.5 }} />
+          <Image source={RUN_ART.gold.source} style={{ width: lane * 0.7, height: lane * 0.7 }} resizeMode="contain" />
+        </View>
+      ) : null}
+
       {items.filter((i) => i.at <= dist).map((i) => i.node)}
 
       {/* The third only turns up when they have caught the sled, or it would hide it. */}
@@ -379,6 +396,7 @@ const THING_ART = {
   trunk: RUN_ART.trunk,
   bar: RUN_ART.bar,
   log: RUN_ART.pickup,
+  gold: RUN_ART.gold,
 } satisfies Record<Exclude<Thing['kind'], 'troll'>, (typeof SLED_ART)[number]>;
 
 /** A box of `wide` by `high` standing with its foot on x,y, and shrunk by distance from there. */
@@ -462,6 +480,9 @@ const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: '#4B6F8C' },
   hud: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 14, height: 42 },
   logs: { flexDirection: 'row', gap: 4 },
+  golds: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  gold: { width: 26, height: 26 },
+  goldN: { minWidth: 12, fontFamily: fonts.display, fontSize: 19, lineHeight: 23, color: colors.white },
   track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: 'rgba(255, 255, 255, 0.35)' },
   fill: { height: 10, borderRadius: 5, backgroundColor: colors.gold },
   marker: { position: 'absolute', top: -12, width: 32, height: 32, marginLeft: -16 },

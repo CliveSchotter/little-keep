@@ -1,6 +1,7 @@
 import type { TiptoeRules } from '../data/miniGames';
 import { rollSix, type Rand } from './dice';
 import type { Luck } from './luck';
+import type { Got } from './tries';
 import { canCast, MAX_SPARKS, sparksAfter } from './spells';
 
 /**
@@ -12,6 +13,8 @@ export type Sneak = {
   /** The step you stand on, and the one with your last bush. */
   at: number;
   bush: number;
+  /** The farthest step reached. */
+  far: number;
   /** How often you can still hide. */
   hides: number;
   /** Snaps until the trolls wake up, and how many there were at the start. */
@@ -30,6 +33,7 @@ export function startSneak(rules: TiptoeRules, luck: Luck, losses: number): Snea
     rules,
     at: start.ahead,
     bush: start.ahead,
+    far: start.ahead,
     hides: rules.hides + start.hides,
     hush,
     maxHush: hush,
@@ -64,8 +68,11 @@ export function rollOn(s: Sneak, rand: Rand = Math.random): Step | null {
   }
   const at = Math.min(s.rules.steps, s.at + die);
   const spark = die === 6 && s.sparks < MAX_SPARKS;
-  return { sneak: { ...s, at, sparks: s.sparks + (spark ? 1 : 0), status: at === s.rules.steps ? 'won' : 'sneaking' }, die, how: 'on', spark };
+  return { sneak: { ...s, at, far: Math.max(s.far, at), sparks: s.sparks + (spark ? 1 : 0), status: at === s.rules.steps ? 'won' : 'sneaking' }, die, how: 'on', spark };
 }
+
+/** The farthest step, out of all the way to the scale. */
+export const sneakGot = (s: Sneak): Got => ({ n: s.far, of: s.rules.steps });
 
 export function canHide(s: Sneak): boolean {
   return s.status === 'sneaking' && s.hides > 0 && s.at > s.bush;

@@ -1,15 +1,17 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getClipsReady, playClip, stopClip } from '../../audio/clip';
 import { QUESTS } from '../../data/catalog';
 import { MINI_GAMES, type MiniGame } from '../../data/miniGames';
 import { DIE_VOICE, TALE_VOICE } from '../../data/quillVoice';
+import { RUN_ART } from '../../data/runArt';
 import type { QuestDef, QuestId } from '../../data/types';
 import { easier } from '../../game/escapeRun';
 import { XP } from '../../game/heroes';
 import { luckOf, rollDie } from '../../game/luck';
+import { lostTitle, shareOf, type Got } from '../../game/tries';
 import { useKidsStore } from '../../store/kidsStore';
 import { colors, fonts } from '../../theme/theme';
 import { BigButton } from '../BigButton';
@@ -17,6 +19,7 @@ import { QuillFace } from '../Quill';
 import { BossFight } from './BossFight';
 import { DieRoll } from './DieRoll';
 import { EscapeRun } from './EscapeRun';
+import { HowClose } from './HowClose';
 import { HowTo } from './HowTo';
 import { JewelMatch } from './JewelMatch';
 import { RoadPuzzle } from './RoadPuzzle';
@@ -71,6 +74,13 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
   const [round, setRound] = useState(0);
   const [roll, setRoll] = useState(rollDie);
   const luck = luckOf(roll);
+  const avatar = useKidsStore((s) => s.avatar);
+  const saveTry = useKidsStore((s) => s.saveTry);
+  /** The best share of the way so far, kept here too because a game that is only tried out isn't saved. */
+  const [best, setBest] = useState(() => useKidsStore.getState().bestTries[quest.id] ?? 0);
+  const [last, setLast] = useState<{ got: Got; before: number } | null>(null);
+  const [golds, setGolds] = useState(0);
+  const goldWood = game.kind === 'run' ? golds * game.rules.goldWood : 0;
 
   /** What Quill says on the card that is open now. */
   const speech = phase === 'story' ? TALE_VOICE[quest.id] : phase === 'roll' ? DIE_VOICE[quest.id]?.[luck] : undefined;
@@ -97,12 +107,18 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
     setRoll(next);
     setPhase('roll');
   };
-  const win = () => {
-    if (!forFun) doQuest(quest.id);
+  const win = (found = 0) => {
+    setGolds(found);
+    if ('lost' in game) saveTry(quest.id, 1);
+    setBest(1);
+    if (!forFun) doQuest(quest.id, game.kind === 'run' ? found * game.rules.goldWood : 0);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
     setPhase('won');
   };
-  const lose = () => {
+  const lose = (got: Got) => {
+    setLast({ got, before: best });
+    setBest(Math.max(best, shareOf(got)));
+    saveTry(quest.id, shareOf(got));
     setLosses((n) => n + 1);
     setPhase('lost');
   };
@@ -178,17 +194,24 @@ function Played({ quest, game }: { quest: QuestDef; game: MiniGame }) {
                     <Text style={styles.title}>You did it!</Text>
                     <Text style={styles.text}>{game.won}</Text>
                     {forFun ? null : <Text style={styles.reward}>{[`+ ${reward}`, quest.prize].filter(Boolean).join('\n')}</Text>}
+                    {golds ? (
+                      <View style={styles.golds} accessible accessibilityLabel={`${golds} golden logs${forFun ? '' : `, ${goldWood} extra wood`}`}>
+                        <Image source={RUN_ART.gold.source} style={styles.gold} resizeMode="contain" />
+                        <Text style={styles.reward}>{forFun ? `× ${golds}` : `× ${golds}  =  + ${goldWood} wood`}</Text>
+                      </View>
+                    ) : null}
                     <BigButton label="Done" tone="green" onPress={leave} />
                     <BigButton label="Play again for fun" tone="soft" onPress={begin} />
                   </>
                 ) : (
                   <>
-                    <Text style={styles.title}>{game.kind === 'run' ? 'Caught!' : game.kind === 'boss' ? 'Out of puff!' : game.kind === 'tiptoe' ? 'They woke up!' : 'So close!'}</Text>
+                    <Text style={styles.title}>{last ? lostTitle(shareOf(last.got), last.before) : ''}</Text>
+                    {last ? <HowClose kind={game.kind} who={game.kind === 'run' ? 'pip' : avatar} got={last.got} best={best} /> : null}
+                    <BigButton label="Try again" tone="green" onPress={begin} />
                     <Text style={styles.text}>{'lost' in game ? game.lost : ''}</Text>
                     <Text style={styles.note}>
-                      {game.die ? 'It cost you nothing. The next try is a bit easier, and you roll again.' : 'It cost you nothing. The trolls are a bit slower this time.'}
+                      It cost you nothing, and the next try is a bit easier.
                     </Text>
-                    <BigButton label="Try again" tone="green" onPress={begin} />
                     <BigButton label="Leave" tone="soft" onPress={leave} />
                   </>
                 )}
@@ -244,5 +267,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.display, fontSize: 28, textAlign: 'center', color: colors.ink },
   text: { fontFamily: fonts.bodySemi, fontSize: 17, lineHeight: 23, color: colors.ink },
   note: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 20, color: colors.inkSoft },
+  golds: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  gold: { width: 40, height: 40 },
   reward: { fontFamily: fonts.displaySemi, fontSize: 18, textAlign: 'center', color: colors.goldInk },
 });

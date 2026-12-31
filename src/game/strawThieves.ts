@@ -1,5 +1,6 @@
 import type { ThiefRules } from '../data/miniGames';
 import type { Luck } from './luck';
+import type { Got } from './tries';
 
 type Rand = () => number;
 /** Something that comes up out of a hole: a troll, a troll with a pot on its head who needs two taps, or a carrot to leave alone. */
@@ -71,3 +72,6 @@ export function stepRaid(raid: Raid, dt: number): Raid {
   }
   return { ...raid, seconds, straw, over, status: straw <= 0 ? 'lost' : seconds >= raid.rules.seconds ? 'won' : 'running' };
 }
+
+/** Seconds the straw was kept safe, out of the whole night. */
+export const raidGot = (raid: Raid): Got => ({ n: Math.floor(raid.seconds), of: raid.rules.seconds });

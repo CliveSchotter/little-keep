@@ -87,6 +87,43 @@ describe('side quests that finish a level', () => {
   });
 });
 
+describe('the best try at a mini game', () => {
+  beforeEach(() => game().startGame('Tester'));
+
+  it('is kept when it beats the last best, and survives a reload', async () => {
+    game().saveTry('gate', 0.5);
+    game().saveTry('gate', 0.3);
+    game().saveTry('sled', 0.2);
+    expect(game().bestTries).toEqual({ gate: 0.5, sled: 0.2 });
+    await AsyncStorage.setItem('little-keep-save-v1', JSON.stringify({ state: game(), version: 0 }));
+    await useKidsStore.persist.rehydrate();
+    expect(game().bestTries).toEqual({ gate: 0.5, sled: 0.2 });
+  });
+
+  it('is left alone by a game that is only tried out', () => {
+    game().tryQuest('golem');
+    game().saveTry('golem', 0.9);
+    expect(game().bestTries).toEqual({});
+  });
+
+  it('is the goal in an older save that has won the game', async () => {
+    const { bestTries: _, ...save } = { ...game(), questsDone: ['baker', 'sled'], playerName: 'Old' };
+    await AsyncStorage.setItem('little-keep-save-v1', JSON.stringify({ state: save, version: 0 }));
+    await useKidsStore.persist.rehydrate();
+    expect(game()).toMatchObject({ playerName: 'Old', questsDone: ['baker', 'sled'] });
+    expect(game().bestTries).toEqual({ sled: 1 });
+  });
+});
+
+it('wood found on the way is paid with the reward, and only once', () => {
+  game().startGame('Tester');
+  useKidsStore.setState((s) => ({ introSeen: true, resources: { ...s.resources, food: 20, wood: 0 } }));
+  expect(game().doQuest('sled', 9).ok).toBe(true);
+  expect(game().resources.wood).toBe(19);
+  expect(game().doQuest('sled', 9).ok).toBe(false);
+  expect(game().resources.wood).toBe(19);
+});
+
 describe('trying a mini game out by its link', () => {
   beforeEach(() => game().startGame('Tester'));
 

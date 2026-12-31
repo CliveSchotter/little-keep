@@ -41,6 +41,8 @@ export interface KidsState {
   buildingLevels: Record<BuildingId, number>;
   recruited: HeroId[];
   questsDone: QuestId[];
+  /** The best try at each mini game that can be lost, as a share of the way to its goal. A win is 1. */
+  bestTries: Partial<Record<QuestId, number>>;
   lastMessage: string | null;
   /** Bumped by say() so the same message can show twice in a row. */
   messageAt: number;
@@ -108,8 +110,10 @@ export interface KidsState {
   playScene: (id: SceneId) => void;
   /** The scene is over or was skipped. */
   endScene: () => void;
-  /** Pays for the quest and gives its reward, once. */
-  doQuest: (id: QuestId) => { ok: boolean; message: string };
+  /** Remembers how far a try at a mini game got, if it is the best so far. A game that is only tried out leaves no trace. */
+  saveTry: (id: QuestId, share: number) => void;
+  /** Pays for the quest and gives its reward, once, with any wood that was found on the way. */
+  doQuest: (id: QuestId, foundWood?: number) => { ok: boolean; message: string };
   pickWood: (n: number, quiet?: boolean) => { ok: boolean; message: string; taken: number; leftover: number };
   pickCoins: (n: number, quiet?: boolean) => { ok: boolean; message: string; taken: number; leftover: number };
   dropWood: () => { ok: boolean; message: string };
@@ -215,6 +219,7 @@ const initial = (): Omit<
   | 'playScene'
   | 'endScene'
   | 'doQuest'
+  | 'saveTry'
   | 'pickWood'
   | 'pickCoins'
   | 'dropWood'
@@ -252,6 +257,7 @@ const initial = (): Omit<
   resources: supplies(1, 0),
   recruited: ['pip'],
   questsDone: [],
+  bestTries: {},
   lastMessage: null,
   messageAt: 0,
   levelsSeen: 0,
@@ -467,7 +473,12 @@ export const useKidsStore = create<KidsState>()(
 
       endScene: () => set({ scene: null, sceneSeenAt: get().levelsSeen, ...(get().scene === 'stone' ? { hasSword: true } : {}) }),
 
-      doQuest: (id) => {
+      saveTry: (id, share) => {
+        const { trying, bestTries } = get();
+        if (!trying && share > (bestTries[id] ?? 0)) set({ bestTries: { ...bestTries, [id]: Math.min(1, share) } });
+      },
+
+      doQuest: (id, foundWood = 0) => {
         const state = get();
         const quest = QUESTS.find((q) => q.id === id);
         if (!quest) return { ok: false, message: 'Quest missing.' };
@@ -479,7 +490,7 @@ export const useKidsStore = create<KidsState>()(
         const resources = gain(pay(state.resources, { ...rest, wood: pulled.takeBankW, coins: pulled.takeBankC }), {
           stars: quest.rewardStars,
           food: quest.rewardFood ?? 0,
-          wood: quest.rewardWood ?? 0,
+          wood: (quest.rewardWood ?? 0) + foundWood,
         });
         const friend = HEROES.find((h) => h.id === quest.frees && !state.recruited.includes(h.id));
         const message = `${friend ? `${friend.name} joined your party!` : 'Quest complete!'} +${quest.rewardStars} stars ⭐ +${withBonus(XP.quest, state.buildingLevels)} XP`;
@@ -885,6 +896,8 @@ export const useKidsStore = create<KidsState>()(
         // Friends who joined before there was a quest to free them.
         const questsDone = [...(p.questsDone ?? current.questsDone)];
         for (const q of QUESTS) if (q.frees && recruited.includes(q.frees) && !questsDone.includes(q.id)) questsDone.push(q.id);
+        // Saves from before best tries were kept: a quest that is done was won.
+        const bestTries = p.bestTries ?? Object.fromEntries(questsDone.filter((id) => MINI_GAMES[id] && 'lost' in MINI_GAMES[id]).map((id) => [id, 1]));
         // Saves from before heroes had levels get them for the maps they have won.
         const heroXp = p.heroXp ?? Object.fromEntries(recruited.map((id) => [id, levelsSeen * OLD_SAVE_MAP_XP]));
         // They keep the town they have built until this map is won, like any save that is part way through a map.
@@ -909,6 +922,7 @@ export const useKidsStore = create<KidsState>()(
           scene: null,
           sceneSeenAt: null,
           questsDone,
+          bestTries,
           heroXp,
           avatar,
           hasSword,

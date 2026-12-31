@@ -26,7 +26,7 @@ XROT, YROT = art.XROT, art.YROT
 OUT = art.OUT if "--out" in sys.argv else HERE.parent / "assets/game/run"
 VIEW = Vector((0, -1, 0.466)).normalized()
 art.C.update(snow="#EEF5FC", snowshade="#C4D8EA", ice="#6FBFE8", icelight="#C9EEFB", bark="#7A4A2A", ring="#C98B4E", hair="#7B4424", cape="#2C6FB8", tunic="#F4E6C8", boot="#6A3E22",
-             troll="#6FA043", trolldark="#587F36", vest="#7A4E2D", shorts="#77539E", horn="#F0DFB4")
+             troll="#6FA043", trolldark="#587F36", vest="#7A4E2D", shorts="#77539E", horn="#F0DFB4", goldpale="#FFF0A8")
 
 
 def flat(m, pts, z, h, line=art.INK):
@@ -190,6 +190,17 @@ def pickup():
     ball("red", 0, -0.36, 0.84, 0.09)
 
 
+def gold():
+    """One big golden log, standing out from the brown pile."""
+    cyl("gold", 0, 0, 0.42, 0.4, 0.9, rot=YROT, seg=24)
+    cyl("goldpale", 0, -0.46, 0.42, 0.32, 0.03, rot=YROT, seg=24, line=0)
+    cyl("gold", 0, -0.48, 0.42, 0.21, 0.02, rot=YROT, seg=20, line=0)
+    cyl("goldpale", 0, -0.5, 0.42, 0.1, 0.02, rot=YROT, seg=16, line=0)
+    for x, z, r in ((-0.27, 0.72, 0.16), (0.3, 0.62, 0.11)):
+        star = [(r * k * math.cos(i * math.pi / 4), r * k * math.sin(i * math.pi / 4)) for i, k in enumerate((1, 0.3) * 4)]
+        art.prism("white", star, 0.02, (x, -0.55, z))
+
+
 def lantern():
     cyl("beam", 0, 0, 0, 0.07, 1.5, seg=12)
     box("beam", 0.2, 0, 1.42, 0.62, 0.1, 0.1)
@@ -259,10 +270,10 @@ def bonfire():
 
 ALL = {
     **{f"sled-{n}": (lambda n=n: sled(n)) for n in range(4)},
-    "ice": ice, "rock": rock, "trunk": lambda: trunk(1.7), "bar": lambda: trunk(6.4), "pickup": pickup, "lantern": lantern, "gate": gate, "cabin": cabin, "bonfire": bonfire,
+    "ice": ice, "rock": rock, "trunk": lambda: trunk(1.7), "bar": lambda: trunk(6.4), "pickup": pickup, "gold": gold, "lantern": lantern, "gate": gate, "cabin": cabin, "bonfire": bonfire,
 }
 SHEETS = {"pip": (pip, 6), "chaser": (chaser, 8)}
-WIDTH = {"gate": 900, "bar": 900, "cabin": 420, "ice": 340, "lantern": 170, "pickup": 200}
+WIDTH = {"gate": 900, "bar": 900, "cabin": 420, "ice": 340, "lantern": 170, "pickup": 200, "gold": 200}
 
 
 def corners(sc, cam):

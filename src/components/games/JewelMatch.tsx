@@ -4,8 +4,9 @@ import { Animated, Easing, Image, PanResponder, StyleSheet, Text, View } from 'r
 import { HERO_ART } from '../../data/heroArt';
 import type { JewelRules } from '../../data/miniGames';
 import { GATE_ART, GEM_ART } from '../../data/questArt';
-import { besides, burst, locksLeft, makeBoard, movesFor, movesOf, runsOf, settle, shuffle, swap, type Board, type Jewel } from '../../game/jewels';
+import { besides, burst, locksGot, locksLeft, makeBoard, movesFor, movesOf, runsOf, settle, shuffle, swap, type Board, type Jewel } from '../../game/jewels';
 import type { Luck } from '../../game/luck';
+import type { Got } from '../../game/tries';
 import { colors, fonts, HOLD_STILL } from '../../theme/theme';
 import { Sprite } from '../Actor';
 
@@ -19,7 +20,7 @@ const TROLL = 58;
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-type Props = { rules: JewelRules; luck: Luck; losses: number; onWin: () => void; onLose: () => void };
+type Props = { rules: JewelRules; luck: Luck; losses: number; onWin: () => void; onLose: (got: Got) => void };
 
 export function JewelMatch({ rules, luck, losses, onWin, onLose }: Props) {
   const [board, setBoard] = useState(() => makeBoard(rules));
@@ -110,7 +111,7 @@ export function JewelMatch({ rules, luck, losses, onWin, onLose }: Props) {
       if (!now.moves) {
         setSays('Hide! The trolls are here!');
         await wait(900);
-        if (!now.gone) ends.current.onLose();
+        if (!now.gone) ends.current.onLose(locksGot(rules, now.board));
         return;
       }
       if (!movesOf(now.board).length) {
@@ -152,7 +153,7 @@ export function JewelMatch({ rules, luck, losses, onWin, onLose }: Props) {
         if (to >= 0 && to < cols * rows && besides(now.board, start, to)) void play(start, to);
       },
     });
-  }, []);
+  }, [rules]);
 
   const near = 1 - moves / total;
   const opened = left === 0;

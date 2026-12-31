@@ -1,5 +1,6 @@
 import type { RunRules } from '../data/miniGames';
 import { EASIER_STEP, EASIEST } from '../data/miniGames';
+import { gotPart, type Got } from './tries';
 
 export const LANES = 3;
 /** After a bump the sled can't be hit again for a moment. */
@@ -10,7 +11,7 @@ export const JUMP_EARLY = 0.2;
 
 export type Thing = {
   id: number;
-  kind: 'rock' | 'pine' | 'troll' | 'ice' | 'trunk' | 'bar' | 'log';
+  kind: 'rock' | 'pine' | 'troll' | 'ice' | 'trunk' | 'bar' | 'log' | 'gold';
   /** A bar lies across all lanes, and has the middle one here. */
   lane: number;
   /** How far from the start, in screens. */
@@ -23,6 +24,8 @@ export type Run = {
   dist: number;
   lane: number;
   logs: number;
+  /** Golden logs picked up. They are extra wood after a win, and no help in the run. */
+  golds: number;
   safeUntil: number;
   /** When the jump in progress, or the last one, started. */
   jumpedAt: number;
@@ -39,6 +42,9 @@ const mix = ([a, b]: [number, number], t: number) => a + (b - a) * Math.min(1, M
 const TALL = ['rock', 'pine', 'troll'] as const;
 const LOW = ['ice', 'trunk'] as const;
 const isLow = (kind: Thing['kind']) => kind === 'bar' || kind === 'ice' || kind === 'trunk';
+
+/** A golden log lies this many seconds past the thing that has to be jumped for it. */
+const GOLD_PAST = 0.2;
 
 /** Distance covered after so many seconds, with the speed rising evenly. */
 export function distAt({ speed, seconds }: RunRules, t: number): number {
@@ -59,6 +65,7 @@ export function makeCourse(rules: RunRules, rand: Rand = Math.random): Course {
   const things: Thing[] = [];
   const any = <T>(list: readonly T[]) => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
   const add = (kind: Thing['kind'], lane: number, at: number) => things.push({ id: things.length, kind, lane, at });
+  const rows: { t: number; free: number; /** Nothing at all lies in the free lane. */ clear: boolean }[] = [];
   let free = 1;
   let row = 0;
   for (let t = 2; t < rules.seconds - 1.2; t += mix(rules.gap, t / rules.seconds)) {
@@ -67,6 +74,7 @@ export function makeCourse(rules: RunRules, rand: Rand = Math.random): Course {
     row += 1;
     if (row > 2 && rand() < mix(rules.bar, late)) {
       add('bar', 1, at);
+      rows.push({ t, free, clear: false });
       continue;
     }
     const from = free;
@@ -78,12 +86,34 @@ export function makeCourse(rules: RunRules, rand: Rand = Math.random): Course {
     const low = row > 2 && rand() < mix(rules.low, late);
     if (low) add(any(LOW), free, at);
     if (row % rules.logEvery === 0 && !low) add('log', free, at);
+    rows.push({ t, free, clear: !low && row % rules.logEvery !== 0 });
   }
+  addGold(rules, rows, things, any, rand);
   return { rules, things, end: distAt(rules, rules.seconds) };
 }
 
+/**
+ * Now and then a golden log lies in the lane beside the free one, just past something low. So it takes a jump to get,
+ * while the free lane of that row is empty. The lane can be reached from the row before and left for the one after.
+ */
+function addGold(rules: RunRules, rows: { t: number; free: number; clear: boolean }[], things: Thing[], any: <T>(list: readonly T[]) => T, rand: Rand) {
+  let last = 0;
+  for (let i = 3; i < rows.length - 1; i++) {
+    const { t, free, clear } = rows[i];
+    const near = [free - 1, free + 1].filter((l) => l >= 0 && l < LANES && Math.abs(l - rows[i - 1].free) < 2 && Math.abs(l - rows[i + 1].free) < 2);
+    if (!clear || !near.length || i - last < rules.goldEvery || rand() < 0.4) continue;
+    last = i;
+    const lane = any(near);
+    const at = distAt(rules, t);
+    const there = things.find((o) => o.at === at && o.lane === lane);
+    if (there) there.kind = any(LOW);
+    else things.push({ id: things.length, kind: any(LOW), lane, at });
+    things.push({ id: things.length, kind: 'gold', lane, at: distAt(rules, t + GOLD_PAST) });
+  }
+}
+
 export function startRun(course: Course): Run {
-  return { course, seconds: 0, dist: 0, lane: 1, logs: course.rules.logs, safeUntil: 0, jumpedAt: -9, jumpNext: false, gone: [], status: 'running' };
+  return { course, seconds: 0, dist: 0, lane: 1, logs: course.rules.logs, golds: 0, safeUntil: 0, jumpedAt: -9, jumpNext: false, gone: [], status: 'running' };
 }
 
 export function steer(run: Run, dir: -1 | 1): Run {
@@ -109,12 +139,15 @@ export function stepRun(run: Run, dt: number): Run {
   const { rules, things, end } = run.course;
   const seconds = run.seconds + dt;
   const dist = distAt(rules, seconds);
-  let { logs, safeUntil, gone, jumpedAt, jumpNext } = run;
+  let { logs, golds, safeUntil, gone, jumpedAt, jumpNext } = run;
   if (jumpNext && seconds >= jumpedAt + rules.jump) [jumpedAt, jumpNext] = [seconds, false];
   const flying = seconds < jumpedAt + rules.jump;
   for (const thing of things) {
     if (thing.at <= run.dist || thing.at > dist || (thing.lane !== run.lane && thing.kind !== 'bar') || (flying && isLow(thing.kind))) continue;
-    if (thing.kind === 'log') {
+    if (thing.kind === 'gold') {
+      golds += 1;
+      gone = [...gone, thing.id];
+    } else if (thing.kind === 'log') {
       logs = Math.min(rules.logs, logs + 1);
       gone = [...gone, thing.id];
     } else if (seconds >= safeUntil) {
@@ -123,5 +156,8 @@ export function stepRun(run: Run, dt: number): Run {
       gone = [...gone, thing.id];
     }
   }
-  return { ...run, seconds, dist, logs, safeUntil, gone, jumpedAt, jumpNext, status: logs <= 0 ? 'lost' : dist >= end ? 'won' : 'running' };
+  return { ...run, seconds, dist, logs, golds, safeUntil, gone, jumpedAt, jumpNext, status: logs <= 0 ? 'lost' : dist >= end ? 'won' : 'running' };
 }
+
+/** How much of the road was behind the sled. */
+export const runGot = (run: Run): Got => gotPart(run.dist, run.course.end);

@@ -26,6 +26,7 @@ export const RUN_ART = {
   trunk: art(require('../../assets/game/run/trunk.webp'), 0.479, 0.98, 0.2),
   bar: art(require('../../assets/game/run/bar.webp'), 0.132, 3.3, 0.25),
   pickup: art(require('../../assets/game/run/pickup.webp'), 1.240, 0.6, 0.12),
+  gold: art(require('../../assets/game/run/gold.webp'), 1.295, 0.62, 0.12),
   lantern: art(require('../../assets/game/run/lantern.webp'), 1.906, 0.75, 0.08),
   gate: art(require('../../assets/game/run/gate.webp'), 0.543, 4.6, 0.06),
   cabin: art(require('../../assets/game/run/cabin.webp'), 1.224, 2.4, 0.06),

@@ -2,6 +2,7 @@ import type { BossMoveId, BossRules } from '../data/miniGames';
 import { toss, tossPlain, type Rand, type Toss } from './dice';
 import { levelOf } from './heroes';
 import type { Luck } from './luck';
+import { gotPart, type Got } from './tries';
 import { canCast, MAX_SPARKS, MOVES, sparksAfter, type MoveId } from './spells';
 
 /**
@@ -117,3 +118,6 @@ export function bossTurn(f: Fight, rand: Rand = Math.random): BossTurn {
   const hearts = Math.max(0, f.hearts - total);
   return { fight: { ...after, hearts, status: hearts === 0 ? 'lost' : 'fighting' }, move: id, dice, n: f.hearts - hearts, popped: false };
 }
+
+/** Grumps knocked out. The boss has fewer after a lost try, so it is a share of what it had. */
+export const fightGot = (f: Fight): Got => gotPart(f.maxGrumps - f.grumps, f.maxGrumps);

@@ -1,6 +1,7 @@
 import type { ImageSourcePropType } from 'react-native';
 import type { QuestId } from './types';
 import { siteArt } from './buildingArt';
+import { RUN_ART } from './runArt';
 import type { Luck } from '../game/luck';
 
 /** Turn the path stones until a path runs from the camp to the other side. */
@@ -33,6 +34,9 @@ export type RunRules = {
   logs: number;
   /** A lost log lies on the road after every so many rows. */
   logEvery: number;
+  /** At least this many rows between two golden logs, and what each is worth in wood after a win. A normal log is 1. */
+  goldEvery: number;
+  goldWood: number;
 };
 
 /** Match three jewels to break the locks behind them before the moves run out. */
@@ -116,7 +120,7 @@ type Words = {
   /** What has to be done, in one short line. */
   aim: string;
   /** How to do it, as pictures with a few words each. */
-  steps: { icon: string; text: string }[];
+  steps: { icon: string; /** Shown in place of the icon. */ art?: ImageSourcePropType; text: string }[];
   won: string;
   /** The die is rolled before each try, and this says what the roll does. */
   die?: Record<Luck, string>;
@@ -157,6 +161,7 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
       { icon: '↔️', text: 'Steer round rocks, pines and trolls.' },
       { icon: '⬆️', text: 'Jump over ice and fallen trees.' },
       { icon: '🪵', text: 'Every bump costs a log. Keep at least one!' },
+      { icon: '🌟', art: RUN_ART.gold.source, text: 'Golden logs are extra wood. Dare to jump for them?' },
     ],
     won: 'You made it! The village has firewood for tonight.',
     lost: 'The trolls ran off with the wood, very pleased. Nobody is hurt, and there is more wood in the shed.',
@@ -170,6 +175,8 @@ export const MINI_GAMES: Partial<Record<QuestId, MiniGame>> = {
       jump: 0.6,
       logs: 3,
       logEvery: 9,
+      goldEvery: 6,
+      goldWood: 3,
     },
   },
   gate: {
